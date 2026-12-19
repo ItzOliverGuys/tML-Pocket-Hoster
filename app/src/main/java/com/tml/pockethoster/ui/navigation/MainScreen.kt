@@ -519,7 +519,12 @@ fun MainScreen(
                 modsServerId = prompt.server.id
                 modsWorkshopSearch = dependency
                 modsOpenedForWorkshop = true
-                showModsScreen = true
+                modsReturnToFiles = false
+                // Mods is a tab now: close any overlay and land on its Steam Workshop search.
+                openConsoleServerId = null
+                selectedServerId = null
+                selectedSettingsServerId = null
+                selectedTab = MainTab.Mods
             },
             onStartAnyway = {
                 depPrompt = null

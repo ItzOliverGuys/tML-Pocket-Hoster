@@ -37,10 +37,8 @@ import com.tml.pockethoster.linux.ProotRunner
 import com.tml.pockethoster.linux.TmlLinuxLaunch
 import com.tml.pockethoster.runtime.TmlPackageManager
 import java.io.File
-import java.io.FileWriter
 import java.io.InputStream
 import java.io.OutputStreamWriter
-import java.io.PrintWriter
 import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
@@ -679,15 +677,26 @@ class ServerHostService : Service() {
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
     }
 
-    private fun openLogWriter(logsDir: File) {
+    /**
+     * Starts a new console session for this run: its own log under `logs/sessions/`, mirrored to
+     * `logs/latest.log`. Any session still open is finished first, so a server never writes two
+     * sessions at once.
+     */
+    private fun openSessionWriter(logsDir: File) {
         closeSessionWriter(lastExitCode, statusDetail)
-        logsDir.mkdirs()
-        runCatching { logWriter = PrintWriter(FileWriter(File(logsDir, "latest.log"), false), true) }
+        val writer = runCatching { ConsoleSessionStore(logsDir).startSession() }.getOrNull()
+        synchronized(consoleLock) { sessionWriter = writer }
+        activeSessionId = writer?.sessionId
     }
 
-    private fun closeLogWriter() {
-        runCatching { logWriter?.close() }
-        logWriter = null
+    /** Finishes the open console session (if any) with its exit code and status summary. */
+    private fun closeSessionWriter(exitCode: Int?, summary: String?) {
+        val writer = synchronized(consoleLock) {
+            val current = sessionWriter
+            sessionWriter = null
+            current
+        } ?: return
+        runCatching { writer.finish(exitCode, summary ?: exitCode?.let { "Exited with code $it" } ?: "Ended") }
     }
 
     private companion object {
