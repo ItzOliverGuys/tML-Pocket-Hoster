@@ -13,3 +13,6 @@ local.properties
 /app/src/main/jniLibs/
 /app/src/main/assets/runtime-check/
 /app/src/main/assets/linux/
+
+# Gradle build outputs
+/app/build/
