@@ -268,7 +268,7 @@ jobs:
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "app/src/main/jniLibs/$abi"
-            cp "rust-ui-artifact/rust-ui-out/$abi/libhoster_ui.so" "app/src/main/jniLibs/$abi/"
+            cp "rust-ui-artifact/$abi/libhoster_ui.so" "app/src/main/jniLibs/$abi/"
           done
 
       - name: Download runtime check program
@@ -380,7 +380,7 @@ jobs:
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "app/src/main/jniLibs/$abi"
-            cp "rust-ui-artifact/rust-ui-out/$abi/libhoster_ui.so" "app/src/main/jniLibs/$abi/"
+            cp "rust-ui-artifact/$abi/libhoster_ui.so" "app/src/main/jniLibs/$abi/"
           done
 
       - name: Download runtime check program
