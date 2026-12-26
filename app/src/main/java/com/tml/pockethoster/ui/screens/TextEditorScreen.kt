@@ -982,7 +982,7 @@ private fun ViewerArea(
         measurer.measure("0000000000", codeStyle).size.width / 10f
     }
     val density = LocalDensity.current
-    val gutterDigits = lineStarts.size.length.coerceAtLeast(2)
+    val gutterDigits = lineStarts.size.toString().length.coerceAtLeast(2)
     val gutterWidth = with(density) { (charWidthPx * gutterDigits).toDp() } + 14.dp
     val matchColor = colors.primary.copy(alpha = 0.28f)
     val currentColor = colors.primary.copy(alpha = 0.62f)
