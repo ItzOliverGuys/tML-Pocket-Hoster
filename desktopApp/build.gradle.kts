@@ -22,14 +22,14 @@ kotlin {
 val desktopPackageVersion: String = (
     providers.gradleProperty("desktopPackageVersion").orNull
         ?: System.getenv("DESKTOP_PACKAGE_VERSION")
-        ?: "1.14.5"
-    ).trim().ifEmpty { "1.14.5" }
+        ?: "1.15.1"
+    ).trim().ifEmpty { "1.15.1" }
 
 val desktopDisplayVersion: String = (
     providers.gradleProperty("desktopDisplayVersion").orNull
         ?: System.getenv("DESKTOP_DISPLAY_VERSION")
-        ?: "v0.14.5"
-    ).trim().ifEmpty { "v0.14.5" }
+        ?: "v0.15.1-awg"
+    ).trim().ifEmpty { "v0.15.1-awg" }
 
 val desktopRepoSlug: String = (
     providers.gradleProperty("desktopRepoSlug").orNull
@@ -38,8 +38,10 @@ val desktopRepoSlug: String = (
     ).trim().ifEmpty { "KinglessCrown/tML-Pocket-Hoster" }
 
 val generatedWorkshopResDir = layout.buildDirectory.dir("generated/workshop/resources")
+val generatedAwgBridgeResDir = layout.buildDirectory.dir("generated/awgbridge/resources")
 val generatedBuildInfoResDir = layout.buildDirectory.dir("generated/buildinfo/resources")
 val workshopPublishDir = rootProject.layout.projectDirectory.dir("workshop-bridge/publish").asFile
+val awgBridgePublishTmod = rootProject.layout.projectDirectory.file("awg-bridge/publish/PocketHosterAwgBridge.tmod").asFile
 
 val generateDesktopBuildInfo by tasks.registering {
     group = "build"
@@ -90,15 +92,34 @@ val bundleWorkshopBridge by tasks.registering {
     }
 }
 
+val bundleAwgBridge by tasks.registering {
+    group = "build"
+    description = "Copies prebuilt PocketHosterAwgBridge.tmod into classpath resources for Mod WorldGen Injection."
+    outputs.dir(generatedAwgBridgeResDir)
+    doLast {
+        val outDir = generatedAwgBridgeResDir.get().asFile
+        outDir.mkdirs()
+        val outTmod = File(outDir, "PocketHosterAwgBridge.tmod")
+        if (!awgBridgePublishTmod.isFile) {
+            logger.lifecycle("awg-bridge/publish/PocketHosterAwgBridge.tmod not found; skipping AWG bridge bundling")
+            outTmod.delete()
+            return@doLast
+        }
+        awgBridgePublishTmod.copyTo(outTmod, overwrite = true)
+        logger.lifecycle("Bundled ${outTmod.name} (${outTmod.length()} bytes) for Terra AWG Mod WorldGen Injection")
+    }
+}
+
 sourceSets {
     main {
         resources.srcDir(generatedWorkshopResDir)
+        resources.srcDir(generatedAwgBridgeResDir)
         resources.srcDir(generatedBuildInfoResDir)
     }
 }
 
 tasks.named("processResources") {
-    dependsOn(bundleWorkshopBridge, generateDesktopBuildInfo)
+    dependsOn(bundleWorkshopBridge, bundleAwgBridge, generateDesktopBuildInfo)
 }
 
 dependencies {

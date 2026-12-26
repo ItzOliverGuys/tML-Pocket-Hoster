@@ -1,0 +1,1385 @@
+package com.tml.pockethoster.desktop.awg
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tml.pockethoster.desktop.DesktopAppPlatform
+import com.tml.pockethoster.desktop.DesktopPaths
+import com.tml.pockethoster.domain.PublicIpConfig
+import com.tml.pockethoster.domain.ServerConfig
+import com.tml.pockethoster.domain.ServerSoftware
+import com.tml.pockethoster.domain.WorldDifficulty
+import com.tml.pockethoster.domain.WorldSettings
+import com.tml.pockethoster.domain.WorldSize
+import com.tml.pockethoster.ui.app.LocalIsWideLayout
+import com.tml.pockethoster.ui.app.PixelIcon
+import com.tml.pockethoster.ui.app.pixelTitleFontFamily
+import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import com.tml.pockethoster.ui.res.Res
+import com.tml.pockethoster.ui.res.pixel_isle
+import com.tml.pockethoster.ui.theme.AppThemeStyle
+import com.tml.pockethoster.ui.theme.LocalAppAppearance
+import java.awt.Desktop
+import java.util.Locale
+import java.util.UUID
+import javax.imageio.ImageIO
+import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Native Terra AWG + Mod World Studio for PC:
+ * 1. Customize base world first (presets, custom W x H, variations, secret seeds, multipliers)
+ * 2. Pick mods from server + shared library with dependency checks
+ * 3. Generate pure Terra AWG .wld OR inject selected mods' WorldGen passes via PocketHosterAwgBridge
+ * 4. Inspect spoiler-guarded PNG map preview & 1-click re-roll seed
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DesktopAwgTab(
+    paths: DesktopPaths,
+    platform: DesktopAppPlatform,
+    awgService: DesktopAwgService,
+    modInjector: DesktopAwgModInjector,
+    servers: List<ServerConfig>,
+    activeRunningServerId: String?,
+    onServersChanged: () -> Unit,
+) {
+    val wide = LocalIsWideLayout.current
+    val pixel = LocalAppAppearance.current.style == AppThemeStyle.PIXEL
+    val scope = rememberCoroutineScope()
+
+    var selectedServerId by remember(servers) { mutableStateOf(servers.firstOrNull()?.id) }
+    LaunchedEffect(servers) {
+        if (selectedServerId == null || servers.none { it.id == selectedServerId }) {
+            selectedServerId = servers.firstOrNull()?.id
+        }
+    }
+    val selectedServer = servers.firstOrNull { it.id == selectedServerId }
+    val isTmlServer = selectedServer?.software == ServerSoftware.TMODLOADER
+    val recommendedTrack = selectedServer?.let { AwgReleaseTrack.recommendedFor(it) } ?: AwgReleaseTrack.V1_6_1
+
+    var selectedTrack by remember(selectedServerId) { mutableStateOf(recommendedTrack) }
+    var config by remember(selectedServerId) {
+        mutableStateOf(selectedServer?.let { AwgGenerationConfig.fromServer(it) } ?: AwgGenerationConfig())
+    }
+    var customWidthText by remember(selectedServerId) { mutableStateOf(config.customWidth.toString()) }
+    var customHeightText by remember(selectedServerId) { mutableStateOf(config.customHeight.toString()) }
+    var activePreset by remember(selectedServerId) { mutableStateOf<AwgPreset?>(AwgPreset.BALANCED) }
+    var autoBackup by remember { mutableStateOf(true) }
+    var showAdvancedMultipliers by remember { mutableStateOf(false) }
+    var showIniPreview by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    // Mod Picker + Hybrid WorldGen Injection state
+    var modCatalog by remember(selectedServerId) { mutableStateOf<List<AwgModCatalogItem>>(emptyList()) }
+    var selectedModIds by remember(selectedServerId) { mutableStateOf<Set<String>>(emptySet()) }
+    var modSearch by remember { mutableStateOf("") }
+    var injectModWorldGen by remember(selectedServerId) { mutableStateOf(false) }
+    var skipPassesText by remember { mutableStateOf("") }
+    var catalogRefreshTick by remember { mutableIntStateOf(0) }
+
+    val bridgeBundled = remember { modInjector.isBridgeBundled() }
+    val tmlInstalled = remember(catalogRefreshTick) { modInjector.isTmlInstalled() }
+
+    LaunchedEffect(selectedServerId, catalogRefreshTick) {
+        val srv = selectedServer ?: return@LaunchedEffect
+        if (srv.software != ServerSoftware.TMODLOADER) {
+            modCatalog = emptyList()
+            selectedModIds = emptySet()
+            injectModWorldGen = false
+            return@LaunchedEffect
+        }
+        val (catalog, enabled) = withContext(Dispatchers.IO) {
+            modInjector.loadModCatalog(srv) to modInjector.loadEnabledModIds(srv)
+        }
+        modCatalog = catalog
+        selectedModIds = enabled
+    }
+
+    val depCheck = remember(selectedModIds, modCatalog) {
+        DesktopAwgModInjector.checkModDependencies(selectedModIds, modCatalog)
+    }
+
+    // Install & generation state
+    var installRevision by remember { mutableIntStateOf(0) }
+    val effectiveTrack = if (isTmlServer && injectModWorldGen) AwgReleaseTrack.V1_6_1 else selectedTrack
+    val trackInstalled = remember(effectiveTrack, installRevision) { awgService.isInstalled(effectiveTrack) }
+    var isInstalling by remember { mutableStateOf(false) }
+    var isGenerating by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val logLines = remember { mutableStateListOf<String>() }
+
+    // Spoiler-guarded map preview
+    var previewFile by remember(selectedServerId) {
+        mutableStateOf(selectedServerId?.let { awgService.previewFileFor(it) })
+    }
+    var previewRevision by remember { mutableIntStateOf(0) }
+    var revealSpoilers by remember { mutableStateOf(false) }
+    var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(previewFile, previewRevision, revealSpoilers) {
+        val file = previewFile
+        if (!revealSpoilers || file == null || !file.isFile) {
+            previewBitmap = null
+            return@LaunchedEffect
+        }
+        previewBitmap = withContext(Dispatchers.IO) {
+            runCatching { ImageIO.read(file)?.toComposeImageBitmap() }.getOrNull()
+        }
+    }
+
+    fun triggerGenerate(overrideSeed: String? = null) {
+        val srv = selectedServer ?: return
+        if (isGenerating || isInstalling) return
+        if (activeRunningServerId == srv.id) {
+            errorText = "Stop \"${srv.name}\" before replacing its world file."
+            return
+        }
+        val runCfg = if (overrideSeed != null) {
+            config = config.copy(seed = overrideSeed)
+            config
+        } else {
+            config
+        }
+        val runInjection = srv.software == ServerSoftware.TMODLOADER && injectModWorldGen && selectedModIds.isNotEmpty()
+        isGenerating = true
+        errorText = null
+        statusText = if (runInjection) {
+            "Stage 1/2: Generating Terra AWG v1.6.1 base world…"
+        } else {
+            "Generating Terra AWG ${effectiveTrack.tag} world…"
+        }
+        downloadProgress = null
+        logLines.clear()
+
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (runInjection) {
+                    modInjector.generateAndInjectModWorld(
+                        server = srv,
+                        config = runCfg,
+                        selectedModIds = selectedModIds,
+                        catalog = modCatalog,
+                        skipPassesCsv = skipPassesText,
+                        autoBackupExisting = autoBackup,
+                        onStatus = { msg -> scope.launch { statusText = msg } },
+                        onDownloadProgress = { done, total -> scope.launch { downloadProgress = done to total } },
+                        onLogLine = { line ->
+                            scope.launch {
+                                logLines.add(line)
+                                if (logLines.size > 220) logLines.removeAt(0)
+                            }
+                        },
+                    )
+                } else {
+                    if (srv.software == ServerSoftware.TMODLOADER && modCatalog.isNotEmpty()) {
+                        modInjector.applySelectedModsToServer(srv, selectedModIds, modCatalog)
+                    }
+                    awgService.generateAndImportWorld(
+                        server = srv,
+                        track = effectiveTrack,
+                        config = runCfg,
+                        autoBackupExisting = autoBackup,
+                        onStatus = { msg -> scope.launch { statusText = msg } },
+                        onDownloadProgress = { done, total -> scope.launch { downloadProgress = done to total } },
+                        onLogLine = { line ->
+                            scope.launch {
+                                logLines.add(line)
+                                if (logLines.size > 220) logLines.removeAt(0)
+                            }
+                        },
+                    )
+                }
+            }
+            isGenerating = false
+            downloadProgress = null
+            installRevision++
+            when (result) {
+                is AwgRunResult.Success -> {
+                    val backupNote = if (result.backupCreated) " · old world backed up" else ""
+                    val modNote = if (result.injectedModCount > 0) " · ${result.injectedModCount} mod(s) injected" else ""
+                    statusText = "Ready: ${result.worldFile.name} (${DesktopAwgService.formatMb(result.worldSizeBytes)}) in ${String.format(Locale.US, "%.1fs", result.elapsedMs / 1000.0)}$modNote$backupNote"
+                    previewFile = result.previewPngFile
+                    previewRevision++
+                    onServersChanged()
+                }
+                is AwgRunResult.Failed -> {
+                    errorText = result.reason
+                    statusText = null
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        QuickCreateAwgServerDialog(
+            platform = platform,
+            onDismiss = { showCreateDialog = false },
+            onCreated = { newSrv ->
+                showCreateDialog = false
+                onServersChanged()
+                selectedServerId = newSrv.id
+            },
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = if (wide) 1040.dp else 720.dp).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // 1. Studio Header Card
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (pixel) {
+                                PixelIcon(Res.drawable.pixel_isle, Modifier.size(34.dp))
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Terrain,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(30.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Terra AWG + Mod World Studio",
+                                    fontFamily = if (pixel) pixelTitleFontFamily() else null,
+                                    fontSize = if (pixel) 24.sp else 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Customize a Terra AWG base world first, then pick tModLoader mods to inject or attach directly.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showCreateDialog = true },
+                                enabled = !isGenerating,
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("New Server")
+                            }
+                        }
+
+                        // Engine Track Picker & Binary Status
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AwgReleaseTrack.entries.forEach { track ->
+                                val lockedOut = isTmlServer && injectModWorldGen && track != AwgReleaseTrack.V1_6_1
+                                FilterChip(
+                                    selected = effectiveTrack == track,
+                                    onClick = { selectedTrack = track },
+                                    enabled = !isGenerating && !isInstalling && !lockedOut,
+                                    label = { Text(track.shortLabel) },
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (trackInstalled) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Text("Installed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        isInstalling = true
+                                        errorText = null
+                                        statusText = "Downloading Terra AWG ${effectiveTrack.tag}…"
+                                        scope.launch {
+                                            val err = withContext(Dispatchers.IO) {
+                                                awgService.installTrack(effectiveTrack) { msg, done, total ->
+                                                    scope.launch {
+                                                        statusText = msg
+                                                        downloadProgress = done to total
+                                                    }
+                                                }
+                                            }
+                                            isInstalling = false
+                                            downloadProgress = null
+                                            installRevision++
+                                            if (err != null) {
+                                                errorText = err
+                                                statusText = null
+                                            } else {
+                                                statusText = "Installed Terra AWG ${effectiveTrack.tag}."
+                                            }
+                                        }
+                                    },
+                                    enabled = !isInstalling && !isGenerating,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Download, null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Install ${effectiveTrack.tag}", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Target Server Picker + Compatibility Notices
+            item {
+                AwgCard(title = "1 · Target Server", subtitle = "Choose which server receives the customized world and mod selection") {
+                    if (servers.isEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "No server profiles yet. Create a server first so Terra AWG has a Worlds folder to import into.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(onClick = { showCreateDialog = true }, shape = RoundedCornerShape(12.dp)) {
+                                Text("Create Server")
+                            }
+                        }
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            servers.forEach { srv ->
+                                val hasWld = remember(srv.id, previewRevision) { platform.worldFileExists(srv) }
+                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else srv.version}${if (hasWld) " (has .wld)" else ""}"
+                                FilterChip(
+                                    selected = srv.id == selectedServerId,
+                                    onClick = { selectedServerId = srv.id },
+                                    enabled = !isGenerating,
+                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                )
+                            }
+                        }
+
+                        if (selectedServer != null) {
+                            if (effectiveTrack != recommendedTrack) {
+                                AwgNoticeBanner(
+                                    isWarning = true,
+                                    text = "Version mismatch: ${selectedServer.name} runs ${if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version}"}. Recommended track is ${recommendedTrack.shortLabel}.",
+                                )
+                            }
+                            if (activeRunningServerId == selectedServer.id) {
+                                AwgNoticeBanner(
+                                    isWarning = true,
+                                    text = "${selectedServer.name} is currently running. Stop the server before overwriting its world file.",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. One-Click Presets (16 curated styles including all 6 terra-awg-main themes)
+            item {
+                AwgCard(title = "2 · World Presets", subtitle = "Pick a themed Terra AWG world style (including Bridges, Buried, Downfall, Microcosm, Mountaineer & Webbed)") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AwgPreset.entries.forEach { preset ->
+                            FilterChip(
+                                selected = activePreset == preset,
+                                onClick = {
+                                    activePreset = preset
+                                    val next = config.withPreset(preset, effectiveTrack)
+                                    config = next
+                                    customWidthText = next.customWidth.toString()
+                                    customHeightText = next.customHeight.toString()
+                                },
+                                enabled = !isGenerating,
+                                leadingIcon = if (preset.v2Highlight) {
+                                    { Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(14.dp)) }
+                                } else null,
+                                label = { Text(preset.label) },
+                            )
+                        }
+                    }
+                    activePreset?.let {
+                        Text(it.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // 4. Core World Setup ([world]) + Custom Width x Height
+            item {
+                AwgCard(title = "3 · Customize Base World", subtitle = "[world] — Name, seed, size (or custom W × H), difficulty, evil & starter home") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = config.worldName,
+                            onValueChange = { config = config.copy(worldName = it) },
+                            label = { Text("World Name (in-game)") },
+                            singleLine = true,
+                            enabled = !isGenerating,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = config.seed,
+                            onValueChange = { config = config.copy(seed = it) },
+                            label = { Text("Seed (blank = RANDOM)") },
+                            singleLine = true,
+                            enabled = !isGenerating,
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { config = config.copy(seed = Random.nextInt(100_000, 999_999_999).toString()) },
+                                    enabled = !isGenerating,
+                                ) {
+                                    Icon(Icons.Outlined.Casino, contentDescription = "Random Seed")
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Text("World Dimensions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AwgWorldSize.entries.forEach { sz ->
+                            FilterChip(
+                                selected = config.size == sz,
+                                onClick = {
+                                    activePreset = null
+                                    config = config.copy(size = sz)
+                                },
+                                enabled = !isGenerating,
+                                label = { Text(sz.label) },
+                            )
+                        }
+                    }
+
+                    if (config.size == AwgWorldSize.CUSTOM) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = customWidthText,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(5)
+                                    customWidthText = digits
+                                    digits.toIntOrNull()?.let { w ->
+                                        config = config.copy(customWidth = w)
+                                    }
+                                },
+                                label = { Text("Width (${AwgWorldSize.MIN_CUSTOM_WIDTH}–${AwgWorldSize.MAX_CUSTOM_WIDTH})") },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = customHeightText,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(4)
+                                    customHeightText = digits
+                                    digits.toIntOrNull()?.let { h ->
+                                        config = config.copy(customHeight = h)
+                                    }
+                                },
+                                label = { Text("Height (${AwgWorldSize.MIN_CUSTOM_HEIGHT}–${AwgWorldSize.MAX_CUSTOM_HEIGHT})") },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Text(
+                            text = "Clamped output: ${config.effectiveWidth} × ${config.effectiveHeight} tiles. Standard sizes work best with heavy biome mods.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Text("Difficulty", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AwgDifficulty.entries.forEach { diff ->
+                            FilterChip(
+                                selected = config.difficulty == diff,
+                                onClick = { config = config.copy(difficulty = diff) },
+                                enabled = !isGenerating,
+                                label = { Text(diff.label) },
+                            )
+                        }
+                    }
+
+                    Text("World Evil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AwgEvil.entries.forEach { ev ->
+                            FilterChip(
+                                selected = config.evil == ev,
+                                onClick = { config = config.copy(evil = ev) },
+                                enabled = !isGenerating,
+                                label = { Text(ev.label) },
+                            )
+                        }
+                    }
+
+                    AwgToggleRow(
+                        title = "Starter Home at Spawn",
+                        subtitle = "Generate a ready-to-use base right at spawn (home = true)",
+                        checked = config.home,
+                        enabled = !isGenerating,
+                        onCheckedChange = { config = config.copy(home = it) },
+                    )
+                }
+            }
+
+            // 5. Variations & Secret Seeds ([variation])
+            item {
+                AwgCard(title = "4 · Variations & Secret Seeds", subtitle = "[variation] — Mix biome layouts, spawn rules, modifiers, and secret seeds freely") {
+                    Text("Biome Layout", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AwgBiomeLayout.entries.forEach { b ->
+                            FilterChip(
+                                selected = config.biomes == b,
+                                onClick = { activePreset = null; config = config.copy(biomes = b) },
+                                enabled = !isGenerating,
+                                label = { Text(b.label) },
+                            )
+                        }
+                    }
+
+                    Text("Spawn Location", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AwgSpawn.entries.forEach { sp ->
+                            FilterChip(
+                                selected = config.spawn == sp,
+                                onClick = { activePreset = null; config = config.copy(spawn = sp) },
+                                enabled = !isGenerating,
+                                label = { Text(sp.label) },
+                            )
+                        }
+                    }
+
+                    Text("Starter Equipment Chest", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AwgEquipment.entries.forEach { eq ->
+                            FilterChip(
+                                selected = config.equipment == eq,
+                                onClick = { activePreset = null; config = config.copy(equipment = eq) },
+                                enabled = !isGenerating,
+                                label = { Text(eq.label) },
+                            )
+                        }
+                    }
+
+                    Text("World Modifiers & Secret Seeds", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AwgBoolChip("Shattered Isles", config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
+                        AwgBoolChip("Sunken (Flooded)", config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
+                        AwgBoolChip("Purity", config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
+                        AwgBoolChip("Hardmode Start", config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
+                        AwgBoolChip("Hardmode Loot", config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
+                        AwgBoolChip("Double Trouble (Drunk)", config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
+                        AwgBoolChip("Avoidant Evil", config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
+                        AwgBoolChip("Trim Evil Tendrils", config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
+                        AwgBoolChip("Celebrationmk10", config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
+                        AwgBoolChip("Hive Queen (Bees)", config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
+                        AwgBoolChip("For the Worthy", config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
+                        AwgBoolChip("Ascent", config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
+                        AwgBoolChip("Don't Dig Up", config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
+                        AwgBoolChip("Unpainted", config.unpainted, !isGenerating) { activePreset = null; config = config.copy(unpainted = it) }
+                    }
+
+                    if (effectiveTrack.supports145Options) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        Text("Terraria 1.4.5 Options (v2.2.0)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AwgBoolChip("Both Evils", config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
+                            AwgBoolChip("All Ores", config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
+                            AwgBoolChip("Jagged Rocks", config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
+                            AwgBoolChip("Frozen Tundra", config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
+                            AwgBoolChip("Glitched (Error)", config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
+                            AwgBoolChip("Sonar", config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
+                            AwgBoolChip("The Constant", config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
+                            AwgBoolChip("Skyblock Rules", config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
+                            AwgBoolChip("Vampirism", config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
+                        }
+
+                        Text("Aether Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AwgAetherStyle.entries.forEach { ae ->
+                                FilterChip(
+                                    selected = config.aether == ae,
+                                    onClick = { config = config.copy(aether = ae) },
+                                    enabled = !isGenerating,
+                                    label = { Text(ae.label) },
+                                )
+                            }
+                        }
+
+                        AwgSliderRow(
+                            label = "Loot Randomizer",
+                            value = config.lootRandomizer,
+                            range = 0f..4f,
+                            display = String.format(Locale.US, "%.1f", config.lootRandomizer),
+                            enabled = !isGenerating,
+                            onValueChange = { config = config.copy(lootRandomizer = (it * 2f).toInt() / 2f) },
+                        )
+                        AwgSliderRow(
+                            label = "Connected Teleporters",
+                            value = config.teleporters.toFloat(),
+                            range = 0f..40f,
+                            display = "${config.teleporters}",
+                            enabled = !isGenerating,
+                            onValueChange = { config = config.copy(teleporters = it.toInt()) },
+                        )
+                    }
+                }
+            }
+
+            // 6. Mod Picker & WorldGen Pass Injection (for tModLoader servers)
+            if (isTmlServer && selectedServer != null) {
+                item {
+                    AwgCard(
+                        title = "5 · Pick Mods for This World (${selectedModIds.size} selected)",
+                        subtitle = "Choose mods from this server and your shared library, then optionally inject their WorldGen biomes/ores/structures onto your Terra AWG world",
+                    ) {
+                        AwgToggleRow(
+                            title = "Inject Mod WorldGen Passes (PocketHosterAwgBridge)",
+                            subtitle = "Runs headless tModLoader on top of the Terra AWG .wld so selected content mods generate their biomes, ores & chests, then removes the bridge automatically",
+                            checked = injectModWorldGen,
+                            enabled = !isGenerating && bridgeBundled && tmlInstalled,
+                            onCheckedChange = { enabled ->
+                                injectModWorldGen = enabled
+                                if (enabled) selectedTrack = AwgReleaseTrack.V1_6_1
+                            },
+                        )
+
+                        if (!bridgeBundled) {
+                            AwgNoticeBanner(
+                                isWarning = true,
+                                text = "PocketHosterAwgBridge.tmod is not bundled in this local build (CI release builds include it automatically). You can still pick mods below to write enabled.json.",
+                            )
+                        } else if (!tmlInstalled) {
+                            AwgNoticeBanner(
+                                isWarning = true,
+                                text = "Install the tModLoader server runtime from Installations to enable Mod WorldGen Pass Injection.",
+                            )
+                        }
+
+                        if (injectModWorldGen && (config.size == AwgWorldSize.CUSTOM || config.shattered || config.biomes == AwgBiomeLayout.PATCHES)) {
+                            AwgNoticeBanner(
+                                isWarning = true,
+                                text = "Compatibility tip: Heavy biome mods (like Calamity or Infernum) work most reliably on Small/Medium/Large with Columns layout. Extreme layouts can cause overlapping modded biomes unless you skip conflicting passes below.",
+                            )
+                        }
+
+                        if (injectModWorldGen) {
+                            OutlinedTextField(
+                                value = skipPassesText,
+                                onValueChange = { skipPassesText = it },
+                                label = { Text("Skip WorldGen Passes (optional, comma-separated)") },
+                                placeholder = { Text("e.g. Micro Biomes, Glowing Mushrooms") },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        if (depCheck.hasIssues) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFEAB308).copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color(0xFFEAB308).copy(alpha = 0.4f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (depCheck.missingInstalled.isNotEmpty()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                text = "Missing dependencies (available locally): ${depCheck.missingInstalled.joinToString(", ")}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            OutlinedButton(
+                                                onClick = { selectedModIds = selectedModIds + depCheck.missingInstalled },
+                                                enabled = !isGenerating,
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) {
+                                                Text("Enable All", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                    if (depCheck.missingUnavailable.isNotEmpty()) {
+                                        Text(
+                                            text = "Not installed yet (grab from Mods & Workshop): ${depCheck.missingUnavailable.joinToString(", ")}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = modSearch,
+                                onValueChange = { modSearch = it },
+                                label = { Text("Filter installed mods…") },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                onClick = { catalogRefreshTick++ },
+                                enabled = !isGenerating,
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        selectedModIds = withContext(Dispatchers.IO) { modInjector.loadEnabledModIds(selectedServer) }
+                                    }
+                                },
+                                enabled = !isGenerating,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text("Server's Current Mods", style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = { selectedModIds = modCatalog.map { it.modName }.toSet() },
+                                enabled = !isGenerating && modCatalog.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text("Select All (${modCatalog.size})", style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = { selectedModIds = emptySet() },
+                                enabled = !isGenerating && selectedModIds.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text("Clear", style = MaterialTheme.typography.labelSmall) }
+                        }
+
+                        if (modCatalog.isEmpty()) {
+                            Text(
+                                text = "No .tmod files found in this server or your shared mods-library yet. Download mods in Mods & Workshop, then tap Refresh.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            val query = modSearch.trim().lowercase(Locale.ROOT)
+                            val filtered = if (query.isEmpty()) modCatalog else modCatalog.filter {
+                                query in it.displayName.lowercase(Locale.ROOT) || query in it.modName.lowercase(Locale.ROOT)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    filtered.forEachIndexed { idx, item ->
+                                        val isChecked = selectedModIds.any { it.equals(item.modName, ignoreCase = true) }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable(enabled = !isGenerating) {
+                                                    selectedModIds = if (isChecked) {
+                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                    } else {
+                                                        selectedModIds + item.modName
+                                                    }
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = isChecked,
+                                                enabled = !isGenerating,
+                                                onCheckedChange = { checked ->
+                                                    selectedModIds = if (checked) {
+                                                        selectedModIds + item.modName
+                                                    } else {
+                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                    }
+                                                },
+                                            )
+                                            Icon(
+                                                Icons.Outlined.Extension,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    text = item.displayName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                val metaLine = buildList {
+                                                    add(item.modName)
+                                                    if (item.version.isNotBlank()) add("v${item.version}")
+                                                    add(if (item.inServerDir) "server" else "library")
+                                                }.joinToString(" · ")
+                                                Text(
+                                                    text = metaLine,
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        if (idx < filtered.lastIndex) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Advanced Multipliers & Raw INI Overrides (Collapsible)
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { showAdvancedMultipliers = !showAdvancedMultipliers },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Multipliers & Raw INI Overrides", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Fine-tune ore, chests, crystals, traps, surface height, or paste any terra-awg.ini key.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(if (showAdvancedMultipliers) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                        }
+
+                        if (showAdvancedMultipliers) {
+                            AwgSliderRow("Ore Multiplier", config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
+                                config = config.copy(ore = (it * 4f).toInt() / 4f)
+                            }
+                            AwgSliderRow("Life Crystals", config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
+                                config = config.copy(lifeCrystals = (it * 4f).toInt() / 4f)
+                            }
+                            AwgSliderRow("Chests", config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
+                                config = config.copy(chests = (it * 4f).toInt() / 4f)
+                            }
+                            AwgSliderRow("Traps (>15 enables No Traps)", config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
+                                config = config.copy(traps = (it * 2f).toInt() / 2f)
+                            }
+                            AwgSliderRow("Surface Hills (Amplitude)", config.surfaceAmplitude, 0.2f..3.0f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
+                                config = config.copy(surfaceAmplitude = (it * 10f).toInt() / 10f)
+                            }
+                            AwgSliderRow("Pre-Placed Meteorites", config.meteorites.toFloat(), 0f..10f, "${config.meteorites}", !isGenerating) {
+                                config = config.copy(meteorites = it.toInt())
+                            }
+                            OutlinedTextField(
+                                value = config.extraIniOverrides,
+                                onValueChange = { config = config.copy(extraIniOverrides = it) },
+                                label = { Text("Extra [variation] lines (one key = value per line)") },
+                                placeholder = { Text("dungeonSize = 1.4\nlivingTrees = 2.0\ngems = 1.5") },
+                                enabled = !isGenerating,
+                                minLines = 3,
+                                maxLines = 6,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedButton(
+                                onClick = { showIniPreview = !showIniPreview },
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Code, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (showIniPreview) "Hide terra-awg.ini Preview" else "Inspect Generated terra-awg.ini")
+                            }
+                            if (showIniPreview) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Text(
+                                        text = config.renderIni(effectiveTrack),
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(12.dp),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. Generate & Import Action Card + Live Output Log
+            item {
+                val willInject = isTmlServer && injectModWorldGen && selectedModIds.isNotEmpty()
+                AwgCard(
+                    title = if (willInject) "Generate AWG World + Inject ${selectedModIds.size} Mod(s)" else "Generate & Import World",
+                    subtitle = if (willInject) {
+                        "Stage 1: Terra AWG v1.6.1 builds base .wld -> Stage 2: Headless tModLoader runs selected mods' WorldGen passes & saves .wld + .twld"
+                    } else {
+                        "Writes terra-awg.ini, runs Terra AWG natively, syncs chosen mods (if tML), and imports straight into SaveData/Worlds/"
+                    },
+                ) {
+                    AwgToggleRow(
+                        title = "Auto-backup existing world before replacing",
+                        subtitle = "Creates a snapshot ZIP in snapshots/ before overwriting an existing .wld",
+                        checked = autoBackup,
+                        enabled = !isGenerating,
+                        onCheckedChange = { autoBackup = it },
+                    )
+                    AwgToggleRow(
+                        title = "Generate Map Preview PNG",
+                        subtitle = "Saves a full-world base map image (hidden behind a spoiler guard until you reveal it)",
+                        checked = config.generateMapPreview,
+                        enabled = !isGenerating,
+                        onCheckedChange = { config = config.copy(generateMapPreview = it) },
+                    )
+
+                    if (downloadProgress != null) {
+                        val (done, total) = downloadProgress!!
+                        if (total > 0L) {
+                            LinearProgressIndicator(
+                                progress = { (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+
+                    statusText?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    errorText?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val canRun = selectedServer != null && activeRunningServerId != selectedServer.id && !isInstalling
+                        Button(
+                            onClick = { triggerGenerate() },
+                            enabled = canRun && !isGenerating,
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(13.dp),
+                        ) {
+                            if (isGenerating) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (willInject) "Generating & Injecting…" else "Generating…", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Outlined.Terrain, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (willInject) "Generate + Inject Mods" else "Generate & Import World", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        if (isGenerating) {
+                            OutlinedButton(
+                                onClick = { modInjector.cancelActiveInjection() },
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(13.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            ) {
+                                Icon(Icons.Outlined.Stop, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Cancel")
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = { triggerGenerate(overrideSeed = Random.nextInt(100_000, 999_999_999).toString()) },
+                                enabled = canRun,
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(13.dp),
+                            ) {
+                                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Re-Roll Seed")
+                            }
+                        }
+                    }
+
+                    if (logLines.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                text = logLines.joinToString("\n"),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 210.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 9. Spoiler-Guarded Map Preview Card
+            if (previewFile != null && previewFile!!.isFile) {
+                item {
+                    AwgCard(
+                        title = "Base World Map Preview",
+                        subtitle = "Inspect biomes, caves, and spawn placement before starting your server (hidden by default to avoid spoilers)",
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { revealSpoilers = !revealSpoilers },
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (revealSpoilers) "Hide Map Preview" else "Reveal Map Preview (Spoilers)")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        if (Desktop.isDesktopSupported()) {
+                                            Desktop.getDesktop().open(previewFile!!)
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Outlined.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open PNG")
+                            }
+                        }
+
+                        if (revealSpoilers) {
+                            val bmp = previewBitmap
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp,
+                                    contentDescription = "Terra AWG map preview",
+                                    contentScale = ContentScale.Fit,
+                                    filterQuality = FilterQuality.None,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio((bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()).coerceIn(1.5f, 4.0f))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.Black),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AwgCard(
+    title: String,
+    subtitle: String,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AwgNoticeBanner(isWarning: Boolean, text: String) {
+    val tint = if (isWarning) Color(0xFFEAB308) else MaterialTheme.colorScheme.primary
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = tint.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.WarningAmber, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun AwgBoolChip(label: String, selected: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = { onToggle(!selected) },
+        enabled = enabled,
+        label = { Text(label) },
+    )
+}
+
+@Composable
+private fun AwgToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+@Composable
+private fun AwgSliderRow(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    display: String,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(display, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range, enabled = enabled)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickCreateAwgServerDialog(
+    platform: DesktopAppPlatform,
+    onDismiss: () -> Unit,
+    onCreated: (ServerConfig) -> Unit,
+) {
+    var name by remember { mutableStateOf("AWG World") }
+    var useTml by remember { mutableStateOf(true) }
+    var vanillaVersion by remember { mutableStateOf("1.4.4.9") }
+    var size by remember { mutableStateOf(AwgWorldSize.MEDIUM) }
+    var diff by remember { mutableStateOf(AwgDifficulty.EXPERT) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = readableDialogContainerColor(),
+        title = { Text("New AWG Server Profile", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Server & World Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Server Software", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = useTml, onClick = { useTml = true }, label = { Text("tModLoader (1.4.4.9)") })
+                    FilterChip(selected = !useTml && vanillaVersion == "1.4.4.9", onClick = { useTml = false; vanillaVersion = "1.4.4.9" }, label = { Text("Terraria 1.4.4.9") })
+                    FilterChip(selected = !useTml && vanillaVersion == "1.4.5", onClick = { useTml = false; vanillaVersion = "1.4.5" }, label = { Text("Terraria 1.4.5") })
+                }
+                Text("Size", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(AwgWorldSize.SMALL, AwgWorldSize.MEDIUM, AwgWorldSize.LARGE).forEach { sz ->
+                        FilterChip(selected = size == sz, onClick = { size = sz }, label = { Text(sz.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                    }
+                }
+                Text("Difficulty", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AwgDifficulty.entries.forEach { d ->
+                        FilterChip(selected = diff == d, onClick = { diff = d }, label = { Text(d.label) })
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val cleanName = name.trim().ifBlank { "AWG World" }
+                val software = if (useTml) {
+                    ServerSoftware.TMODLOADER
+                } else {
+                    ServerSoftware.entries.firstOrNull { it != ServerSoftware.TMODLOADER } ?: ServerSoftware.TMODLOADER
+                }
+                val domainSize = WorldSize.entries.firstOrNull { it.name.equals(size.name, true) } ?: WorldSize.LARGE
+                val domainDiff = WorldDifficulty.entries.firstOrNull {
+                    it.name.equals(diff.name, true) || (diff == AwgDifficulty.CLASSIC && it.name.equals("NORMAL", true))
+                } ?: WorldDifficulty.EXPERT
+
+                val server = ServerConfig(
+                    id = UUID.randomUUID().toString(),
+                    name = cleanName,
+                    software = software,
+                    version = if (useTml) "tModLoader" else vanillaVersion,
+                    world = WorldSettings(
+                        worldName = cleanName,
+                        worldSize = domainSize,
+                        difficulty = domainDiff,
+                        seed = "",
+                        maxPlayers = 8,
+                        port = 7777,
+                    ),
+                    createdAt = System.currentTimeMillis(),
+                    memoryLimitMb = null,
+                    publicIp = PublicIpConfig(enabled = false, remotePort = 7777),
+                )
+                val saveErr = platform.saveServer(server)
+                if (saveErr != null) {
+                    error = saveErr
+                } else {
+                    onCreated(server)
+                }
+            }) {
+                Text("Create")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
