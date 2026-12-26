@@ -138,17 +138,18 @@ jobs:
   publish-release:
     name: Publish GitHub Release for In-App Updater
     needs: [build-windows, build-linux]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Manual only (Oliver, 2026-12-26): run the workflow by hand to publish a release.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Download Windows artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: tML-Pocket-Hoster-Windows-x64
           path: release-assets
 
       - name: Download Linux artifacts
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: tML-Pocket-Hoster-Linux-x64
           path: release-assets
