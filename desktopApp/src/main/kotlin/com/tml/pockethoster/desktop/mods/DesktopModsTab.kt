@@ -112,6 +112,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
 import com.tml.pockethoster.ui.formatArgs
 import org.jetbrains.compose.resources.StringResource
+import com.tml.pockethoster.ui.resString
 
 private enum class DesktopModsSubTab(val label: StringResource) {
     INSTALLED(Res.string.installations_detail_installed_at),
@@ -884,7 +885,7 @@ fun DesktopModsTab(
                                 Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(pack.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                        Text("${pack.modIds.size} mod(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(Res.string.dmods_pack_mod_count, pack.modIds.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     TextButton(
                                         onClick = {
@@ -1371,9 +1372,9 @@ private fun DesktopWorkshopBrowser(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallTagPill("ID ${item.id}", SteamBg, SteamBlue)
+                        SmallTagPill(stringResource(Res.string.dmods_workshop_id, item.id), SteamBg, SteamBlue)
                         if (item.author.isNotBlank()) SmallTagPill(stringResource(Res.string.dmods_by, item.author), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (item.subscriptions > 0) SmallTagPill("${compactCount(item.subscriptions)} subs", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.subscriptions > 0) SmallTagPill(stringResource(Res.string.dmods_subscriptions, compactCount(item.subscriptions)), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                         if (item.fileSizeBytes > 0) SmallTagPill(formatBytes(item.fileSizeBytes), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (item.dependencyIds.isNotEmpty()) {
@@ -1548,7 +1549,7 @@ private fun DesktopWorkshopCard(
                     Text(cleanDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 val meta = buildList {
-                    if (item.subscriptions > 0) add("${compactCount(item.subscriptions)} subs")
+                    if (item.subscriptions > 0) add(stringResource(Res.string.dmods_subscriptions, compactCount(item.subscriptions)))
                     if (item.fileSizeBytes > 0) add(formatBytes(item.fileSizeBytes))
                     if (item.modSide.isNotBlank()) add(item.modSide)
                 }.joinToString(" · ")
@@ -1575,9 +1576,9 @@ private fun SmallTagPill(text: String, bg: Color, fg: Color) {
 }
 
 private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-    bytes >= 1024L -> "${bytes / 1024L} KB"
-    else -> "$bytes B"
+    bytes >= 1024L * 1024L -> resString(Res.string.unit_mb, String.format(Locale.US, "%.1f", bytes / (1024.0 * 1024.0)))
+    bytes >= 1024L -> resString(Res.string.unit_kb, bytes / 1024L)
+    else -> resString(Res.string.unit_b, bytes)
 }
 
 private fun compactCount(count: Long): String = when {

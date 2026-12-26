@@ -150,7 +150,7 @@ private fun CheckRow(check: SelfTestCheck) {
             border = if (container == Color.Transparent) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
         ) {
             Text(
-                text = check.status.name,
+                text = stringResource(when (check.status) { SelfTestStatus.PASS -> R.string.selftest_status_pass; SelfTestStatus.FAIL -> R.string.selftest_status_fail; SelfTestStatus.SKIP -> R.string.selftest_status_skip }),
                 style = MaterialTheme.typography.labelMedium,
                 color = content,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),

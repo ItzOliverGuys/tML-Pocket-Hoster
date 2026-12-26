@@ -286,4 +286,50 @@
 
     <!-- PocketHosterApp.kt -->
     <string name="app_install_tmodloader_first">Install tModLoader first (Settings › Installations)</string>
+
+    <!-- Units shown to users -->
+    <string name="unit_kb">%1$s KB</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <!-- PR #33 shell, AppState, AppPlatform, units, run states -->
+    <string name="unit_b">%1$s B</string>
+    <string name="duration_seconds">%1$ss</string>
+    <string name="duration_minutes">%1$sm</string>
+    <string name="duration_minutes_seconds">%1$sm %2$ss</string>
+    <string name="duration_hours_minutes">%1$sh %2$sm</string>
+    <string name="run_state_stopped">Stopped</string>
+    <string name="run_state_starting">Starting</string>
+    <string name="run_state_running">Running</string>
+    <string name="run_state_stopping">Stopping</string>
+    <string name="run_state_error">Error</string>
+    <string name="app_world_gen_awg">World Gen (AWG)</string>
+    <string name="app_players_online">%1$s/%2$s online</string>
+    <string name="app_update_checking">Checking GitHub Releases…</string>
+    <string name="app_update_ready">Update ready: %1$s</string>
+    <string name="app_update_up_to_date">You're up to date (%1$s).</string>
+    <string name="app_update_stop_server_first">Stop the running server first before installing an app update.</string>
+    <string name="app_update_downloading">Downloading %1$s…</string>
+    <string name="app_update_launching_installer">Launching installer…</string>
+    <string name="app_stop_server_before_deleting">Stop the server before deleting it.</string>
+    <string name="app_prestart_backup_failed">Pre-start backup failed: %1$s</string>
+    <string name="otab_awg_title">Terra AWG World Generator</string>
+    <string name="otab_awg_subtitle">Fast native C++ alternative worldgen with presets &amp; map previews</string>
+    <string name="oss_usage_pocket_hoster">Free software under GNU GPL v3 (same license as tML Pocket Launcher).</string>
+    <string name="oss_usage_compose">Cross-platform UI framework, Material 3, coroutines, and Kotlin runtime.</string>
+    <string name="oss_usage_commons_compress">Extracts .tar.gz archives (frpc &amp; Microsoft .NET 8 runtime) preserving Unix permissions.</string>
+    <string name="oss_usage_steamkit">Anonymous Steam Workshop query, collection lookup, and depot download helper.</string>
+    <string name="oss_usage_jersey_font">Pixel display typeface used by the Pixel Worlds theme.</string>
+    <string name="oss_usage_dotnet">Runs tModLoader dedicated servers and the Steam Workshop helper natively.</string>
+    <string name="oss_usage_frp">Public IP TCP tunnel client via freefrp.com.</string>
+    <string name="oss_usage_tmodloader">Open-source mod loader for Terraria dedicated servers.</string>
+    <string name="oss_name_on_demand">%1$s (downloaded on demand) · %2$s</string>
+    <string name="econsole_players_count">%1$s/%2$s Players</string>
+    <string name="memory_gb_with_mb">%1$s GB (%2$s MB)</string>
+    <string name="platform_updates_not_available">In-app updates are not available on %1$s.</string>
+    <string name="platform_not_available_on">Not available on %1$s.</string>
+    <string name="platform_not_available_yet">Not available on %1$s yet.</string>
+
+    <!-- ServerConfigEditor.kt -->
+    <string name="cfged_default_value">Default: %1$s</string>
 </resources>

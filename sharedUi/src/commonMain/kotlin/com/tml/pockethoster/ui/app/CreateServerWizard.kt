@@ -80,6 +80,7 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.resString
 
 private const val STEP_COUNT = 5
 
@@ -580,7 +581,8 @@ internal fun snapMemory(value: Float, maxMemoryMb: Int = MAX_MEMORY_MB): Int {
 }
 
 internal fun memoryLabel(mb: Int): String =
-    if (mb % 1024 == 0) "${mb / 1024} GB" else "${(mb * 10 / 1024) / 10.0} GB ($mb MB)"
+    if (mb % 1024 == 0) resString(Res.string.unit_gb, mb / 1024)
+    else resString(Res.string.memory_gb_with_mb, (mb * 10 / 1024) / 10.0, mb)
 
 /**
  * RAM for the server's .NET heap, 512 MB to 3 GB. The runtime starts once per app session, so the

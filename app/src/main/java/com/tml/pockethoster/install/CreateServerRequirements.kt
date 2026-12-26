@@ -2,6 +2,9 @@ package com.tml.pockethoster.install
 
 import com.tml.pockethoster.domain.LinuxEnvironment
 import com.tml.pockethoster.domain.ServerSoftware
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /** The install a server software choice needs. */
 val ServerSoftware.component: ComponentId
@@ -16,14 +19,16 @@ val LinuxEnvironment.component: ComponentId
         LinuxEnvironment.DEBIAN_13 -> ComponentId.DEBIAN_13
     }
 
-enum class RequirementStatus(val label: String) {
-    INSTALLED("Installed"),
-    NOT_INSTALLED("Not installed"),
-    INSTALLING("Installing"),
-    UPDATING("Updating"),
-    PAUSED("Install paused"),
-    FAILED("Install failed"),
-    NOT_AVAILABLE_ARM64("Not available on ARM64"),
+enum class RequirementStatus(@StringRes private val labelRes: Int) {
+    INSTALLED(R.string.requirement_status_installed),
+    NOT_INSTALLED(R.string.requirement_status_not_installed),
+    INSTALLING(R.string.requirement_status_installing),
+    UPDATING(R.string.requirement_status_updating),
+    PAUSED(R.string.requirement_status_paused),
+    FAILED(R.string.requirement_status_failed),
+    NOT_AVAILABLE_ARM64(R.string.requirement_status_not_available_arm64);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 /**
@@ -47,7 +52,7 @@ data class RequirementState(
     /** The short status line shown on the option's card. */
     val statusText: String
         get() = when (status) {
-            RequirementStatus.INSTALLED -> "Installed · ${installedVersions.first()}"
+            RequirementStatus.INSTALLED -> AppStrings.get(R.string.recommendation_state_installed, installedVersions.first())
             RequirementStatus.INSTALLING, RequirementStatus.UPDATING ->
                 status.label + (progressPercent?.let { " · $it%" } ?: "")
             else -> status.label
@@ -72,8 +77,8 @@ data class CreateServerGate(
         get() = when {
             canContinue -> null
             software.status == RequirementStatus.NOT_AVAILABLE_ARM64 ->
-                "${software.displayName} has no ARM64 build. Choose another server software."
-            else -> "Install ${software.displayName} in Profile → Installations to continue."
+                AppStrings.get(R.string.createreq_has_no_arm64_build_choose, software.displayName)
+            else -> AppStrings.get(R.string.createreq_install_in_profile_installations_to, software.displayName)
         }
 }
 

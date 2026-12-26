@@ -2527,7 +2527,7 @@ private fun formatRelativeTime(timestampMillis: Long): String {
 private fun copyText(context: Context, label: String, value: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     cm.setPrimaryClip(ClipData.newPlainText(label, value))
-    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.cloud_label_copied, label), Toast.LENGTH_SHORT).show()
 }
 
 private fun shareInviteCode(context: Context, groupName: String, code: String) {

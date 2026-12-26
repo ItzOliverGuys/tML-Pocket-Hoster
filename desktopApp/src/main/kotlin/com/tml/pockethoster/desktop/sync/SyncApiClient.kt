@@ -9,6 +9,8 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /**
  * Plain-Kotlin HTTP client for `tML-Pocket-Sync` using [HttpURLConnection] + `org.json`.
@@ -393,7 +395,7 @@ class SyncApiClient(
     }
 
     private fun <T> withAuthRetry(block: (accessToken: String) -> T): T {
-        val session = store.loadSession() ?: throw SyncApiException(401, "Not signed in to Cloud Sync")
+        val session = store.loadSession() ?: throw SyncApiException(401, resString(Res.string.sync_not_signed_in))
         return try {
             block(session.accessToken)
         } catch (err: SyncApiException) {
@@ -402,7 +404,7 @@ class SyncApiClient(
                 refreshSession(session.refreshToken)
             } catch (refreshErr: Exception) {
                 store.clearSession()
-                throw SyncApiException(401, "Session expired; please sign in again")
+                throw SyncApiException(401, resString(Res.string.sync_session_expired))
             }
             block(refreshed.accessToken)
         }
@@ -459,7 +461,7 @@ class SyncApiClient(
 
     private fun parseError(code: Int, body: String, conn: HttpURLConnection): SyncApiException {
         val json = runCatching { JSONObject(body) }.getOrNull()
-        val msg = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "Sync server error (HTTP $code)"
+        val msg = json?.optString("error")?.takeIf { it.isNotBlank() } ?: resString(Res.string.sync_server_error_http, code)
         val host = json?.optJSONObject("host")?.let(::parseHost)
         val retryAfter = conn.getHeaderField("Retry-After")?.toIntOrNull()
             ?: json?.optInt("retryAfterSeconds", -1)?.takeIf { it > 0 }
@@ -506,7 +508,7 @@ class SyncApiClient(
             SyncExpiryWarning(
                 expiresAtMillis = warnObj.optLong("expiresAt", 0L),
                 daysRemaining = warnObj.optInt("daysRemaining", 1),
-                message = warnObj.optString("message", "World backup expiring soon"),
+                message = warnObj.optString("message", resString(Res.string.sync_backup_expiring_soon)),
             )
         } else {
             null

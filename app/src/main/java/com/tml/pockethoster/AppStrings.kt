@@ -1,0 +1,86 @@
+package com.tml.pockethoster
+
+import android.content.Context
+import androidx.annotation.StringRes
+import java.io.File
+import java.util.Locale
+
+/**
+ * Reads string resources from code that has no [Context] of its own (pure models such as install
+ * notifications, readiness checks and the Linux self-test), so their user-visible text stays in
+ * `res/values` and can be translated.
+ *
+ * [PocketHosterApplication] installs the app context at startup. JVM unit tests have no Android
+ * resources, so until a context is installed the English values are read straight from this
+ * module's `src/main/res/values` files instead.
+ */
+object AppStrings {
+    @Volatile
+    private var context: Context? = null
+
+    fun install(context: Context) {
+        this.context = context.applicationContext ?: context
+    }
+
+    fun get(@StringRes id: Int, vararg args: Any?): String {
+        val ctx = context
+        if (ctx != null) return ctx.getString(id, *args)
+        return SourceValues.format(id, args)
+    }
+
+    /** English values from the module's resource sources, for JVM unit tests only. */
+    private object SourceValues {
+        private val byName: Map<String, String> by lazy { load() }
+        private val idToName: Map<Int, String> by lazy {
+            R.string::class.java.fields.associate { it.getInt(null) to it.name }
+        }
+
+        fun format(id: Int, args: Array<out Any?>): String {
+            val name = idToName[id] ?: error("Unknown string resource id $id")
+            val raw = byName[name] ?: error("No source value for string resource $name")
+            return if (args.isEmpty()) raw.replace("%%", "%") else String.format(Locale.US, raw, *args)
+        }
+
+        private fun load(): Map<String, String> {
+            val dir = listOf("src/main/res/values", "app/src/main/res/values")
+                .map(::File)
+                .firstOrNull { it.isDirectory }
+                ?: return emptyMap()
+            val entry = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            val out = HashMap<String, String>()
+            dir.listFiles { f -> f.name.endsWith(".xml") }?.forEach { file ->
+                entry.findAll(file.readText(Charsets.UTF_8)).forEach { m ->
+                    out[m.groupValues[1]] = unescape(m.groupValues[2])
+                }
+            }
+            return out
+        }
+
+        private fun unescape(value: String): String {
+            var text = value.trim()
+            if (text.length >= 2 && text.startsWith("\"") && text.endsWith("\"")) text = text.substring(1, text.length - 1)
+            val sb = StringBuilder()
+            var i = 0
+            while (i < text.length) {
+                val c = text[i]
+                if (c == '\\' && i + 1 < text.length) {
+                    when (val n = text[i + 1]) {
+                        'n' -> sb.append('\n')
+                        't' -> sb.append('\t')
+                        else -> sb.append(n)
+                    }
+                    i += 2
+                } else {
+                    sb.append(c)
+                    i++
+                }
+            }
+            return sb.toString()
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&amp;", "&")
+        }
+    }
+}

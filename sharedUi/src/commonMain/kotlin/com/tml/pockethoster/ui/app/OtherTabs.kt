@@ -94,6 +94,8 @@ import com.tml.pockethoster.ui.theme.AppThemeStyle
 import org.jetbrains.compose.resources.stringResource
 import com.tml.pockethoster.ui.theme.displayLabel
 import com.tml.pockethoster.ui.theme.displayDescription
+import org.jetbrains.compose.resources.StringResource
+import com.tml.pockethoster.ui.resString
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -239,8 +241,8 @@ internal fun ProfileTab(
                             if (pixel) PixelIcon(Res.drawable.pixel_isle, Modifier.size(24.dp))
                             else Icon(Icons.Outlined.Terrain, null, tint = MaterialTheme.colorScheme.primary)
                         },
-                        title = "Terra AWG World Generator",
-                        subtitle = "Fast native C++ alternative worldgen with presets & map previews",
+                        title = stringResource(Res.string.otab_awg_title),
+                        subtitle = stringResource(Res.string.otab_awg_subtitle),
                         onClick = onOpenWorldGen,
                     )
                 }
@@ -430,17 +432,17 @@ private fun CommunityAndSupportCard() {
     }
 }
 
-private data class OssItem(val name: String, val license: String, val usage: String, val source: String)
+private data class OssItem(val name: String, val license: String, val usage: StringResource, val source: String, val downloadedOnDemand: Boolean = false)
 
 private val SHARED_OSS_ITEMS = listOf(
-    OssItem("tML Pocket Hoster", "GPL-3.0", "Free software under GNU GPL v3 (same license as tML Pocket Launcher).", "https://github.com/ItzOliverGuys/tML-Pocket-Hoster"),
-    OssItem("JetBrains Compose Multiplatform & Kotlin", "Apache-2.0", "Cross-platform UI framework, Material 3, coroutines, and Kotlin runtime.", "https://github.com/JetBrains/compose-multiplatform"),
-    OssItem("Apache Commons Compress 1.28.0", "Apache-2.0", "Extracts .tar.gz archives (frpc & Microsoft .NET 8 runtime) preserving Unix permissions.", "https://commons.apache.org/proper/commons-compress/"),
-    OssItem("SteamKit2 (Workshop Bridge)", "LGPL-2.1", "Anonymous Steam Workshop query, collection lookup, and depot download helper.", "https://github.com/SteamRE/SteamKit"),
-    OssItem("Jersey 10 Font", "SIL OFL 1.1", "Pixel display typeface used by the Pixel Worlds theme.", "https://fonts.google.com/specimen/Jersey+10"),
-    OssItem("Microsoft .NET 8 Runtime (downloaded on demand)", "MIT", "Runs tModLoader dedicated servers and the Steam Workshop helper natively.", "https://github.com/dotnet/runtime"),
-    OssItem("frp / frpc (downloaded on demand)", "Apache-2.0", "Public IP TCP tunnel client via freefrp.com.", "https://github.com/fatedier/frp"),
-    OssItem("tModLoader (downloaded on demand)", "MIT", "Open-source mod loader for Terraria dedicated servers.", "https://github.com/tModLoader/tModLoader"),
+    OssItem("tML Pocket Hoster", "GPL-3.0", Res.string.oss_usage_pocket_hoster, "https://github.com/ItzOliverGuys/tML-Pocket-Hoster"),
+    OssItem("JetBrains Compose Multiplatform & Kotlin", "Apache-2.0", Res.string.oss_usage_compose, "https://github.com/JetBrains/compose-multiplatform"),
+    OssItem("Apache Commons Compress 1.28.0", "Apache-2.0", Res.string.oss_usage_commons_compress, "https://commons.apache.org/proper/commons-compress/"),
+    OssItem("SteamKit2 (Workshop Bridge)", "LGPL-2.1", Res.string.oss_usage_steamkit, "https://github.com/SteamRE/SteamKit"),
+    OssItem("Jersey 10 Font", "SIL OFL 1.1", Res.string.oss_usage_jersey_font, "https://fonts.google.com/specimen/Jersey+10"),
+    OssItem("Microsoft .NET 8 Runtime", "MIT", Res.string.oss_usage_dotnet, "https://github.com/dotnet/runtime", downloadedOnDemand = true),
+    OssItem("frp / frpc", "Apache-2.0", Res.string.oss_usage_frp, "https://github.com/fatedier/frp", downloadedOnDemand = true),
+    OssItem("tModLoader", "MIT", Res.string.oss_usage_tmodloader, "https://github.com/tModLoader/tModLoader", downloadedOnDemand = true),
 )
 
 @Composable
@@ -458,8 +460,8 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
                 SHARED_OSS_ITEMS.forEachIndexed { idx, item ->
                     if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("${item.name} · ${item.license}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(item.usage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (item.downloadedOnDemand) stringResource(Res.string.oss_name_on_demand, item.name, item.license) else "${item.name} · ${item.license}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(item.usage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             text = item.source,
                             style = MaterialTheme.typography.labelSmall,
@@ -804,7 +806,7 @@ internal fun ListRow(
 }
 
 internal fun sizeLabel(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes B"
-    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    bytes < 1024 -> resString(Res.string.unit_b, bytes)
+    bytes < 1024 * 1024 -> resString(Res.string.unit_kb, bytes / 1024)
     else -> mb(bytes)
 }

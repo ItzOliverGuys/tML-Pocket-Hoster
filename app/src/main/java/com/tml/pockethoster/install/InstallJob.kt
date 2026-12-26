@@ -2,21 +2,26 @@ package com.tml.pockethoster.install
 
 import java.io.File
 import java.util.Properties
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
-enum class JobPhase(val label: String, val active: Boolean, val finished: Boolean) {
-    QUEUED("Queued", true, false),
+enum class JobPhase(@StringRes private val labelRes: Int, val active: Boolean, val finished: Boolean) {
+    QUEUED(R.string.job_phase_queued, true, false),
     /** Dependency jobs: preparing the Linux environment for apt. */
-    PREPARING("Preparing", true, false),
+    PREPARING(R.string.job_phase_preparing, true, false),
     /** Dependency jobs: apt-get update. */
-    UPDATING_INDEXES("Updating indexes", true, false),
-    DOWNLOADING("Downloading", true, false),
-    VERIFYING("Verifying", true, false),
-    EXTRACTING("Extracting", true, false),
-    INSTALLING("Installing", true, false),
-    PAUSED("Paused", false, false),
-    COMPLETED("Installed", false, true),
-    FAILED("Failed", false, true),
-    CANCELLED("Cancelled", false, true),
+    UPDATING_INDEXES(R.string.job_phase_updating_indexes, true, false),
+    DOWNLOADING(R.string.job_phase_downloading, true, false),
+    VERIFYING(R.string.job_phase_verifying, true, false),
+    EXTRACTING(R.string.job_phase_extracting, true, false),
+    INSTALLING(R.string.job_phase_installing, true, false),
+    PAUSED(R.string.job_phase_paused, false, false),
+    COMPLETED(R.string.job_phase_completed, false, true),
+    FAILED(R.string.job_phase_failed, false, true),
+    CANCELLED(R.string.job_phase_cancelled, false, true);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 /** What a job installs: a downloaded archive, or distribution packages via apt. */
@@ -76,7 +81,7 @@ data class InstallJob(
 
     /** The phase in words; dependency downloads are package downloads. */
     val phaseLabel: String
-        get() = if (isDependency && phase == JobPhase.DOWNLOADING) "Downloading packages" else phase.label
+        get() = if (isDependency && phase == JobPhase.DOWNLOADING) AppStrings.get(R.string.job_phase_downloading_packages) else phase.label
 
     val downloadFraction: Double?
         get() {
@@ -175,7 +180,7 @@ fun dependencyKey(distro: ComponentId, setId: String): String = "deps:${distro.i
 
 /** Title of a dependency set id as stored in jobs (see linux.DependencySetId). */
 fun dependencyTitle(setId: String?): String =
-    com.tml.pockethoster.linux.DependencySetId.fromId(setId)?.title ?: (setId ?: "Packages")
+    com.tml.pockethoster.linux.DependencySetId.fromId(setId)?.title ?: (setId ?: AppStrings.get(R.string.deps_packages))
 
 /** Install manifests: their presence is what "installed" means. */
 class ManifestStore(private val layout: InstallLayout) {

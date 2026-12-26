@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 data class AwgStagedWorld(
     val stageDir: File,
@@ -87,13 +89,13 @@ class DesktopAwgService(
         val partFile = File(dir, "${zipFile.name}.part")
         val url = track.downloadUrl(paths.os)
 
-        onProgress("Downloading ${track.assetFilename(paths.os)}…", 0L, -1L)
+        onProgress(resString(Res.string.awg_downloading_file, track.assetFilename(paths.os)), 0L, -1L)
         try {
             val conn = openGet(url)
             val code = conn.responseCode
             if (code !in 200..299) {
                 conn.disconnect()
-                return "GitHub returned HTTP $code for ${track.assetFilename(paths.os)}."
+                return resString(Res.string.awg_github_http_error, code, track.assetFilename(paths.os))
             }
             val total = conn.contentLengthLong
             conn.inputStream.use { input ->
@@ -108,11 +110,11 @@ class DesktopAwgService(
                         done += read
                         val now = System.currentTimeMillis()
                         if (now - lastEmit >= 120L) {
-                            onProgress("Downloading Terra AWG ${track.tag}…", done, total)
+                            onProgress(resString(Res.string.awg_downloading_track, track.tag), done, total)
                             lastEmit = now
                         }
                     }
-                    onProgress("Extracting Terra AWG ${track.tag}…", done, total.coerceAtLeast(done))
+                    onProgress(resString(Res.string.awg_extracting_track, track.tag), done, total.coerceAtLeast(done))
                 }
             }
             conn.disconnect()
@@ -135,7 +137,7 @@ class DesktopAwgService(
                 }
             }
             if (!bin.isFile) {
-                return "Archive extracted, but ${bin.name} was not found inside."
+                return resString(Res.string.awg_binary_missing_after_extract, bin.name)
             }
             if (paths.os != DesktopOs.WINDOWS) {
                 bin.setExecutable(true, false)
@@ -146,7 +148,7 @@ class DesktopAwgService(
             throw t
         }
     }.getOrElse { err ->
-        err.message ?: "Could not install Terra AWG ${track.tag}."
+        err.message ?: resString(Res.string.awg_install_failed, track.tag)
     }
 
     /**
@@ -161,14 +163,14 @@ class DesktopAwgService(
         onLogLine: (String) -> Unit = {},
     ): AwgStageResult {
         if (!isInstalled(track)) {
-            onStatus("Installing Terra AWG ${track.tag}…")
+            onStatus(resString(Res.string.awg_installing_track, track.tag))
             onLogLine("[AWG] Binary not installed yet — downloading ${track.assetFilename(paths.os)}…")
             val installErr = installTrack(track) { status, done, total ->
                 onStatus(status)
                 onDownloadProgress(done, total)
             }
             if (installErr != null) {
-                return AwgStageResult.Failed("Failed to install Terra AWG ${track.tag}: $installErr")
+                return AwgStageResult.Failed(resString(Res.string.awg_install_failed_reason, track.tag, installErr))
             }
             onLogLine("[AWG] Installed ${binaryFile(track).name} (${track.tag}).")
         }
@@ -181,7 +183,7 @@ class DesktopAwgService(
 
         return try {
             File(stageDir, "terra-awg.ini").writeText(iniText, Charsets.UTF_8)
-            onStatus("Generating ${config.dimensionLabel} base world with Terra AWG ${track.tag}…")
+            onStatus(resString(Res.string.awg_generating_base_world, config.dimensionLabel, track.tag))
             onLogLine("[AWG] Running ${bin.name} (${config.effectiveWidth}x${config.effectiveHeight}) in ${stageDir.name}…")
 
             val proc = ProcessBuilder(bin.absolutePath)
@@ -210,7 +212,7 @@ class DesktopAwgService(
                 proc.destroyForcibly()
                 activeProcess.compareAndSet(proc, null)
                 stageDir.deleteRecursively()
-                return AwgStageResult.Failed("Terra AWG timed out after 5 minutes (try lowering teleporters or multipliers).")
+                return AwgStageResult.Failed(resString(Res.string.awg_timed_out))
             }
             readerThread.join(3_000)
             activeProcess.compareAndSet(proc, null)
@@ -218,7 +220,7 @@ class DesktopAwgService(
             val exitCode = proc.exitValue()
             if (exitCode != 0) {
                 stageDir.deleteRecursively()
-                return AwgStageResult.Failed("Terra AWG exited with code $exitCode. Check the log above for details.", exitCode)
+                return AwgStageResult.Failed(resString(Res.string.awg_exited_with_code, exitCode), exitCode)
             }
 
             val generatedWld = stageDir.walkTopDown()
@@ -226,7 +228,7 @@ class DesktopAwgService(
                 .maxByOrNull { it.lastModified() }
                 ?: run {
                     stageDir.deleteRecursively()
-                    return AwgStageResult.Failed("Terra AWG completed, but no .wld file was produced.")
+                    return AwgStageResult.Failed(resString(Res.string.awg_no_wld_produced))
                 }
 
             val generatedPng = stageDir.walkTopDown()
@@ -247,7 +249,7 @@ class DesktopAwgService(
             )
         } catch (t: Throwable) {
             runCatching { stageDir.deleteRecursively() }
-            AwgStageResult.Failed(t.message ?: "Terra AWG execution failed.")
+            AwgStageResult.Failed(t.message ?: resString(Res.string.awg_execution_failed))
         }
     }
 
@@ -302,7 +304,7 @@ class DesktopAwgService(
         }
 
         return try {
-            onStatus("Importing ${staged.worldFile.name} into ${server.name}…")
+            onStatus(resString(Res.string.awg_importing_world, staged.worldFile.name, server.name))
             val worldsDir = paths.worldsDir(server.id).apply { mkdirs() }
             val baseName = TerrariaServerConfigText.worldFileName(server)
             val targetWld = File(worldsDir, "$baseName.wld")
@@ -333,7 +335,7 @@ class DesktopAwgService(
                 injectedModCount = 0,
             )
         } catch (t: Throwable) {
-            AwgRunResult.Failed(t.message ?: "Could not import generated .wld file.")
+            AwgRunResult.Failed(t.message ?: resString(Res.string.awg_import_failed))
         } finally {
             runCatching { staged.stageDir.deleteRecursively() }
         }
@@ -361,7 +363,7 @@ class DesktopAwgService(
                 val entry = zis.nextEntry ?: break
                 val outFile = File(destDir, entry.name)
                 if (!outFile.canonicalPath.startsWith(canonicalDest)) {
-                    throw SecurityException("Blocked unsafe ZIP entry: ${entry.name}")
+                    throw SecurityException(resString(Res.string.awg_unsafe_zip_entry, entry.name))
                 }
                 if (entry.isDirectory) {
                     outFile.mkdirs()
@@ -394,12 +396,12 @@ class DesktopAwgService(
                 return conn
             }
         }
-        throw IllegalStateException("Too many redirects downloading Terra AWG.")
+        throw IllegalStateException(resString(Res.string.awg_too_many_redirects))
     }
 
     companion object {
         fun formatMb(bytes: Long): String =
-            if (bytes < 1024L * 1024L) "${(bytes / 1024L).coerceAtLeast(1L)} KB"
-            else String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+            if (bytes < 1024L * 1024L) resString(Res.string.unit_kb, (bytes / 1024L).coerceAtLeast(1L))
+            else resString(Res.string.unit_mb, String.format(Locale.US, "%.2f", bytes / (1024.0 * 1024.0)))
     }
 }

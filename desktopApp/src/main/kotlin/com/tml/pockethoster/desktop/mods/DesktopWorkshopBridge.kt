@@ -25,6 +25,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 data class DesktopWorkshopItem(
     val appId: Int,
@@ -265,7 +267,7 @@ class DesktopWorkshopBridge(
             onProgress = onProgress,
         )
         val filePath = data.optString("file")
-        if (filePath.isBlank()) throw IOException("Workshop download returned empty file path.")
+        if (filePath.isBlank()) throw IOException(resString(Res.string.dws_empty_file_path))
         return DesktopWorkshopDownload(
             appId = data.optInt("appId", appId),
             id = data.optString("id", workshopId),
@@ -284,12 +286,12 @@ class DesktopWorkshopBridge(
         autoEnable: Boolean = true,
     ): String {
         val payload = download.payloadFile
-        if (!payload.exists()) throw IOException("Downloaded Workshop payload is missing.")
+        if (!payload.exists()) throw IOException(resString(Res.string.dws_payload_missing))
         val tempRoot = if (payload.isDirectory) payload else payload.parentFile
         try {
             if (download.appId == APP_TMODLOADER) {
                 val tmodFile = extractOrPickTmod(payload)
-                    ?: throw IOException("Downloaded Steam Workshop item did not contain a .tmod file.")
+                    ?: throw IOException(resString(Res.string.dws_no_tmod_in_item))
                 val libDir = paths.sharedModsLibraryDir.apply { mkdirs() }
                 val targetName = tmodFile.name
                 val destLib = File(libDir, targetName)
@@ -326,7 +328,7 @@ class DesktopWorkshopBridge(
                 return modTitle
             } else {
                 // Terraria workshop world / resource pack
-                if (serverId == null) throw IOException("Select a server to install Terraria Workshop worlds or packs.")
+                if (serverId == null) throw IOException(resString(Res.string.dws_select_server_for_world))
                 val extractedDir = if (payload.isFile && isZipHeader(payload)) {
                     val dir = File(tempRoot, "unzipped").apply { mkdirs() }
                     extractZipSafely(payload, dir)
@@ -340,13 +342,13 @@ class DesktopWorkshopBridge(
                 if (wlds.isNotEmpty()) {
                     val worldsDir = paths.worldsDir(serverId).apply { mkdirs() }
                     wlds.forEach { it.copyTo(File(worldsDir, it.name), overwrite = true) }
-                    return "World (${wlds.first().name})"
+                    return resString(Res.string.dws_world_item, wlds.first().name)
                 }
                 val packsDir = paths.resourcePacksDir(serverId).apply { mkdirs() }
                 val dest = File(packsDir, "workshop_${download.id}")
                 dest.deleteRecursively()
                 extractedDir.copyRecursively(dest, overwrite = true)
-                return download.title.ifBlank { "Resource Pack #${download.id}" }
+                return download.title.ifBlank { resString(Res.string.dws_resource_pack, download.id) }
             }
         } finally {
             if (tempRoot != null && tempRoot.canonicalPath.startsWith(paths.workshopDownloadsDir.canonicalPath)) {
@@ -395,10 +397,10 @@ class DesktopWorkshopBridge(
         installedModIdsLower: Set<String>,
     ): DesktopCollectionPreview {
         val collectionId = extractCollectionId(rawInput)
-            ?: throw IOException("Enter a valid Steam Workshop Collection URL or numeric ID.")
+            ?: throw IOException(resString(Res.string.dws_invalid_collection))
         val childIds = fetchCollectionChildIds(collectionId)
         if (childIds.isEmpty()) {
-            throw IOException("No items found in collection #$collectionId. Make sure it is public.")
+            throw IOException(resString(Res.string.dws_collection_empty, collectionId))
         }
         val details = LinkedHashMap<String, DesktopWorkshopItem>()
         childIds.chunked(50).forEach { chunk ->
@@ -411,7 +413,7 @@ class DesktopWorkshopBridge(
             val clientOnly = s.modSide.equals("Client", ignoreCase = true)
             DesktopCollectionEntry(s, already, clientOnly)
         }
-        if (entries.isEmpty()) throw IOException("Could not load details for collection #$collectionId.")
+        if (entries.isEmpty()) throw IOException(resString(Res.string.dws_collection_details_failed, collectionId))
         return DesktopCollectionPreview(collectionId, entries)
     }
 
@@ -426,7 +428,7 @@ class DesktopWorkshopBridge(
         items.forEach { item ->
             item.dependencyIds.forEach { depId ->
                 if (depId !in selectedIds && depId !in installedWorkshopIds && depId !in queue) {
-                    queue[depId] = "Dependency #$depId" to true
+                    queue[depId] = resString(Res.string.dws_dependency_label, depId) to true
                 }
             }
             queue[item.id] = item.title.ifBlank { "#${item.id}" } to false
@@ -439,7 +441,7 @@ class DesktopWorkshopBridge(
             val (label, isDep) = meta
             val prefix = "[${idx + 1}/$total] "
             try {
-                onProgress("${prefix}Downloading $label…")
+                onProgress(resString(Res.string.dws_downloading_label, prefix, label))
                 val dl = download(APP_TMODLOADER, wid) { msg, _ -> onProgress("$prefix$label: $msg") }
                 installDownload(dl, serverId, isPlugin = false, autoEnable = serverId != null)
                 if (isDep) deps++ else ok++
@@ -461,7 +463,7 @@ class DesktopWorkshopBridge(
             bridgePort = 0
 
             val bridgeDll = resolveBridgeDll()
-                ?: throw IOException("Steam Workshop bridge is not bundled in this build. Rebuild via GitHub Actions or publish workshop-bridge/.")
+                ?: throw IOException(resString(Res.string.dws_bridge_not_bundled))
             val dotnet = installers.ensureDotnet8()
             val secret = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "")
             paths.workshopDownloadsDir.mkdirs()
@@ -519,7 +521,7 @@ class DesktopWorkshopBridge(
             if (boundPort <= 0 || !started.isAlive) {
                 runCatching { started.destroyForcibly() }
                 val tail = diagLines.takeLast(5).joinToString(" | ")
-                throw IOException("Workshop bridge failed to start: ${errHolder[0] ?: tail.ifBlank { "exited early" }}")
+                throw IOException(resString(Res.string.dws_bridge_failed_to_start, errHolder[0] ?: tail.ifBlank { resString(Res.string.dws_bridge_exited_early) }))
             }
 
             bridgeProcess = started
@@ -584,7 +586,7 @@ class DesktopWorkshopBridge(
 
             val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
             while (true) {
-                val line = reader.readLine() ?: throw IOException("Workshop bridge closed connection unexpectedly.")
+                val line = reader.readLine() ?: throw IOException(resString(Res.string.dws_bridge_closed))
                 if (line.isBlank()) continue
                 val msg = JSONObject(line)
                 if (msg.optString("event") == "progress") {
@@ -592,7 +594,7 @@ class DesktopWorkshopBridge(
                     continue
                 }
                 if (!msg.optBoolean("ok", false)) {
-                    throw IOException(msg.optString("error", "Workshop request failed."))
+                    throw IOException(msg.optString("error", resString(Res.string.dws_request_failed)))
                 }
                 return msg.optJSONObject("data") ?: JSONObject()
             }
@@ -634,7 +636,7 @@ class DesktopWorkshopBridge(
                 val clean = entry.name.replace('\\', '/').trimStart('/')
                 val out = File(destDir, clean)
                 if (!out.canonicalPath.startsWith(rootCanon)) {
-                    throw IOException("Blocked unsafe ZIP entry: ${entry.name}")
+                    throw IOException(resString(Res.string.awg_unsafe_zip_entry, entry.name))
                 }
                 out.parentFile?.mkdirs()
                 zip.getInputStream(entry).use { input ->
@@ -644,7 +646,7 @@ class DesktopWorkshopBridge(
                             val r = input.read(buf)
                             if (r <= 0) break
                             totalBytes += r
-                            if (totalBytes > MAX_EXTRACT_BYTES) throw IOException("ZIP archive exceeded safety limit.")
+                            if (totalBytes > MAX_EXTRACT_BYTES) throw IOException(resString(Res.string.dws_zip_limit))
                             output.write(buf, 0, r)
                         }
                     }
@@ -686,7 +688,7 @@ class DesktopWorkshopBridge(
         }
 
         fun fetchCollectionChildIds(collectionId: String): List<String> {
-            require(PURE_DIGITS.matches(collectionId)) { "Invalid Collection ID" }
+            require(PURE_DIGITS.matches(collectionId)) { resString(Res.string.dws_invalid_collection_id) }
             val body = "collectioncount=1&publishedfileids[0]=${URLEncoder.encode(collectionId, "UTF-8")}"
             val conn = (URL(COLLECTION_API_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -698,7 +700,7 @@ class DesktopWorkshopBridge(
             }
             try {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) throw IOException("Steam Collection API returned HTTP ${conn.responseCode}")
+                if (conn.responseCode !in 200..299) throw IOException(resString(Res.string.dws_collection_api_http, conn.responseCode))
                 val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 return parseCollectionChildIds(text)
             } finally {

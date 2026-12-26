@@ -1,12 +1,18 @@
 package com.tml.pockethoster.install
 
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 /** The groups the Installations screen shows, in order. */
-enum class ComponentCategory(val title: String) {
-    LINUX_DISTRIBUTION("Linux distributions"),
-    DOTNET_RUNTIME(".NET runtimes"),
-    TERRARIA("Terraria"),
-    TMODLOADER("tModLoader"),
-    NETWORKING("Public IP & Tunneling"),
+enum class ComponentCategory(@StringRes private val titleRes: Int) {
+    LINUX_DISTRIBUTION(R.string.component_category_linux_distribution),
+    DOTNET_RUNTIME(R.string.component_category_dotnet_runtime),
+    TERRARIA(R.string.component_category_terraria),
+    TMODLOADER(R.string.component_category_tmodloader),
+    NETWORKING(R.string.component_category_networking);
+
+    val title: String get() = AppStrings.get(titleRes)
 }
 
 /**

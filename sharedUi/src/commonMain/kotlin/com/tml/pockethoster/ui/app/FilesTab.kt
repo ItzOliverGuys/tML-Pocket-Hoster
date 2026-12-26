@@ -94,6 +94,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.stringResource
 import com.tml.pockethoster.ui.formatArgs
+import com.tml.pockethoster.ui.resString
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -552,8 +553,8 @@ private fun FileRow(
 }
 
 private fun formatFileSize(bytes: Long): String = when {
-    bytes < 1024L -> "$bytes B"
-    bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
+    bytes < 1024L -> resString(Res.string.unit_b, bytes)
+    bytes < 1024L * 1024L -> resString(Res.string.unit_kb, bytes / 1024L)
     else -> mb(bytes)
 }
 

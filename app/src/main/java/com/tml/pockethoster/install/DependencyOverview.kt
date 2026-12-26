@@ -6,16 +6,21 @@ import com.tml.pockethoster.linux.DpkgDatabase
 import com.tml.pockethoster.linux.DpkgPackage
 import com.tml.pockethoster.linux.GuestArch
 import com.tml.pockethoster.linux.ProotAvailability
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
-enum class DependencyStatus(val label: String) {
-    INSTALLED("Installed"),
-    VERIFY_FAILED("Needs attention"),
-    PARTIAL("Some packages missing"),
-    NOT_INSTALLED("Not installed"),
-    IN_PROGRESS("Installing"),
-    PAUSED("Interrupted"),
-    FAILED("Install failed"),
-    UNAVAILABLE("Not available"),
+enum class DependencyStatus(@StringRes private val labelRes: Int) {
+    INSTALLED(R.string.dependency_status_installed),
+    VERIFY_FAILED(R.string.dependency_status_verify_failed),
+    PARTIAL(R.string.dependency_status_partial),
+    NOT_INSTALLED(R.string.dependency_status_not_installed),
+    IN_PROGRESS(R.string.dependency_status_in_progress),
+    PAUSED(R.string.dependency_status_paused),
+    FAILED(R.string.dependency_status_failed),
+    UNAVAILABLE(R.string.dependency_status_unavailable);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 /** A package of a dependency set as the distribution's dpkg database lists it. */
@@ -119,14 +124,14 @@ object DependencyOverview {
         }
         val statusText = when (status) {
             DependencyStatus.IN_PROGRESS -> job!!.phaseLabel + (job.phaseProgress?.let { " · ${(it * 100).toInt()}%" } ?: "")
-            DependencyStatus.PARTIAL -> "${missing.size} of ${packages.size} missing"
+            DependencyStatus.PARTIAL -> AppStrings.get(R.string.depov_of_missing, missing.size, packages.size)
             else -> status.label
         }
         val notes = mutableListOf<String>()
         notes += set.note
         if (!available) (packageInstall as? ProotAvailability.Unavailable)?.let { notes += it.reason }
-        if (wrongArch.isNotEmpty()) notes += "Wrong architecture: " + wrongArch.joinToString { "${it.name} (${it.architecture})" }
-        record?.items?.filter { !it.ok }?.forEach { notes += "Verification: ${it.name}: ${it.detail}" }
+        if (wrongArch.isNotEmpty()) notes += AppStrings.get(R.string.depov_wrong_architecture) + wrongArch.joinToString { "${it.name} (${it.architecture})" }
+        record?.items?.filter { !it.ok }?.forEach { notes += AppStrings.get(R.string.depov_verification, it.name, it.detail) }
         if (job?.phase == JobPhase.FAILED) job.error?.let { notes += it }
         if (job?.phase == JobPhase.PAUSED) job.pauseReason?.let { notes += it }
         val idle = !active && job?.phase != JobPhase.PAUSED

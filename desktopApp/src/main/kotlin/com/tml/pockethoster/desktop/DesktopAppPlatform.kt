@@ -36,6 +36,8 @@ import java.util.zip.ZipOutputStream
 import java.awt.Desktop
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /**
  * Desktop implementation of [AppPlatform] for Windows and Linux:
@@ -135,7 +137,7 @@ class DesktopAppPlatform(
         modIds.forEach { repo.setModEnabled(it, true) }
         repo.syncEnabledModsToServerDir()
         null
-    }.getOrElse { it.message ?: "Failed to enable dependency mods." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_enable_deps_failed) }
 
     override fun loadHomeSyncBadges(): Map<String, HomeSyncBadge> = runCatching {
         val store = syncCoordinator?.store ?: SyncStore(paths.syncRootDir)
@@ -186,10 +188,10 @@ class DesktopAppPlatform(
         itemNames: List<String>,
         archiveName: String,
     ): String? {
-        if (itemNames.isEmpty()) return "Select at least one file or folder."
+        if (itemNames.isEmpty()) return resString(Res.string.dplat_select_at_least_one)
         val safeArchiveName = archiveName.trim().let { if (it.endsWith(".zip", ignoreCase = true)) it else "$it.zip" }
-        val outFile = resolveConfined(serverId, parent + safeArchiveName) ?: return "Invalid archive name."
-        if (outFile.exists()) return "A file named '$safeArchiveName' already exists."
+        val outFile = resolveConfined(serverId, parent + safeArchiveName) ?: return resString(Res.string.dplat_invalid_archive_name)
+        if (outFile.exists()) return resString(Res.string.dplat_archive_exists, safeArchiveName)
         return runCatching {
             outFile.parentFile?.mkdirs()
             ZipOutputStream(FileOutputStream(outFile)).use { zos ->
@@ -217,14 +219,14 @@ class DesktopAppPlatform(
             null
         }.getOrElse {
             outFile.delete()
-            it.message ?: "Failed to create ZIP archive."
+            it.message ?: resString(Res.string.dplat_zip_create_failed)
         }
     }
 
     override fun extractZipArchive(serverId: String, path: List<String>): String? {
-        val zipFile = resolveConfined(serverId, path) ?: return "Invalid ZIP file path."
-        if (!zipFile.isFile) return "ZIP file not found."
-        val destDir = zipFile.parentFile ?: return "Invalid target folder."
+        val zipFile = resolveConfined(serverId, path) ?: return resString(Res.string.dplat_invalid_zip_path)
+        if (!zipFile.isFile) return resString(Res.string.dplat_zip_not_found)
+        val destDir = zipFile.parentFile ?: return resString(Res.string.dplat_invalid_target_folder)
         val destCanonical = destDir.canonicalFile
         return runCatching {
             ZipFile(zipFile).use { zf ->
@@ -235,7 +237,7 @@ class DesktopAppPlatform(
                     if (cleanName.isEmpty() || cleanName.contains("..")) continue
                     val out = File(destCanonical, cleanName).canonicalFile
                     if (!out.path.startsWith(destCanonical.path + File.separator) && out != destCanonical) {
-                        throw SecurityException("Blocked unsafe ZIP path: ${entry.name}")
+                        throw SecurityException(resString(Res.string.dplat_unsafe_zip_path, entry.name))
                     }
                     if (entry.isDirectory) {
                         out.mkdirs()
@@ -248,13 +250,13 @@ class DesktopAppPlatform(
                 }
             }
             null
-        }.getOrElse { it.message ?: "Failed to extract ZIP archive." }
+        }.getOrElse { it.message ?: resString(Res.string.dplat_zip_extract_failed) }
     }
 
     override fun importTmlZip(onDone: (String?) -> Unit) {
         SwingUtilities.invokeLater {
             val chooser = JFileChooser().apply {
-                dialogTitle = "Select custom tModLoader.zip"
+                dialogTitle = resString(Res.string.dplat_select_custom_tml_zip)
                 fileSelectionMode = JFileChooser.FILES_ONLY
                 isMultiSelectionEnabled = false
             }
@@ -267,12 +269,12 @@ class DesktopAppPlatform(
             Thread({
                 val err = runCatching {
                     if (!chosen.isFile || !chosen.name.endsWith(".zip", ignoreCase = true)) {
-                        return@runCatching "Please choose a valid .zip archive."
+                        return@runCatching resString(Res.string.dplat_choose_valid_zip)
                     }
                     paths.ensureBaseDirs()
                     chosen.copyTo(paths.tmlImportZip, overwrite = true)
                     null
-                }.getOrElse { it.message ?: "Failed to import tModLoader.zip." }
+                }.getOrElse { it.message ?: resString(Res.string.dplat_tml_zip_import_failed) }
                 onDone(err)
             }, "desktop-import-tml-zip").apply {
                 isDaemon = true
@@ -282,7 +284,7 @@ class DesktopAppPlatform(
     }
 
     override fun openInSystemExplorer(serverId: String, path: List<String>): String? {
-        val target = resolveConfined(serverId, path) ?: return "Invalid folder path."
+        val target = resolveConfined(serverId, path) ?: return resString(Res.string.dplat_invalid_folder_path)
         target.mkdirs()
         return openDirectoryInOs(target)
     }
@@ -297,12 +299,12 @@ class DesktopAppPlatform(
                 if (Desktop.isDesktopSupported()) {
                     Desktop.getDesktop().open(dir)
                 } else {
-                    throw IllegalStateException("Desktop file browser is not available.")
+                    throw IllegalStateException(resString(Res.string.dplat_file_browser_unavailable))
                 }
             }
         }
         null
-    }.getOrElse { it.message ?: "Could not open folder." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_could_not_open_folder) }
 
     override fun testRelay(onDone: (Boolean, String) -> Unit) {
         Thread({
@@ -312,7 +314,7 @@ class DesktopAppPlatform(
                     s.connect(InetSocketAddress(FreeFrpRelay.HOST, FreeFrpRelay.CONTROL_PORT), 3_000)
                 }
                 val ms = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
-                true to "${FreeFrpRelay.LABEL} answered in $ms ms"
+                true to resString(Res.string.relay_answered_in_ms, FreeFrpRelay.LABEL, ms)
             }.getOrElse { err ->
                 false to "${FreeFrpRelay.LABEL}: ${err.message ?: err.javaClass.simpleName}"
             }
@@ -340,7 +342,7 @@ class DesktopAppPlatform(
     }
 
     override fun saveServer(server: ServerConfig): String? = runCatching {
-        require(ServerStorageLayout.isValidServerId(server.id)) { "Invalid server ID" }
+        require(ServerStorageLayout.isValidServerId(server.id)) { resString(Res.string.dplat_invalid_server_id) }
         paths.ensureBaseDirs()
         val pDir = paths.profileDir(server.id).apply { mkdirs() }
         val target = File(pDir, ServerStorageLayout.PROFILE_FILE_NAME)
@@ -352,16 +354,16 @@ class DesktopAppPlatform(
         }
         paths.serverDir(server.id).mkdirs()
         null
-    }.getOrElse { it.message ?: "Could not save server profile." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_could_not_save_server) }
 
     override fun deleteServer(serverId: String): String? = runCatching {
-        require(ServerStorageLayout.isValidServerId(serverId)) { "Invalid server ID" }
+        require(ServerStorageLayout.isValidServerId(serverId)) { resString(Res.string.dplat_invalid_server_id) }
         paths.serverDir(serverId).deleteRecursively()
         paths.profileDir(serverId).deleteRecursively()
         paths.snapshotsDir(serverId).deleteRecursively()
         paths.frpRunDir(serverId).deleteRecursively()
         null
-    }.getOrElse { it.message ?: "Could not delete server." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_could_not_delete_server) }
 
     override fun serverFolderEntries(serverId: String): List<ServerFileEntry> =
         listServerFolder(serverId, emptyList())
@@ -390,8 +392,8 @@ class DesktopAppPlatform(
     }
 
     override fun readTextFile(serverId: String, path: List<String>): TextFileResult {
-        val file = resolveConfined(serverId, path) ?: return TextFileResult.Failed("Invalid file path.")
-        if (!file.isFile) return TextFileResult.Failed("File not found.")
+        val file = resolveConfined(serverId, path) ?: return TextFileResult.Failed(resString(Res.string.dplat_invalid_file_path))
+        if (!file.isFile) return TextFileResult.Failed(resString(Res.string.dplat_file_not_found))
         val size = file.length()
         if (size > MAX_EDITOR_BYTES) return TextFileResult.TooLarge(size, MAX_EDITOR_BYTES)
         return runCatching {
@@ -406,8 +408,8 @@ class DesktopAppPlatform(
     }
 
     override fun writeTextFile(serverId: String, path: List<String>, text: String): String? {
-        val file = resolveConfined(serverId, path) ?: return "Invalid file path."
-        if (path.isEmpty()) return "Cannot overwrite the server folder."
+        val file = resolveConfined(serverId, path) ?: return resString(Res.string.dplat_invalid_file_path)
+        if (path.isEmpty()) return resString(Res.string.dplat_cannot_overwrite_server_folder)
         return runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "${file.name}.tmp")
@@ -417,53 +419,53 @@ class DesktopAppPlatform(
                 tmp.delete()
             }
             null
-        }.getOrElse { it.message ?: "Could not save file." }
+        }.getOrElse { it.message ?: resString(Res.string.dplat_could_not_save_file) }
     }
 
     override fun createFolder(serverId: String, parent: List<String>, name: String): String? {
         ServerStorageLayout.fileNameProblem(name)?.let { return it }
-        val target = resolveConfined(serverId, parent + name) ?: return "Invalid folder path."
-        if (target.exists()) return "'$name' already exists."
-        return if (target.mkdirs()) null else "Could not create folder '$name'."
+        val target = resolveConfined(serverId, parent + name) ?: return resString(Res.string.dplat_invalid_folder_path)
+        if (target.exists()) return resString(Res.string.dplat_already_exists, name)
+        return if (target.mkdirs()) null else resString(Res.string.dplat_could_not_create_folder, name)
     }
 
     override fun createTextFile(serverId: String, parent: List<String>, name: String): String? {
         ServerStorageLayout.fileNameProblem(name)?.let { return it }
-        val target = resolveConfined(serverId, parent + name) ?: return "Invalid file path."
-        if (target.exists()) return "'$name' already exists."
+        val target = resolveConfined(serverId, parent + name) ?: return resString(Res.string.dplat_invalid_file_path)
+        if (target.exists()) return resString(Res.string.dplat_already_exists, name)
         return runCatching {
             target.parentFile?.mkdirs()
             target.writeText("", Charsets.UTF_8)
             null
-        }.getOrElse { it.message ?: "Could not create file '$name'." }
+        }.getOrElse { it.message ?: resString(Res.string.dplat_could_not_create_file, name) }
     }
 
     override fun renameItem(serverId: String, path: List<String>, newName: String): String? {
-        if (path.isEmpty()) return "Cannot rename the server folder."
+        if (path.isEmpty()) return resString(Res.string.dplat_cannot_rename_server_folder)
         ServerStorageLayout.fileNameProblem(newName)?.let { return it }
-        val source = resolveConfined(serverId, path) ?: return "Invalid source path."
-        val target = resolveConfined(serverId, path.dropLast(1) + newName) ?: return "Invalid destination name."
-        if (!source.exists()) return "Item not found."
-        if (target.exists()) return "'$newName' already exists."
-        return if (source.renameTo(target)) null else "Could not rename item."
+        val source = resolveConfined(serverId, path) ?: return resString(Res.string.dplat_invalid_source_path)
+        val target = resolveConfined(serverId, path.dropLast(1) + newName) ?: return resString(Res.string.dplat_invalid_destination_name)
+        if (!source.exists()) return resString(Res.string.dplat_item_not_found)
+        if (target.exists()) return resString(Res.string.dplat_already_exists, newName)
+        return if (source.renameTo(target)) null else resString(Res.string.dplat_could_not_rename)
     }
 
     override fun deleteItem(serverId: String, path: List<String>): String? {
-        if (path.isEmpty()) return "Cannot delete the server folder here."
-        val target = resolveConfined(serverId, path) ?: return "Invalid path."
-        if (!target.exists()) return "Item not found."
-        return if (target.deleteRecursively()) null else "Could not delete item."
+        if (path.isEmpty()) return resString(Res.string.dplat_cannot_delete_server_folder)
+        val target = resolveConfined(serverId, path) ?: return resString(Res.string.dplat_invalid_path)
+        if (!target.exists()) return resString(Res.string.dplat_item_not_found)
+        return if (target.deleteRecursively()) null else resString(Res.string.dplat_could_not_delete)
     }
 
     override fun importInto(serverId: String, parent: List<String>, onDone: (String?) -> Unit) {
         val destDir = resolveConfined(serverId, parent)
         if (destDir == null) {
-            onDone("Invalid destination folder.")
+            onDone(resString(Res.string.dplat_invalid_destination_folder))
             return
         }
         SwingUtilities.invokeLater {
             val chooser = JFileChooser().apply {
-                dialogTitle = "Import Files into Server"
+                dialogTitle = resString(Res.string.dplat_import_files_title)
                 fileSelectionMode = JFileChooser.FILES_ONLY
                 isMultiSelectionEnabled = true
             }
@@ -482,7 +484,7 @@ class DesktopAppPlatform(
                         src.copyTo(out, overwrite = true)
                     }
                     null
-                }.getOrElse { it.message ?: "Import failed." }
+                }.getOrElse { it.message ?: resString(Res.string.dplat_import_failed) }
                 SwingUtilities.invokeLater { onDone(err) }
             }, "desktop-import").start()
         }
@@ -491,12 +493,12 @@ class DesktopAppPlatform(
     override fun exportItem(serverId: String, path: List<String>, onDone: (String?) -> Unit) {
         val src = resolveConfined(serverId, path)
         if (src == null || !src.exists()) {
-            onDone("Item not found.")
+            onDone(resString(Res.string.dplat_item_not_found))
             return
         }
         SwingUtilities.invokeLater {
             val chooser = JFileChooser().apply {
-                dialogTitle = "Export ${src.name}"
+                dialogTitle = resString(Res.string.dplat_export_title, src.name)
                 selectedFile = File(src.name)
             }
             val res = chooser.showSaveDialog(null)
@@ -513,7 +515,7 @@ class DesktopAppPlatform(
                         src.copyTo(dest, overwrite = true)
                     }
                     null
-                }.getOrElse { it.message ?: "Export failed." }
+                }.getOrElse { it.message ?: resString(Res.string.dplat_export_failed) }
                 SwingUtilities.invokeLater { onDone(err) }
             }, "desktop-export").start()
         }
@@ -540,7 +542,7 @@ class DesktopAppPlatform(
         val worldFiles = listOf("$baseName.wld", "$baseName.twld")
             .map { File(worldsDir, it) }
             .filter { it.isFile }
-        if (worldFiles.isEmpty()) return "World file has not been created yet."
+        if (worldFiles.isEmpty()) return resString(Res.string.dplat_world_not_created)
 
         val snapDir = paths.snapshotsDir(server.id).apply { mkdirs() }
         val now = System.currentTimeMillis()
@@ -562,12 +564,12 @@ class DesktopAppPlatform(
             }
         }
         null
-    }.getOrElse { it.message ?: "Could not create world snapshot." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_snapshot_create_failed) }
 
     override fun restoreWorldSnapshot(server: ServerConfig, snapshotId: String): String? = runCatching {
-        if (!ServerStorageLayout.isSafeSegment(snapshotId)) return "Invalid snapshot ID."
+        if (!ServerStorageLayout.isSafeSegment(snapshotId)) return resString(Res.string.dplat_invalid_snapshot_id)
         val snapFile = File(paths.snapshotsDir(server.id), snapshotId)
-        if (!snapFile.isFile) return "Snapshot file not found."
+        if (!snapFile.isFile) return resString(Res.string.dplat_snapshot_not_found)
         val worldsDir = paths.worldsDir(server.id).apply { mkdirs() }
         val rootCanonical = worldsDir.canonicalPath + File.separator
         ZipFile(snapFile).use { zip ->
@@ -585,12 +587,12 @@ class DesktopAppPlatform(
             }
         }
         null
-    }.getOrElse { it.message ?: "Could not restore snapshot." }
+    }.getOrElse { it.message ?: resString(Res.string.dplat_snapshot_restore_failed) }
 
     override fun deleteWorldSnapshot(server: ServerConfig, snapshotId: String): String? {
-        if (!ServerStorageLayout.isSafeSegment(snapshotId)) return "Invalid snapshot ID."
+        if (!ServerStorageLayout.isSafeSegment(snapshotId)) return resString(Res.string.dplat_invalid_snapshot_id)
         val snapFile = File(paths.snapshotsDir(server.id), snapshotId)
-        return if (!snapFile.exists() || snapFile.delete()) null else "Could not delete snapshot."
+        return if (!snapFile.exists() || snapFile.delete()) null else resString(Res.string.dplat_snapshot_delete_failed)
     }
 
     override fun lanEndpoint(port: Int): String? {

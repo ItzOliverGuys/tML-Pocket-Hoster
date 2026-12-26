@@ -6,6 +6,9 @@ import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.WorldDifficulty
 import com.tml.pockethoster.domain.WorldSize
 import java.util.Locale
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * Supported official `alpha0010/terra-awg` release tracks matched to Terraria's `.wld` format:
@@ -16,21 +19,21 @@ enum class AwgReleaseTrack(
     val version: String,
     val tag: String,
     val shortLabel: String,
-    val description: String,
+    val description: StringResource,
     val supports145Options: Boolean,
 ) {
     V1_6_1(
         version = "1.6.1",
         tag = "v1.6.1",
         shortLabel = "v1.6.1 (1.4.4.9 / tML)",
-        description = "Compatible with Terraria 1.4.4.9 and tModLoader",
+        description = Res.string.awg_track_desc_v161,
         supports145Options = false,
     ),
     V2_2_0(
         version = "2.2.0",
         tag = "v2.2.0",
         shortLabel = "v2.2.0 (1.4.5)",
-        description = "Compatible with Terraria 1.4.5 (adds Tundra, Jagged Rocks, Glitched, Teleporters, Loot Randomizer)",
+        description = Res.string.awg_track_desc_v220,
         supports145Options = true,
     );
 
@@ -53,15 +56,15 @@ enum class AwgReleaseTrack(
 }
 
 enum class AwgWorldSize(
-    val label: String,
+    val label: StringResource,
     val width: Int,
     val height: Int,
     val autocreateCode: Int,
 ) {
-    SMALL("Small (4200 × 1200)", 4200, 1200, 1),
-    MEDIUM("Medium (6400 × 1800)", 6400, 1800, 2),
-    LARGE("Large (8400 × 2400)", 8400, 2400, 3),
-    CUSTOM("Custom (W × H)", 6400, 1800, 2);
+    SMALL(Res.string.awg_size_small, 4200, 1200, 1),
+    MEDIUM(Res.string.awg_size_medium, 6400, 1800, 2),
+    LARGE(Res.string.awg_size_large, 8400, 2400, 3),
+    CUSTOM(Res.string.awg_size_custom, 6400, 1800, 2);
 
     companion object {
         const val MIN_CUSTOM_WIDTH = 1200
@@ -77,11 +80,11 @@ enum class AwgWorldSize(
     }
 }
 
-enum class AwgDifficulty(val label: String, val iniValue: String, val serverCode: Int) {
-    JOURNEY("Journey", "journey", 3),
-    CLASSIC("Classic", "classic", 0),
-    EXPERT("Expert", "expert", 1),
-    MASTER("Master", "master", 2);
+enum class AwgDifficulty(val label: StringResource, val iniValue: String, val serverCode: Int) {
+    JOURNEY(Res.string.difficulty_journey, "journey", 3),
+    CLASSIC(Res.string.awg_difficulty_classic, "classic", 0),
+    EXPERT(Res.string.difficulty_expert, "expert", 1),
+    MASTER(Res.string.difficulty_master, "master", 2);
 
     companion object {
         fun fromServerDifficulty(difficulty: WorldDifficulty): AwgDifficulty =
@@ -94,64 +97,64 @@ enum class AwgDifficulty(val label: String, val iniValue: String, val serverCode
     }
 }
 
-enum class AwgEvil(val label: String, val iniValue: String) {
-    RANDOM("Random", "RANDOM"),
-    CORRUPTION("Corruption", "corruption"),
-    CRIMSON("Crimson", "crimson"),
+enum class AwgEvil(val label: StringResource, val iniValue: String) {
+    RANDOM(Res.string.awg_random, "RANDOM"),
+    CORRUPTION(Res.string.awg_evil_corruption, "corruption"),
+    CRIMSON(Res.string.awg_evil_crimson, "crimson"),
 }
 
-enum class AwgEquipment(val label: String, val iniValue: String) {
-    NONE("None", "none"),
-    IRON("Iron", "iron"),
-    PLATINUM("Platinum", "platinum"),
-    HELLSTONE("Hellstone", "hellstone"),
-    MYTHRIL("Mythril", "mythril"),
+enum class AwgEquipment(val label: StringResource, val iniValue: String) {
+    NONE(Res.string.awg_equipment_none, "none"),
+    IRON(Res.string.awg_equipment_iron, "iron"),
+    PLATINUM(Res.string.awg_equipment_platinum, "platinum"),
+    HELLSTONE(Res.string.awg_equipment_hellstone, "hellstone"),
+    MYTHRIL(Res.string.awg_equipment_mythril, "mythril"),
 }
 
-enum class AwgSpawn(val label: String, val iniValue: String) {
-    NORMAL("Normal", "normal"),
-    SURFACE("Surface", "surface"),
-    ASHEN("Ashen Fields", "ashen"),
-    CLOUD("Sky Cloud", "cloud"),
-    OCEAN("Ocean", "ocean"),
-    CAVERN("Cavern", "cavern"),
-    UNDERWORLD("Underworld", "underworld"),
+enum class AwgSpawn(val label: StringResource, val iniValue: String) {
+    NORMAL(Res.string.awg_spawn_normal, "normal"),
+    SURFACE(Res.string.awg_spawn_surface, "surface"),
+    ASHEN(Res.string.awg_spawn_ashen, "ashen"),
+    CLOUD(Res.string.awg_spawn_cloud, "cloud"),
+    OCEAN(Res.string.awg_spawn_ocean, "ocean"),
+    CAVERN(Res.string.awg_spawn_cavern, "cavern"),
+    UNDERWORLD(Res.string.awg_spawn_underworld, "underworld"),
 }
 
-enum class AwgBiomeLayout(val label: String, val iniValue: String) {
-    COLUMNS("Columns", "columns"),
-    LAYERS("Layers", "layers"),
-    PATCHES("Patches", "patches"),
+enum class AwgBiomeLayout(val label: StringResource, val iniValue: String) {
+    COLUMNS(Res.string.awg_biomes_columns, "columns"),
+    LAYERS(Res.string.awg_biomes_layers, "layers"),
+    PATCHES(Res.string.awg_biomes_patches, "patches"),
 }
 
-enum class AwgAetherStyle(val label: String, val iniValue: String) {
-    RANDOM("Random", "RANDOM"),
-    RIFT("Rift", "rift"),
-    CRYSTALLINE("Crystalline", "crystalline"),
-    GROVE("Grove", "grove"),
+enum class AwgAetherStyle(val label: StringResource, val iniValue: String) {
+    RANDOM(Res.string.awg_random, "RANDOM"),
+    RIFT(Res.string.awg_aether_rift, "rift"),
+    CRYSTALLINE(Res.string.awg_aether_crystalline, "crystalline"),
+    GROVE(Res.string.awg_aether_grove, "grove"),
 }
 
 enum class AwgPreset(
-    val label: String,
-    val summary: String,
+    val label: StringResource,
+    val summary: StringResource,
     val v2Highlight: Boolean = false,
 ) {
-    BALANCED("Balanced AWG", "Fresh networked caves, colliding biomes, and reworked structures."),
-    SHATTERED_ISLES("Shattered Isles", "Floating island archipelago with extra sky clouds and asteroids."),
-    SUNKEN_WORLD("Sunken World", "Flooded surface oceans with a starter home at spawn."),
-    HARDMODE_START("Hardmode Start", "Begin in Hardmode with rebalanced chests and Hellstone starter gear."),
-    DOUBLE_TROUBLE("Double Trouble", "Both evil biomes and all ore tiers (Drunk World), with tidy evil boundaries."),
-    PURE_SANCTUARY("Pure Sanctuary", "Non-spreading biomes only with a starter home and generous crystals."),
-    BIOME_PATCHES("Biome Patches", "Organic patch-based biome mosaic instead of vertical columns."),
-    ASCENT_UNDERWORLD("Ascent", "Underworld spawn progression without full Remix rules."),
-    BRIDGES("Bridges", "Shattered floating islands stitched together by short minecart bridge spans."),
-    BURIED("Buried", "Cavern spawn beneath a flooded surface, rich in glowing moss, mushrooms, pots, and rails."),
-    DOWNFALL("Downfall", "Sky-cloud spawn above a shattered, double-evil, meteor-scarred world."),
-    MICROCOSM("Microcosm", "Compact 1270 × 580 mini-world packed with boosted ore, chests, crystals, and trees."),
-    MOUNTAINEER("Mountaineer", "Ocean spawn facing towering jagged peaks across sweeping biome patches.", v2Highlight = true),
-    WEBBED("Webbed", "Dense oversized spider nests and heavy cobwebs throughout the underground.", v2Highlight = true),
-    FROZEN_TUNDRA("Frozen Tundra", "Frozen themed world (v2.2.0 Tundra mode; expanded Snow on v1.6.1).", v2Highlight = true),
-    CHAOS_RANDOMIZER("Chaos Error", "Jagged chasms, Glitched seed, scrambled loot, and teleporter network (v2.2.0).", v2Highlight = true),
+    BALANCED(Res.string.awg_preset_balanced, Res.string.awg_preset_balanced_summary),
+    SHATTERED_ISLES(Res.string.awg_preset_shattered_isles, Res.string.awg_preset_shattered_isles_summary),
+    SUNKEN_WORLD(Res.string.awg_preset_sunken_world, Res.string.awg_preset_sunken_world_summary),
+    HARDMODE_START(Res.string.awg_preset_hardmode_start, Res.string.awg_preset_hardmode_start_summary),
+    DOUBLE_TROUBLE(Res.string.awg_preset_double_trouble, Res.string.awg_preset_double_trouble_summary),
+    PURE_SANCTUARY(Res.string.awg_preset_pure_sanctuary, Res.string.awg_preset_pure_sanctuary_summary),
+    BIOME_PATCHES(Res.string.awg_preset_biome_patches, Res.string.awg_preset_biome_patches_summary),
+    ASCENT_UNDERWORLD(Res.string.awg_preset_ascent_underworld, Res.string.awg_preset_ascent_underworld_summary),
+    BRIDGES(Res.string.awg_preset_bridges, Res.string.awg_preset_bridges_summary),
+    BURIED(Res.string.awg_preset_buried, Res.string.awg_preset_buried_summary),
+    DOWNFALL(Res.string.awg_preset_downfall, Res.string.awg_preset_downfall_summary),
+    MICROCOSM(Res.string.awg_preset_microcosm, Res.string.awg_preset_microcosm_summary),
+    MOUNTAINEER(Res.string.awg_preset_mountaineer, Res.string.awg_preset_mountaineer_summary, v2Highlight = true),
+    WEBBED(Res.string.awg_preset_webbed, Res.string.awg_preset_webbed_summary, v2Highlight = true),
+    FROZEN_TUNDRA(Res.string.awg_preset_frozen_tundra, Res.string.awg_preset_frozen_tundra_summary, v2Highlight = true),
+    CHAOS_RANDOMIZER(Res.string.awg_preset_chaos_randomizer, Res.string.awg_preset_chaos_randomizer_summary, v2Highlight = true),
 }
 
 /**
@@ -262,7 +265,7 @@ data class AwgGenerationConfig(
         }
 
     val dimensionLabel: String
-        get() = if (size == AwgWorldSize.CUSTOM) "Custom ($effectiveWidth × $effectiveHeight)" else size.label
+        get() = if (size == AwgWorldSize.CUSTOM) resString(Res.string.awg_size_custom_dims, effectiveWidth, effectiveHeight) else resString(size.label)
 
     val closestAutocreateSizeCode: Int
         get() = when {

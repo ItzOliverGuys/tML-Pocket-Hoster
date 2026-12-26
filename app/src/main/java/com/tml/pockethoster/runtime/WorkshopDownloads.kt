@@ -26,6 +26,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /**
  * Process-wide Steam Workshop download queue. Downloads run side by side, at most
@@ -43,7 +46,14 @@ object WorkshopDownloads {
     private const val UI_INTERVAL_MILLIS = 200L
     private const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
 
-    enum class Phase(val label: String) { QUEUED("Queued"), DOWNLOADING("Downloading"), INSTALLING("Installing") }
+    enum class Phase(@StringRes private val labelRes: Int) {
+        QUEUED(R.string.job_phase_queued),
+        DOWNLOADING(R.string.job_phase_downloading),
+        INSTALLING(R.string.job_phase_installing),
+        ;
+
+        val label: String get() = AppStrings.get(labelRes)
+    }
 
     data class Request(
         val appId: Int,
@@ -69,7 +79,7 @@ object WorkshopDownloads {
         /** False until the bridge reports a percentage. */
         val progressKnown: Boolean,
     ) {
-        val title: String get() = request.title.ifBlank { "Workshop item ${request.itemId}" }
+        val title: String get() = request.title.ifBlank { AppStrings.get(R.string.workshop_dl_workshop_item, request.itemId) }
     }
 
     data class Result(val request: Request, val success: Boolean, val message: String)
@@ -119,7 +129,7 @@ object WorkshopDownloads {
     private fun spec(d: Download): NotificationSpec = NotificationSpec(
         notificationId = d.notificationId,
         jobId = InstallNotifications.WORKSHOP_JOB_PREFIX + d.key,
-        title = "${d.phase.label} ${d.title}",
+        title = AppStrings.get(R.string.workshop_notif_title, d.phase.label, d.title),
         text = if (d.progressKnown) "${PhasedProgress.percent(d.progress.toDouble())}% · ${d.status}" else d.status,
         showProgress = true,
         progress = (d.progress * NotificationSpec.PROGRESS_MAX).toInt().coerceIn(0, NotificationSpec.PROGRESS_MAX),
@@ -135,13 +145,13 @@ object WorkshopDownloads {
         try {
             val messages = mutableListOf<String>()
             request.dependencyIds.forEachIndexed { index, depId ->
-                val label = "Dependency ${index + 1}/${request.dependencyIds.size}"
-                update(context, key, Phase.DOWNLOADING, "$label · connecting", index.toFloat() / steps, known = false)
+                val label = AppStrings.get(R.string.workshop_dl_dependency, index + 1, request.dependencyIds.size)
+                update(context, key, Phase.DOWNLOADING, AppStrings.get(R.string.workshop_dl_connecting, label), index.toFloat() / steps, known = false)
                 val dl = WorkshopBridgeClient.download(context, WorkshopBridgeClient.APP_TMODLOADER, depId) { msg, pct ->
                     val fraction = if (pct >= 0) (index + (pct / 100f).coerceIn(0f, 1f)) / steps else null
                     update(context, key, Phase.DOWNLOADING, "$label · $msg", fraction, known = pct >= 0)
                 }
-                update(context, key, Phase.INSTALLING, "$label · installing", (index + 1f) / steps, known = true)
+                update(context, key, Phase.INSTALLING, AppStrings.get(R.string.workshop_dl_installing, label), (index + 1f) / steps, known = true)
                 val res = installLock.withLock {
                     WorkshopContentInstaller.installForServer(
                         context = context,
@@ -155,12 +165,12 @@ object WorkshopDownloads {
                 messages += res.summaryMessage
             }
             val base = request.dependencyIds.size
-            update(context, key, Phase.DOWNLOADING, "Connecting to Steam Workshop…", base.toFloat() / steps, known = false)
+            update(context, key, Phase.DOWNLOADING, AppStrings.get(R.string.workshop_dl_connecting_to_steam_workshop), base.toFloat() / steps, known = false)
             val main = WorkshopBridgeClient.download(context, request.appId, request.itemId) { msg, pct ->
                 val fraction = if (pct >= 0) (base + (pct / 100f).coerceIn(0f, 1f)) / steps else null
                 update(context, key, Phase.DOWNLOADING, msg, fraction, known = pct >= 0)
             }
-            update(context, key, Phase.INSTALLING, "Installing", 1f, known = true)
+            update(context, key, Phase.INSTALLING, AppStrings.get(R.string.job_phase_installing), 1f, known = true)
             val res = installLock.withLock {
                 WorkshopContentInstaller.installForServer(
                     context = context,
@@ -174,10 +184,10 @@ object WorkshopDownloads {
             messages += res.summaryMessage
             finish(context, key, Result(request, true, messages.last()))
         } catch (e: CancellationException) {
-            finish(context, key, Result(request, false, "Download stopped"))
+            finish(context, key, Result(request, false, AppStrings.get(R.string.workshop_dl_download_stopped)))
             throw e
         } catch (e: Throwable) {
-            finish(context, key, Result(request, false, "Download failed: ${e.message ?: e.javaClass.simpleName}"))
+            finish(context, key, Result(request, false, AppStrings.get(R.string.workshop_dl_download_failed, e.message ?: e.javaClass.simpleName)))
         }
     }
 
@@ -219,7 +229,7 @@ object WorkshopDownloads {
                 val failure = NotificationSpec(
                     notificationId = d.notificationId,
                     jobId = InstallNotifications.WORKSHOP_JOB_PREFIX + key,
-                    title = "Could not download ${d.title}",
+                    title = AppStrings.get(R.string.workshop_dl_could_not_download, d.title),
                     text = result.message,
                     showProgress = false,
                     progress = 0,

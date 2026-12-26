@@ -9,4 +9,82 @@
     <string name="selftest_copy">Copy log</string>
     <string name="selftest_share">Share log</string>
     <string name="selftest_again">Run again</string>
+
+    <!-- LinuxSelfTest.kt -->
+    <string name="selftest_cancelled">"Cancelled: "</string>
+    <string name="selftest_passed_failed_skipped_in">%1$s passed, %2$s failed, %3$s skipped in %4$s</string>
+    <string name="selftest_fake_root_id_u_0">Fake root (id -u = 0)</string>
+    <string name="selftest_dpkg_architecture_is">dpkg architecture is %1$s</string>
+    <string name="selftest_etc_os_release_matches">/etc/os-release matches %1$s</string>
+    <string name="selftest_dpkg_database_healthy_dpkg_audit">dpkg database healthy (dpkg --audit)</string>
+    <string name="selftest_package_states_dpkg_query">Package states (dpkg-query)</string>
+    <string name="selftest_dns_and_network_apt_get">DNS and network (apt-get update)</string>
+    <string name="selftest_icu_library_loadable_ldconfig_p">ICU library loadable (ldconfig -p)</string>
+    <string name="selftest_mono_runs_mono_version">Mono runs (mono --version)</string>
+    <string name="selftest_net_runtimes_dotnet_list_runtimes">.NET runtimes (dotnet --list-runtimes)</string>
+    <string name="selftest_net_runtime_check_program">.NET runtime check program</string>
+    <string name="selftest_proot_available_for_this_build">PRoot available for this build</string>
+    <string name="selftest_proot_binaries_in_nativelibrarydir">PRoot binaries in nativeLibraryDir</string>
+    <string name="selftest_not_run_proot_is_not">Not run: PRoot is not usable in this build (see above)</string>
+    <string name="selftest_not_run_cancelled">Not run: cancelled</string>
+    <string name="selftest_not_run_you_chose_not">Not run: you chose not to use data for this test</string>
+    <string name="selftest_no_net_8_set_for">(no .NET 8 set for this distribution)</string>
+    <string name="selftest_not_run_net_8_dependencies">Not run: .NET 8 dependencies are not installed (missing: %1$s)</string>
+    <string name="selftest_not_run_mono_runtime_is">Not run: mono-runtime is not installed in this distribution</string>
+    <string name="selftest_not_run_no_net_8">Not run: no .NET 8 runtime is installed</string>
+    <string name="selftest_not_run_runtimecheck_dll_is">Not run: RuntimeCheck.dll is not in this app build</string>
+    <string name="selftest_not_run_net_8_dependencies_2">Not run: .NET 8 dependencies are not installed</string>
+    <string name="selftest_not_run_dotnet_list_runtimes">Not run: dotnet --list-runtimes failed</string>
+    <string name="selftest_device_and_build_are_proot">Device and build are %1$s; PRoot and the root filesystem are present</string>
+    <string name="selftest_abi_nativelibrarydir_and_root_filesystem">ABI, nativeLibraryDir and root filesystem</string>
+    <string name="selftest_is_missing">%1$s is missing</string>
+    <string name="selftest_missing">%1$s: missing</string>
+    <string name="selftest_is_not_executable">%1$s is not executable</string>
+    <string name="selftest_not_executable">%1$s: not executable</string>
+    <string name="selftest_is_not">%1$s is %2$s, not %3$s</string>
+    <string name="selftest_not_an_elf_file">not an ELF file</string>
+    <string name="selftest_bytes_executable">%1$s: %2$s bytes, executable, %3$s</string>
+    <string name="selftest_id_u_failed_exit">id -u failed (exit %1$s)</string>
+    <string name="selftest_uid_0_proot_fake_root">uid 0 (PRoot fake root)</string>
+    <string name="selftest_uid_is_expected_0">uid is \'%1$s\', expected 0</string>
+    <string name="selftest_dpkg_print_architecture_failed_exit">dpkg --print-architecture failed (exit %1$s)</string>
+    <string name="selftest_dpkg_reports_expected">dpkg reports \'%1$s\', expected %2$s</string>
+    <string name="selftest_cat_etc_os_release_failed">cat /etc/os-release failed (exit %1$s)</string>
+    <string name="selftest_no_pretty_name">no PRETTY_NAME</string>
+    <string name="selftest_no_expected_os_release_for">No expected os-release for %1$s</string>
+    <string name="selftest_id_version_id">%1$s (ID=%2$s, VERSION_ID=%3$s)</string>
+    <string name="selftest_id_version_id_expected_id">%1$s: ID=%2$s, VERSION_ID=%3$s; expected ID=%4$s, VERSION_ID=%5$s</string>
+    <string name="selftest_no_half_installed_unconfigured_or">No half-installed, unconfigured or broken packages</string>
+    <string name="selftest_dpkg_audit_reports_problems">"dpkg --audit reports problems: "</string>
+    <string name="selftest_dpkg_audit_failed_exit">dpkg --audit failed (exit %1$s)</string>
+    <string name="selftest_dpkg_query_failed_exit">dpkg-query failed (exit %1$s)</string>
+    <string name="selftest_dpkg_query_listed_no_packages">dpkg-query listed no packages</string>
+    <string name="selftest_packages_installed_none_half_installed">%1$s packages installed, none half-installed</string>
+    <string name="selftest_package_s_left_half_done">%1$s package(s) left half done: %2$s</string>
+    <string name="selftest_reached_the_package_servers_hit">Reached the package servers (%1$s Hit/Get lines)</string>
+    <string name="selftest_apt_get_update_failed_exit">apt-get update failed (exit %1$s)</string>
+    <string name="selftest_ldconfig_p_failed_exit">ldconfig -p failed (exit %1$s)</string>
+    <string name="selftest_libicuuc_so_is_not_in">libicuuc.so.%1$s (%2$s) is not in the dynamic linker cache</string>
+    <string name="selftest_mono">Mono %1$s</string>
+    <string name="selftest_architecture">, architecture %1$s</string>
+    <string name="selftest_mono_version_printed_no_version">mono --version printed no version</string>
+    <string name="selftest_mono_version_failed_exit">mono --version failed (exit %1$s)</string>
+    <string name="selftest_dotnet_list_runtimes_failed_exit">dotnet --list-runtimes failed (exit %1$s)</string>
+    <string name="selftest_microsoft_netcore_app_not_listed">Microsoft.NETCore.App %1$s not listed (%2$s)</string>
+    <string name="selftest_ran_as_icu_in_use">%1$s ran as %2$s; ICU in use (icu=%3$s)</string>
+    <string name="selftest_runtime_started_but_icu_is">Runtime started but ICU is not in use (globalization_invariant=%1$s)</string>
+    <string name="selftest_runtime_check_failed_exit">Runtime check failed (exit %1$s)</string>
+    <string name="selftest_result">, result=%1$s</string>
+    <string name="selftest_min_s">%1$s min %2$s s</string>
+
+    <!-- LinuxSelfTestController.kt -->
+    <string name="selftest_ctl_the_self_test_stopped_with">The self-test stopped with an error: %1$s</string>
+    <string name="selftest_ctl_is_not_installed">%1$s is not installed</string>
+    <string name="selftest_ctl_an_install_is_running_in">An install is running in %1$s (%2$s); run the self-test after it finishes</string>
+    <string name="selftest_ctl_apt_is_running_in_run">apt is running in %1$s; run the self-test after it finishes</string>
+
+    <!-- LinuxSelfTestSheet.kt -->
+    <string name="selftest_status_pass">PASS</string>
+    <string name="selftest_status_fail">FAIL</string>
+    <string name="selftest_status_skip">SKIP</string>
 </resources>

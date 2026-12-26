@@ -94,6 +94,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.resString
 
 private val ConsoleBg = Color(0xFF060A09)
 private val ConsoleBorder = Color(0xFF1F2B24)
@@ -224,14 +225,14 @@ internal fun EngineConsoleScreen(
                 PixelToolHeading(
                     title = server.name,
                     icon = Res.drawable.pixel_terminal,
-                    detail = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else stringResource(Res.string.econsole_stopped),
+                    detail = if (isThisServerActive) (runStatus.statusDetail ?: stringResource(runState.labelRes())) else stringResource(Res.string.econsole_stopped),
                     modifier = Modifier.weight(1f),
                 )
             } else {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else stringResource(Res.string.econsole_stopped),
+                        text = if (isThisServerActive) (runStatus.statusDetail ?: stringResource(runState.labelRes())) else stringResource(Res.string.econsole_stopped),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -341,12 +342,12 @@ internal fun EngineConsoleScreen(
                     ) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Groups, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text("${runStatus.onlinePlayers}/${server.world.maxPlayers} Players", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(Res.string.econsole_players_count, runStatus.onlinePlayers, server.world.maxPlayers), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (runStatus.startedAtMillis > 0L) {
                         val sec = ((nowMs - runStatus.startedAtMillis) / 1000L).coerceAtLeast(0L)
-                        val up = if (sec < 60) "${sec}s" else if (sec < 3600) "${sec / 60}m" else "${sec / 3600}h ${(sec % 3600) / 60}m"
+                        val up = if (sec < 60) stringResource(Res.string.duration_seconds, sec) else if (sec < 3600) stringResource(Res.string.duration_minutes, sec / 60) else stringResource(Res.string.duration_hours_minutes, sec / 3600, (sec % 3600) / 60)
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -586,5 +587,5 @@ internal fun InstallCard(state: AppState, version: String) {
 
 internal fun mb(bytes: Long): String {
     val tenths = (bytes * 10L) / (1024L * 1024L)
-    return "${tenths / 10}.${tenths % 10} MB"
+    return resString(Res.string.unit_mb, "${tenths / 10}.${tenths % 10}")
 }

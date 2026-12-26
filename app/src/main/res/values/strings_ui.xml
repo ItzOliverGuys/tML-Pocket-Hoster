@@ -597,4 +597,30 @@
     <string name="notif_install_channel_description">One notification per running download or install: Linux components, runtimes, server software and Steam Workshop items</string>
     <string name="cloud_the_cloud_currently_has_a_newer">The cloud currently has a newer world (v%1$s) than this phone last synced. If you upload now, your local world will replace v%2$s for everyone in the group.</string>
     <string name="ss_replace_with_the_snapshot_from">Replace \'%1$s\' with the snapshot from %2$s (%3$s)? Make sure the server is stopped first so the restored world is not overwritten.</string>
+
+    <!-- OpenSourceNotices.kt -->
+    <string name="oss_group_app">This app</string>
+    <string name="oss_group_bundled">Included in the app</string>
+    <string name="oss_group_downloaded">Downloaded only when you install it (not included in the app)</string>
+    <string name="oss_usage_tml_pocket_hoster">This app, including hide_android.so, the Workshop bridge and the Rust UI renderer, is free software under the GNU General Public License v3, the same license as tML Pocket Launcher.</string>
+    <string name="oss_usage_proot_5_1">Shipped as libproot.so and libproot-loader.so (arm64-v8a and armeabi-v7a), built from source; runs Linux tools inside the installed distribution.</string>
+    <string name="oss_usage_libtalloc_2_5">Statically linked into libproot.so. The combined libproot.so is distributed under GPL-3.0-or-later terms.</string>
+    <string name="oss_usage_androidx_and_jetpack">androidx.core, androidx.activity, Compose UI, Material 3 and Material Icons: the app\'s user interface.</string>
+    <string name="oss_usage_kotlin_standard_library">Runtime libraries of the Kotlin language the app is written in.</string>
+    <string name="oss_usage_apache_commons_compress">Unpacks tar.gz and zip downloads in Installations.</string>
+    <string name="oss_usage_steamkit2_3_5">Unmodified library (SteamKit2.dll) used by the Workshop bridge to browse and download Steam Workshop items with an anonymous session. It is a separate file in assets/workshop/workshop.zip and can be replaced.</string>
+    <string name="oss_usage_protobuf_net_3">Dependency of SteamKit2, in the Workshop bridge.</string>
+    <string name="oss_usage_zstdsharp_port_0">Dependency of SteamKit2, in the Workshop bridge.</string>
+    <string name="oss_usage_system_io_hashing">Checksums in the Workshop bridge.</string>
+    <string name="oss_usage_debian_13_trixie">Downloaded from the official debuerreotype images on first launch. Packages installed with apt keep their own licenses in /usr/share/doc inside the Linux environment.</string>
+    <string name="oss_usage_mono_debian_package">Installed with apt from Debian when you create a Terraria server.</string>
+    <string name="oss_usage_net_8_runtime">Downloaded from Microsoft\'s official release servers when you create a tModLoader server.</string>
+    <string name="oss_usage_tmodloader">Downloaded from the official tModLoader GitHub releases when you install it. tModLoader is made by the tModLoader team.</string>
+    <string name="oss_usage_terraria_dedicated_server">Free official server files, downloaded directly from terraria.org on your device when you install them. Nothing from Terraria is included in the app.</string>
+    <string name="oss_usage_frp_fatedier_frp">frpc is downloaded from the official GitHub releases when you turn on Public IP hosting.</string>
+    <string name="oss_written_offer">Source code: the exact sources and build script for libproot.so and libproot-loader.so are the pinned commits above and native/proot/build-proot.sh in this app\'s repository. For at least three years from when you received this build, the developer will provide the complete corresponding source code of the app and of libproot.so on request, for no more than the cost of distribution.</string>
+    <string name="oss_disclaimer">tML Pocket Hoster is an unofficial, fan-made app. It is not affiliated with, endorsed or sponsored by Re-Logic, the tModLoader team, or Valve. Terraria is a trademark of Re-Logic. tModLoader is a trademark of its respective owners. Steam and the Steam Workshop are trademarks of Valve Corporation. All other trademarks belong to their owners.</string>
+
+    <!-- CloudSyncScreen.kt -->
+    <string name="cloud_label_copied">%1$s copied</string>
 </resources>

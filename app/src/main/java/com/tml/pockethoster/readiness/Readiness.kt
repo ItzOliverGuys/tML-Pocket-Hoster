@@ -19,6 +19,9 @@ import com.tml.pockethoster.linux.GuestArch
 import com.tml.pockethoster.linux.NativeCheckReport
 import com.tml.pockethoster.linux.NativeLibStatus
 import com.tml.pockethoster.linux.ProotAvailability
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /**
  * How ready a server profile is to run on this device, from checks done on this device. This is
@@ -35,22 +38,26 @@ import com.tml.pockethoster.linux.ProotAvailability
  *  - UNSUPPORTED: cannot work on this device as configured (not ARM64, no ARM64 build, a runtime
  *    the app does not offer).
  */
-enum class ReadinessState(val label: String, val rank: Int) {
-    UNSUPPORTED("Unsupported", 0),
-    NEEDS_ATTENTION("Needs attention", 1),
-    NEEDS_INSTALLATION("Needs installation", 2),
-    UNVERIFIED("Unverified", 3),
-    READY("Ready", 4),
+enum class ReadinessState(@StringRes private val labelRes: Int, val rank: Int) {
+    UNSUPPORTED(R.string.readiness_state_unsupported, 0),
+    NEEDS_ATTENTION(R.string.readiness_state_needs_attention, 1),
+    NEEDS_INSTALLATION(R.string.readiness_state_needs_installation, 2),
+    UNVERIFIED(R.string.readiness_state_unverified, 3),
+    READY(R.string.readiness_state_ready, 4);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
-enum class CheckStatus(val label: String) {
-    PASSED("Passed"),
-    MISSING("Missing"),
-    FAILED("Failed"),
-    UNSUPPORTED("Unsupported"),
-    NOT_CHECKED("Not checked yet"),
+enum class CheckStatus(@StringRes private val labelRes: Int) {
+    PASSED(R.string.check_status_passed),
+    MISSING(R.string.check_status_missing),
+    FAILED(R.string.check_status_failed),
+    UNSUPPORTED(R.string.check_status_unsupported),
+    NOT_CHECKED(R.string.check_status_not_checked),
     /** Passed, with an optional limitation (e.g. Steam unavailable). */
-    LIMITED("Passed with limitations"),
+    LIMITED(R.string.check_status_limited);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 data class ReadinessCheck(val id: String, val label: String, val status: CheckStatus, val detail: String)
@@ -125,9 +132,8 @@ data class ReadinessReport(
 )
 
 object ReadinessEngine {
-    const val NO_EXECUTION_TEST =
-        "Dependencies were checked on this device, but the server itself has never been started here: this app " +
-            "has no server launcher yet. It stays Unverified until a real server run on this device succeeds."
+    val NO_EXECUTION_TEST: String
+        get() = AppStrings.get(R.string.readiness_no_execution_test)
 
     fun evaluate(input: ReadinessInput): ReadinessReport {
         val checks = mutableListOf<ReadinessCheck>()
@@ -141,9 +147,9 @@ object ReadinessEngine {
 
         // Device
         checks += when {
-            arm64 -> ReadinessCheck("device", "CPU architecture", CheckStatus.PASSED, "This device runs arm64-v8a (${input.deviceAbis.joinToString()}).")
-            arm32 -> ReadinessCheck("device", "CPU architecture", CheckStatus.PASSED, "This device runs armeabi-v7a (${input.deviceAbis.joinToString()}).")
-            else -> ReadinessCheck("device", "CPU architecture", CheckStatus.UNSUPPORTED, "This device reports ${input.deviceAbis.joinToString().ifEmpty { "no ABIs" }}; only arm64-v8a and armeabi-v7a are supported.")
+            arm64 -> ReadinessCheck("device", AppStrings.get(R.string.readiness_cpu), CheckStatus.PASSED, AppStrings.get(R.string.readiness_this_device_runs_arm64_v8a, input.deviceAbis.joinToString()))
+            arm32 -> ReadinessCheck("device", AppStrings.get(R.string.readiness_cpu), CheckStatus.PASSED, AppStrings.get(R.string.readiness_this_device_runs_armeabi_v7a, input.deviceAbis.joinToString()))
+            else -> ReadinessCheck("device", AppStrings.get(R.string.readiness_cpu), CheckStatus.UNSUPPORTED, AppStrings.get(R.string.readiness_this_device_reports_only_arm64, input.deviceAbis.joinToString().ifEmpty { AppStrings.get(R.string.readiness_no_abis) }))
         }
 
         // Server software
@@ -152,27 +158,27 @@ object ReadinessEngine {
         checks += when {
             input.software == ServerSoftware.TERRARIA && software != null -> ReadinessCheck(
                 "software", "Terraria ${software.version}", CheckStatus.PASSED,
-                "Server files installed (TerrariaServer.exe and FNA.dll from the official Linux package, run with Mono).",
+                AppStrings.get(R.string.readiness_server_files_installed_terrariaserver_exe),
             )
             input.software == ServerSoftware.TERRARIA -> ReadinessCheck(
                 "software", "Terraria ${input.softwareVersion ?: ""}".trim(), CheckStatus.MISSING,
-                "Server files not installed. Install them in Profile → Installations.",
+                AppStrings.get(R.string.readiness_server_files_not_installed_install),
             )
-            software != null -> ReadinessCheck("software", "tModLoader ${software.version}", CheckStatus.PASSED, "Installed (${software.architecture}).")
-            else -> ReadinessCheck("software", "tModLoader ${input.softwareVersion ?: ""}".trim(), CheckStatus.MISSING, "Not installed. Install it in Profile → Installations.")
+            software != null -> ReadinessCheck("software", "tModLoader ${software.version}", CheckStatus.PASSED, AppStrings.get(R.string.readiness_installed, software.architecture))
+            else -> ReadinessCheck("software", "tModLoader ${input.softwareVersion ?: ""}".trim(), CheckStatus.MISSING, AppStrings.get(R.string.readiness_not_installed_install_it_in))
         }
 
         // Linux environment
         val distroInstalled = distro?.let { d -> input.installed.firstOrNull { it.component == d } }
         checks += when {
-            linux == null -> ReadinessCheck("distro", "Linux environment", CheckStatus.MISSING, "This profile has no Linux environment; edit it or create a new profile.")
-            distroInstalled == null -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.MISSING, "Not installed.")
-            else -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.PASSED, "Installed (${distroInstalled.version}, ${distroInstalled.architecture}).")
+            linux == null -> ReadinessCheck("distro", AppStrings.get(R.string.linux_environment_section), CheckStatus.MISSING, AppStrings.get(R.string.readiness_this_profile_has_no_linux))
+            distroInstalled == null -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.MISSING, AppStrings.get(R.string.readiness_not_installed))
+            else -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.PASSED, AppStrings.get(R.string.readiness_installed_2, distroInstalled.version, distroInstalled.architecture))
         }
 
         // PRoot
         checks += when (val p = input.proot) {
-            ProotAvailability.Available -> ReadinessCheck("proot", "PRoot", CheckStatus.PASSED, "Bundled PRoot (${input.targetArch.dpkgArch}) is present.")
+            ProotAvailability.Available -> ReadinessCheck("proot", "PRoot", CheckStatus.PASSED, AppStrings.get(R.string.readiness_bundled_proot_is_present, input.targetArch.dpkgArch))
             is ProotAvailability.Unavailable -> ReadinessCheck("proot", "PRoot", if (supportedArm && !p.unsupportedAbi) CheckStatus.FAILED else CheckStatus.UNSUPPORTED, p.reason)
         }
 
@@ -182,16 +188,16 @@ object ReadinessEngine {
             checks += if (frpcInstalled != null) {
                 ReadinessCheck(
                     "frpc",
-                    "Public IP tunnel (frpc)",
+                    AppStrings.get(R.string.readiness_public_ip_tunnel_frpc),
                     CheckStatus.PASSED,
-                    "Installed (${frpcInstalled.version}, ${frpcInstalled.architecture}).",
+                    AppStrings.get(R.string.readiness_installed_2, frpcInstalled.version, frpcInstalled.architecture),
                 )
             } else {
                 ReadinessCheck(
                     "frpc",
-                    "Public IP tunnel (frpc)",
+                    AppStrings.get(R.string.readiness_public_ip_tunnel_frpc),
                     CheckStatus.MISSING,
-                    "Public IP is enabled, but frpc is not installed. Install it in Profile → Installations.",
+                    AppStrings.get(R.string.readiness_public_ip_is_enabled_but),
                 )
             }
         }
@@ -205,7 +211,7 @@ object ReadinessEngine {
         if (input.software == ServerSoftware.TMODLOADER) {
             val need = software?.requiredDotnet
             val channel = need?.let(InstallationsOverview::channelOfVersion) ?: "8.0"
-            requiredRuntime = ".NET ${need ?: "$channel.x"} (Microsoft.NETCore.App)"
+            requiredRuntime = AppStrings.get(R.string.readiness_net_microsoft_netcore_app, need ?: "$channel.x")
             val dotnet = input.installed.filter {
                 it.component == ComponentId.DOTNET_RUNTIME &&
                     InstallationsOverview.channelOf(it) == channel &&
@@ -215,12 +221,12 @@ object ReadinessEngine {
                 .maxWithOrNull { a, b -> VersionOrder.compare(a.version, b.version) }
             detectedRuntime = dotnet?.let { ".NET ${it.version}" }
             checks += when {
-                channel != "8.0" -> ReadinessCheck("runtime", ".NET $channel", CheckStatus.UNSUPPORTED, "This tModLoader needs .NET $channel; the app offers .NET 8 only.")
-                dotnet == null -> ReadinessCheck("runtime", ".NET 8 runtime", CheckStatus.MISSING, "No .NET 8 runtime${need?.let { " ≥ $it" } ?: ""} is installed.")
-                else -> ReadinessCheck("runtime", ".NET ${dotnet.version}", CheckStatus.PASSED, "Installed and shared by all Linux environments (.NET 8 reached end of support on 2026-11-10).")
+                channel != "8.0" -> ReadinessCheck("runtime", ".NET $channel", CheckStatus.UNSUPPORTED, AppStrings.get(R.string.readiness_this_tmodloader_needs_net_the, channel))
+                dotnet == null -> ReadinessCheck("runtime", AppStrings.get(R.string.readiness_net_8_runtime), CheckStatus.MISSING, AppStrings.get(R.string.readiness_no_net_8_runtime_is, need?.let { " ≥ $it" } ?: ""))
+                else -> ReadinessCheck("runtime", ".NET ${dotnet.version}", CheckStatus.PASSED, AppStrings.get(R.string.readiness_installed_and_shared_by_all))
             }
         } else {
-            requiredRuntime = "Mono (distribution package)"
+            requiredRuntime = AppStrings.get(R.string.readiness_mono_distribution_package)
         }
         val set: DependencySet? = distro?.let { DependencySets.get(it, setId) }
         if (set != null) {
@@ -230,27 +236,27 @@ object ReadinessEngine {
             val job = input.jobs.filter { it.isDependency && it.component == distro && it.dependencySet == setId.id }.maxByOrNull { it.updatedAtMillis }
             missingPackages = if (db != null && distroInstalled != null) DependencySets.missing(set, db) else set.packageNames
             checks += when {
-                distroInstalled == null || db == null -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, "Installed inside ${distro.displayName} after it is installed: ${set.packageNames.joinToString()}.")
-                job != null && job.phase.active -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, "Installing (${job.phaseLabel}).")
-                missingPackages.isNotEmpty() && job?.phase == JobPhase.FAILED -> ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, "Install failed: ${job.error ?: "see Installations"}. Missing: ${missingPackages.joinToString()}.")
-                missingPackages.isNotEmpty() -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, "Missing in ${distro.displayName}: ${missingPackages.joinToString()}.")
-                record != null && !record.verified -> ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, "Installed, but verification failed: " + record.items.filter { !it.ok }.joinToString("; ") { "${it.name}: ${it.detail}" })
+                distroInstalled == null || db == null -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, AppStrings.get(R.string.readiness_installed_inside_after_it_is, distro.displayName, set.packageNames.joinToString()))
+                job != null && job.phase.active -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, AppStrings.get(R.string.readiness_installing, job.phaseLabel))
+                missingPackages.isNotEmpty() && job?.phase == JobPhase.FAILED -> ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, AppStrings.get(R.string.readiness_install_failed_missing, job.error ?: AppStrings.get(R.string.readiness_see_installations), missingPackages.joinToString()))
+                missingPackages.isNotEmpty() -> ReadinessCheck("packages", set.id.title, CheckStatus.MISSING, AppStrings.get(R.string.readiness_missing_in, distro.displayName, missingPackages.joinToString()))
+                record != null && !record.verified -> ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, AppStrings.get(R.string.readiness_installed_but_verification_failed) + record.items.filter { !it.ok }.joinToString("; ") { "${it.name}: ${it.detail}" })
                 else -> {
                     val expectedArch = distroInstalled?.architecture ?: input.targetArch.dpkgArch
                     val wrongArch = set.packageNames.mapNotNull { db.get(it) }.filter { it.architecture != expectedArch && it.architecture != "all" }
                     if (wrongArch.isNotEmpty()) {
-                        ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, "Wrong architecture: " + wrongArch.joinToString { "${it.name} (${it.architecture})" })
+                        ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, AppStrings.get(R.string.readiness_wrong_architecture) + wrongArch.joinToString { "${it.name} (${it.architecture})" })
                     } else {
                         ReadinessCheck(
                             "packages", set.id.title, CheckStatus.PASSED,
-                            "All installed ($expectedArch/all) per dpkg" + (record?.let { "; verified ${if (it.verified) "OK" else "with failures"}" } ?: "; not verified by the app yet"),
+                            AppStrings.get(R.string.readiness_all_installed_all_per_dpkg, expectedArch) + (record?.let { AppStrings.get(R.string.readiness_verified, if (it.verified) "OK" else AppStrings.get(R.string.readiness_with_failures)) } ?: AppStrings.get(R.string.readiness_not_verified_by_the_app)),
                         )
                     }
                 }
             }
             if (input.software == ServerSoftware.TERRARIA) {
                 val mono = db?.get("mono-runtime")?.takeIf { it.installed }
-                detectedRuntime = mono?.let { "mono-runtime ${it.version} (${it.architecture})" }
+                detectedRuntime = mono?.let { AppStrings.get(R.string.readiness_mono_runtime, it.version, it.architecture) }
             }
         }
 
@@ -258,27 +264,27 @@ object ReadinessEngine {
         if (input.software == ServerSoftware.TMODLOADER) {
             val rc = input.runtimeCheck
             checks += when {
-                rc == null -> ReadinessCheck("runtime-run", ".NET runs in ${distro?.displayName ?: "Linux"}", CheckStatus.NOT_CHECKED, "Not checked yet. Use Check now after installing the .NET 8 dependencies.")
-                !rc.ok -> ReadinessCheck("runtime-run", ".NET runs in ${distro?.displayName ?: "Linux"}", CheckStatus.FAILED, rc.detail)
-                rc.icu == false -> ReadinessCheck("runtime-run", ".NET runs in ${distro?.displayName ?: "Linux"}", CheckStatus.FAILED, "ICU is not in use. ${rc.detail}")
+                rc == null -> ReadinessCheck("runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.NOT_CHECKED, AppStrings.get(R.string.readiness_not_checked_yet_use_check))
+                !rc.ok -> ReadinessCheck("runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.FAILED, rc.detail)
+                rc.icu == false -> ReadinessCheck("runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.FAILED, AppStrings.get(R.string.readiness_icu_is_not_in_use, rc.detail))
                 else -> ReadinessCheck(
-                    "runtime-run", ".NET runs in ${distro?.displayName ?: "Linux"}", CheckStatus.PASSED,
-                    listOfNotNull(rc.frameworkDescription, rc.processArchitecture?.let { "process $it" }, if (rc.icu == true) "ICU loaded" else null, rc.gcHeapHardLimit?.let { "GC heap limit $it" }).joinToString(", "),
+                    "runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.PASSED,
+                    listOfNotNull(rc.frameworkDescription, rc.processArchitecture?.let { "process $it" }, if (rc.icu == true) AppStrings.get(R.string.readiness_icu_loaded) else null, rc.gcHeapHardLimit?.let { AppStrings.get(R.string.readiness_gc_heap_limit, it) }).joinToString(", "),
                 )
             }
             if (rc != null && detectedRuntime != null && rc.runtimes.none { it.endsWith(detectedRuntime.removePrefix(".NET ")) }) {
                 // The check ran with another runtime version than the installed one.
                 checks.removeAt(checks.lastIndex)
-                checks += ReadinessCheck("runtime-run", ".NET runs in ${distro?.displayName ?: "Linux"}", CheckStatus.NOT_CHECKED, "The last check used another .NET version; check again.")
+                checks += ReadinessCheck("runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.NOT_CHECKED, AppStrings.get(R.string.readiness_the_last_check_used_another))
             }
         }
 
         // Native libraries
         val nativeSummary = nativeSummary(input.softwareNatives, input.runtimeNatives)
-        input.softwareNatives?.let { r -> checks += nativeCheck("software-natives", "tModLoader native libraries", r) }
-        input.runtimeNatives?.let { r -> checks += nativeCheck("runtime-natives", ".NET native libraries", r) }
+        input.softwareNatives?.let { r -> checks += nativeCheck("software-natives", AppStrings.get(R.string.readiness_tmodloader_native_libraries), r) }
+        input.runtimeNatives?.let { r -> checks += nativeCheck("runtime-natives", AppStrings.get(R.string.readiness_net_native_libraries), r) }
         if (input.software == ServerSoftware.TMODLOADER && software != null && input.softwareNatives == null) {
-            checks += ReadinessCheck("software-natives", "tModLoader native libraries", CheckStatus.NOT_CHECKED, "Not checked yet.")
+            checks += ReadinessCheck("software-natives", AppStrings.get(R.string.readiness_tmodloader_native_libraries), CheckStatus.NOT_CHECKED, AppStrings.get(R.string.readiness_not_checked_yet))
         }
 
         // State
@@ -297,17 +303,17 @@ object ReadinessEngine {
         }
         unsupported.forEach { blockers += "${it.label}: ${it.detail}" }
         if (input.compatStatus == CompatStatus.UNSUPPORTED && unsupported.isEmpty()) {
-            blockers += "Compatibility data: Unsupported. ${input.compatReason.orEmpty()}".trim()
+            blockers += AppStrings.get(R.string.readiness_compatibility_data_unsupported, input.compatReason.orEmpty()).trim()
         }
         failed.forEach { blockers += "${it.label}: ${it.detail}" }
         missing.forEach { blockers += "${it.label}: ${it.detail}" }
         notChecked.forEach { blockers += "${it.label}: ${it.detail}" }
         val explanation = when (state) {
-            ReadinessState.READY -> "Every required check passed, including a server run on this device."
+            ReadinessState.READY -> AppStrings.get(R.string.readiness_every_required_check_passed_including)
             ReadinessState.UNVERIFIED -> NO_EXECUTION_TEST
-            ReadinessState.NEEDS_INSTALLATION -> "Something required is not installed yet; install it from the list below."
-            ReadinessState.NEEDS_ATTENTION -> "A check failed or has not run yet; see the details below."
-            ReadinessState.UNSUPPORTED -> "This configuration cannot run on this device."
+            ReadinessState.NEEDS_INSTALLATION -> AppStrings.get(R.string.readiness_something_required_is_not_installed)
+            ReadinessState.NEEDS_ATTENTION -> AppStrings.get(R.string.readiness_a_check_failed_or_has)
+            ReadinessState.UNSUPPORTED -> AppStrings.get(R.string.readiness_this_configuration_cannot_run_on)
         }
         val lastVerified = listOfNotNull(
             input.runtimeCheck?.checkedAtMillis,
@@ -349,17 +355,17 @@ object ReadinessEngine {
             )
             limited.isNotEmpty() -> ReadinessCheck(
                 id, label, CheckStatus.LIMITED,
-                "${r.libraries.size - limited.size} of ${r.libraries.size} usable. Optional: " +
+                AppStrings.get(R.string.readiness_of_usable_optional, r.libraries.size - limited.size, r.libraries.size) +
                     limited.joinToString("; ") { "${it.path.substringAfterLast('/')} (${it.note ?: it.status.label})" },
             )
-            else -> ReadinessCheck(id, label, CheckStatus.PASSED, "${r.libraries.size} libraries, all AArch64 with their dependencies found.")
+            else -> ReadinessCheck(id, label, CheckStatus.PASSED, AppStrings.get(R.string.readiness_libraries_all_aarch64_with_their, r.libraries.size))
         }
     }
 
     private fun nativeSummary(software: NativeCheckReport?, runtime: NativeCheckReport?): String? {
         if (software == null && runtime == null) return null
         fun s(name: String, r: NativeCheckReport) =
-            "$name: ${r.libraries.count { it.status == NativeLibStatus.OK }} compatible, ${r.requiredProblems.size} problems, ${r.optionalLimitations.size} optional limitations"
+            AppStrings.get(R.string.readiness_compatible_problems_optional_limitations, name, r.libraries.count { it.status == NativeLibStatus.OK }, r.requiredProblems.size, r.optionalLimitations.size)
         return listOfNotNull(software?.let { s("tModLoader", it) }, runtime?.let { s(".NET", it) }).joinToString("; ")
     }
 }

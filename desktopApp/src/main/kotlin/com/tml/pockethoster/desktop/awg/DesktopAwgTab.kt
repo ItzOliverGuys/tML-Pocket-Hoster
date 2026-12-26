@@ -107,6 +107,9 @@ import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.formatArgs
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Native Terra AWG + Mod World Studio for PC:
@@ -193,6 +196,15 @@ fun DesktopAwgTab(
     var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     val logLines = remember { mutableStateListOf<String>() }
 
+    val strStopBeforeReplacing = stringResource(Res.string.awg_stop_before_replacing)
+    val strStage1Generating = stringResource(Res.string.awg_stage1_generating)
+    val strGeneratingWorld = stringResource(Res.string.awg_generating_world)
+    val strOldWorldBackedUp = stringResource(Res.string.awg_note_old_world_backed_up)
+    val strModsInjected = stringResource(Res.string.awg_note_mods_injected)
+    val strReady = stringResource(Res.string.awg_ready)
+    val strDownloadingTrack = stringResource(Res.string.awg_downloading_track)
+    val strInstalledTrack = stringResource(Res.string.awg_installed_track)
+
     // Spoiler-guarded map preview
     var previewFile by remember(selectedServerId) {
         mutableStateOf(selectedServerId?.let { awgService.previewFileFor(it) })
@@ -216,7 +228,7 @@ fun DesktopAwgTab(
         val srv = selectedServer ?: return
         if (isGenerating || isInstalling) return
         if (activeRunningServerId == srv.id) {
-            errorText = "Stop \"${srv.name}\" before replacing its world file."
+            errorText = strStopBeforeReplacing.formatArgs(srv.name)
             return
         }
         val runCfg = if (overrideSeed != null) {
@@ -229,9 +241,9 @@ fun DesktopAwgTab(
         isGenerating = true
         errorText = null
         statusText = if (runInjection) {
-            "Stage 1/2: Generating Terra AWG v1.6.1 base world…"
+            strStage1Generating
         } else {
-            "Generating Terra AWG ${effectiveTrack.tag} world…"
+            strGeneratingWorld.formatArgs(effectiveTrack.tag)
         }
         downloadProgress = null
         logLines.clear()
@@ -280,9 +292,9 @@ fun DesktopAwgTab(
             installRevision++
             when (result) {
                 is AwgRunResult.Success -> {
-                    val backupNote = if (result.backupCreated) " · old world backed up" else ""
-                    val modNote = if (result.injectedModCount > 0) " · ${result.injectedModCount} mod(s) injected" else ""
-                    statusText = "Ready: ${result.worldFile.name} (${DesktopAwgService.formatMb(result.worldSizeBytes)}) in ${String.format(Locale.US, "%.1fs", result.elapsedMs / 1000.0)}$modNote$backupNote"
+                    val backupNote = if (result.backupCreated) " $strOldWorldBackedUp" else ""
+                    val modNote = if (result.injectedModCount > 0) " " + strModsInjected.formatArgs(result.injectedModCount) else ""
+                    statusText = strReady.formatArgs(result.worldFile.name, DesktopAwgService.formatMb(result.worldSizeBytes), String.format(Locale.US, "%.1f", result.elapsedMs / 1000.0), modNote, backupNote)
                     previewFile = result.previewPngFile
                     previewRevision++
                     onServersChanged()
@@ -341,14 +353,14 @@ fun DesktopAwgTab(
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "Terra AWG + Mod World Studio",
+                                    text = stringResource(Res.string.awg_studio_title),
                                     fontFamily = if (pixel) pixelTitleFontFamily() else null,
                                     fontSize = if (pixel) 24.sp else 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Customize a Terra AWG base world first, then pick tModLoader mods to inject or attach directly.",
+                                    text = stringResource(Res.string.awg_studio_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -360,7 +372,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("New Server")
+                                Text(stringResource(Res.string.app_new_server))
                             }
                         }
 
@@ -386,14 +398,14 @@ fun DesktopAwgTab(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text("Installed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(Res.string.awg_installed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 }
                             } else {
                                 OutlinedButton(
                                     onClick = {
                                         isInstalling = true
                                         errorText = null
-                                        statusText = "Downloading Terra AWG ${effectiveTrack.tag}…"
+                                        statusText = strDownloadingTrack.formatArgs(effectiveTrack.tag)
                                         scope.launch {
                                             val err = withContext(Dispatchers.IO) {
                                                 awgService.installTrack(effectiveTrack) { msg, done, total ->
@@ -410,7 +422,7 @@ fun DesktopAwgTab(
                                                 errorText = err
                                                 statusText = null
                                             } else {
-                                                statusText = "Installed Terra AWG ${effectiveTrack.tag}."
+                                                statusText = strInstalledTrack.formatArgs(effectiveTrack.tag)
                                             }
                                         }
                                     },
@@ -420,7 +432,7 @@ fun DesktopAwgTab(
                                 ) {
                                     Icon(Icons.Outlined.Download, null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(5.dp))
-                                    Text("Install ${effectiveTrack.tag}", style = MaterialTheme.typography.labelMedium)
+                                    Text(stringResource(Res.string.awg_install_track, effectiveTrack.tag), style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -430,7 +442,7 @@ fun DesktopAwgTab(
 
             // 2. Target Server Picker + Compatibility Notices
             item {
-                AwgCard(title = "1 · Target Server", subtitle = "Choose which server receives the customized world and mod selection") {
+                AwgCard(title = stringResource(Res.string.awg_card_target_title), subtitle = stringResource(Res.string.awg_card_target_subtitle)) {
                     if (servers.isEmpty()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -438,20 +450,20 @@ fun DesktopAwgTab(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(
-                                text = "No server profiles yet. Create a server first so Terra AWG has a Worlds folder to import into.",
+                                text = stringResource(Res.string.awg_no_servers),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
                             Button(onClick = { showCreateDialog = true }, shape = RoundedCornerShape(12.dp)) {
-                                Text("Create Server")
+                                Text(stringResource(Res.string.wizard_create_server))
                             }
                         }
                     } else {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             servers.forEach { srv ->
                                 val hasWld = remember(srv.id, previewRevision) { platform.worldFileExists(srv) }
-                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else (srv.version ?: "Terraria")}${if (hasWld) " (has .wld)" else ""}"
+                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else (srv.version ?: "Terraria")}${if (hasWld) " " + stringResource(Res.string.awg_has_wld_suffix) else ""}"
                                 FilterChip(
                                     selected = srv.id == selectedServerId,
                                     onClick = { selectedServerId = srv.id },
@@ -465,13 +477,13 @@ fun DesktopAwgTab(
                             if (effectiveTrack != recommendedTrack) {
                                 AwgNoticeBanner(
                                     isWarning = true,
-                                    text = "Version mismatch: ${selectedServer.name} runs ${if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version ?: ""}".trim()}. Recommended track is ${recommendedTrack.shortLabel}.",
+                                    text = stringResource(Res.string.awg_version_mismatch, selectedServer.name, if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version ?: ""}".trim(), recommendedTrack.shortLabel),
                                 )
                             }
                             if (activeRunningServerId == selectedServer.id) {
                                 AwgNoticeBanner(
                                     isWarning = true,
-                                    text = "${selectedServer.name} is currently running. Stop the server before overwriting its world file.",
+                                    text = stringResource(Res.string.awg_server_running_warning, selectedServer.name),
                                 )
                             }
                         }
@@ -481,7 +493,7 @@ fun DesktopAwgTab(
 
             // 3. One-Click Presets (16 curated styles including all 6 terra-awg-main themes)
             item {
-                AwgCard(title = "2 · World Presets", subtitle = "Pick a themed Terra AWG world style (including Bridges, Buried, Downfall, Microcosm, Mountaineer & Webbed)") {
+                AwgCard(title = stringResource(Res.string.awg_card_presets_title), subtitle = stringResource(Res.string.awg_card_presets_subtitle)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AwgPreset.entries.forEach { preset ->
                             FilterChip(
@@ -497,24 +509,24 @@ fun DesktopAwgTab(
                                 leadingIcon = if (preset.v2Highlight) {
                                     { Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(14.dp)) }
                                 } else null,
-                                label = { Text(preset.label) },
+                                label = { Text(stringResource(preset.label)) },
                             )
                         }
                     }
                     activePreset?.let {
-                        Text(it.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(it.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
             // 4. Core World Setup ([world]) + Custom Width x Height
             item {
-                AwgCard(title = "3 · Customize Base World", subtitle = "[world] — Name, seed, size (or custom W × H), difficulty, evil & starter home") {
+                AwgCard(title = stringResource(Res.string.awg_card_world_title), subtitle = stringResource(Res.string.awg_card_world_subtitle)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = config.worldName,
                             onValueChange = { config = config.copy(worldName = it) },
-                            label = { Text("World Name (in-game)") },
+                            label = { Text(stringResource(Res.string.awg_world_name_label)) },
                             singleLine = true,
                             enabled = !isGenerating,
                             modifier = Modifier.weight(1f),
@@ -522,7 +534,7 @@ fun DesktopAwgTab(
                         OutlinedTextField(
                             value = config.seed,
                             onValueChange = { config = config.copy(seed = it) },
-                            label = { Text("Seed (blank = RANDOM)") },
+                            label = { Text(stringResource(Res.string.awg_seed_label)) },
                             singleLine = true,
                             enabled = !isGenerating,
                             trailingIcon = {
@@ -530,14 +542,14 @@ fun DesktopAwgTab(
                                     onClick = { config = config.copy(seed = Random.nextInt(100_000, 999_999_999).toString()) },
                                     enabled = !isGenerating,
                                 ) {
-                                    Icon(Icons.Outlined.Casino, contentDescription = "Random Seed")
+                                    Icon(Icons.Outlined.Casino, contentDescription = stringResource(Res.string.awg_random_seed))
                                 }
                             },
                             modifier = Modifier.weight(1f),
                         )
                     }
 
-                    Text("World Dimensions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.awg_world_dimensions), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AwgWorldSize.entries.forEach { sz ->
                             FilterChip(
@@ -547,7 +559,7 @@ fun DesktopAwgTab(
                                     config = config.copy(size = sz)
                                 },
                                 enabled = !isGenerating,
-                                label = { Text(sz.label) },
+                                label = { Text(stringResource(sz.label)) },
                             )
                         }
                     }
@@ -563,7 +575,7 @@ fun DesktopAwgTab(
                                         config = config.copy(customWidth = w)
                                     }
                                 },
-                                label = { Text("Width (${AwgWorldSize.MIN_CUSTOM_WIDTH}–${AwgWorldSize.MAX_CUSTOM_WIDTH})") },
+                                label = { Text(stringResource(Res.string.awg_width_range, AwgWorldSize.MIN_CUSTOM_WIDTH, AwgWorldSize.MAX_CUSTOM_WIDTH)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -577,46 +589,46 @@ fun DesktopAwgTab(
                                         config = config.copy(customHeight = h)
                                     }
                                 },
-                                label = { Text("Height (${AwgWorldSize.MIN_CUSTOM_HEIGHT}–${AwgWorldSize.MAX_CUSTOM_HEIGHT})") },
+                                label = { Text(stringResource(Res.string.awg_height_range, AwgWorldSize.MIN_CUSTOM_HEIGHT, AwgWorldSize.MAX_CUSTOM_HEIGHT)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                         Text(
-                            text = "Clamped output: ${config.effectiveWidth} × ${config.effectiveHeight} tiles. Standard sizes work best with heavy biome mods.",
+                            text = stringResource(Res.string.awg_clamped_output, config.effectiveWidth, config.effectiveHeight),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
-                    Text("Difficulty", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.difficulty_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AwgDifficulty.entries.forEach { diff ->
                             FilterChip(
                                 selected = config.difficulty == diff,
                                 onClick = { config = config.copy(difficulty = diff) },
                                 enabled = !isGenerating,
-                                label = { Text(diff.label) },
+                                label = { Text(stringResource(diff.label)) },
                             )
                         }
                     }
 
-                    Text("World Evil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.awg_world_evil), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AwgEvil.entries.forEach { ev ->
                             FilterChip(
                                 selected = config.evil == ev,
                                 onClick = { config = config.copy(evil = ev) },
                                 enabled = !isGenerating,
-                                label = { Text(ev.label) },
+                                label = { Text(stringResource(ev.label)) },
                             )
                         }
                     }
 
                     AwgToggleRow(
-                        title = "Starter Home at Spawn",
-                        subtitle = "Generate a ready-to-use base right at spawn (home = true)",
+                        title = stringResource(Res.string.awg_starter_home),
+                        subtitle = stringResource(Res.string.awg_starter_home_subtitle),
                         checked = config.home,
                         enabled = !isGenerating,
                         onCheckedChange = { config = config.copy(home = it) },
@@ -626,90 +638,90 @@ fun DesktopAwgTab(
 
             // 5. Variations & Secret Seeds ([variation])
             item {
-                AwgCard(title = "4 · Variations & Secret Seeds", subtitle = "[variation] — Mix biome layouts, spawn rules, modifiers, and secret seeds freely") {
-                    Text("Biome Layout", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AwgCard(title = stringResource(Res.string.awg_card_variations_title), subtitle = stringResource(Res.string.awg_card_variations_subtitle)) {
+                    Text(stringResource(Res.string.awg_biome_layout), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AwgBiomeLayout.entries.forEach { b ->
                             FilterChip(
                                 selected = config.biomes == b,
                                 onClick = { activePreset = null; config = config.copy(biomes = b) },
                                 enabled = !isGenerating,
-                                label = { Text(b.label) },
+                                label = { Text(stringResource(b.label)) },
                             )
                         }
                     }
 
-                    Text("Spawn Location", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.awg_spawn_location), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AwgSpawn.entries.forEach { sp ->
                             FilterChip(
                                 selected = config.spawn == sp,
                                 onClick = { activePreset = null; config = config.copy(spawn = sp) },
                                 enabled = !isGenerating,
-                                label = { Text(sp.label) },
+                                label = { Text(stringResource(sp.label)) },
                             )
                         }
                     }
 
-                    Text("Starter Equipment Chest", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.awg_starter_equipment), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AwgEquipment.entries.forEach { eq ->
                             FilterChip(
                                 selected = config.equipment == eq,
                                 onClick = { activePreset = null; config = config.copy(equipment = eq) },
                                 enabled = !isGenerating,
-                                label = { Text(eq.label) },
+                                label = { Text(stringResource(eq.label)) },
                             )
                         }
                     }
 
-                    Text("World Modifiers & Secret Seeds", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.awg_world_modifiers), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AwgBoolChip("Shattered Isles", config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
-                        AwgBoolChip("Sunken (Flooded)", config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
-                        AwgBoolChip("Purity", config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
-                        AwgBoolChip("Hardmode Start", config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
-                        AwgBoolChip("Hardmode Loot", config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
-                        AwgBoolChip("Double Trouble (Drunk)", config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
-                        AwgBoolChip("Avoidant Evil", config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
-                        AwgBoolChip("Trim Evil Tendrils", config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
-                        AwgBoolChip("Celebrationmk10", config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
-                        AwgBoolChip("Hive Queen (Bees)", config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
-                        AwgBoolChip("For the Worthy", config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
-                        AwgBoolChip("Ascent", config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
-                        AwgBoolChip("Don't Dig Up", config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
-                        AwgBoolChip("Unpainted", config.unpainted, !isGenerating) { activePreset = null; config = config.copy(unpainted = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_preset_shattered_isles), config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_sunken), config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_purity), config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_preset_hardmode_start), config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_hardmode_loot), config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_double_trouble), config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_avoidant_evil), config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_trim_evil_tendrils), config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_celebration), config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_hive_queen), config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_for_the_worthy), config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_preset_ascent_underworld), config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_dont_dig_up), config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
+                        AwgBoolChip(stringResource(Res.string.awg_chip_unpainted), config.unpainted, !isGenerating) { activePreset = null; config = config.copy(unpainted = it) }
                     }
 
                     if (effectiveTrack.supports145Options) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        Text("Terraria 1.4.5 Options (v2.2.0)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(Res.string.awg_145_options), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AwgBoolChip("Both Evils", config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
-                            AwgBoolChip("All Ores", config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
-                            AwgBoolChip("Jagged Rocks", config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
-                            AwgBoolChip("Frozen Tundra", config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
-                            AwgBoolChip("Glitched (Error)", config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
-                            AwgBoolChip("Sonar", config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
-                            AwgBoolChip("The Constant", config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
-                            AwgBoolChip("Skyblock Rules", config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
-                            AwgBoolChip("Vampirism", config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_both_evils), config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_all_ores), config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_jagged_rocks), config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_preset_frozen_tundra), config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_glitched), config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_sonar), config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_the_constant), config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_skyblock), config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
+                            AwgBoolChip(stringResource(Res.string.awg_chip_vampirism), config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
                         }
 
-                        Text("Aether Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.awg_aether_layout), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AwgAetherStyle.entries.forEach { ae ->
                                 FilterChip(
                                     selected = config.aether == ae,
                                     onClick = { config = config.copy(aether = ae) },
                                     enabled = !isGenerating,
-                                    label = { Text(ae.label) },
+                                    label = { Text(stringResource(ae.label)) },
                                 )
                             }
                         }
 
                         AwgSliderRow(
-                            label = "Loot Randomizer",
+                            label = stringResource(Res.string.awg_loot_randomizer),
                             value = config.lootRandomizer,
                             range = 0f..4f,
                             display = String.format(Locale.US, "%.1f", config.lootRandomizer),
@@ -717,7 +729,7 @@ fun DesktopAwgTab(
                             onValueChange = { config = config.copy(lootRandomizer = (it * 2f).toInt() / 2f) },
                         )
                         AwgSliderRow(
-                            label = "Connected Teleporters",
+                            label = stringResource(Res.string.awg_connected_teleporters),
                             value = config.teleporters.toFloat(),
                             range = 0f..40f,
                             display = "${config.teleporters}",
@@ -732,12 +744,12 @@ fun DesktopAwgTab(
             if (isTmlServer && selectedServer != null) {
                 item {
                     AwgCard(
-                        title = "5 · Pick Mods for This World (${selectedModIds.size} selected)",
-                        subtitle = "Choose mods from this server and your shared library, then optionally inject their WorldGen biomes/ores/structures onto your Terra AWG world",
+                        title = stringResource(Res.string.awg_card_mods_title, selectedModIds.size),
+                        subtitle = stringResource(Res.string.awg_card_mods_subtitle),
                     ) {
                         AwgToggleRow(
-                            title = "Inject Mod WorldGen Passes (PocketHosterAwgBridge)",
-                            subtitle = "Runs headless tModLoader on top of the Terra AWG .wld so selected content mods generate their biomes, ores & chests, then removes the bridge automatically",
+                            title = stringResource(Res.string.awg_inject_title),
+                            subtitle = stringResource(Res.string.awg_inject_subtitle),
                             checked = injectModWorldGen,
                             enabled = !isGenerating && bridgeBundled && tmlInstalled,
                             onCheckedChange = { enabled ->
@@ -749,19 +761,19 @@ fun DesktopAwgTab(
                         if (!bridgeBundled) {
                             AwgNoticeBanner(
                                 isWarning = true,
-                                text = "PocketHosterAwgBridge.tmod is not bundled in this local build (CI release builds include it automatically). You can still pick mods below to write enabled.json.",
+                                text = stringResource(Res.string.awg_bridge_not_bundled_local),
                             )
                         } else if (!tmlInstalled) {
                             AwgNoticeBanner(
                                 isWarning = true,
-                                text = "Install the tModLoader server runtime from Installations to enable Mod WorldGen Pass Injection.",
+                                text = stringResource(Res.string.awg_install_tml_for_injection),
                             )
                         }
 
                         if (injectModWorldGen && (config.size == AwgWorldSize.CUSTOM || config.shattered || config.biomes == AwgBiomeLayout.PATCHES)) {
                             AwgNoticeBanner(
                                 isWarning = true,
-                                text = "Compatibility tip: Heavy biome mods (like Calamity or Infernum) work most reliably on Small/Medium/Large with Columns layout. Extreme layouts can cause overlapping modded biomes unless you skip conflicting passes below.",
+                                text = stringResource(Res.string.awg_compat_tip),
                             )
                         }
 
@@ -769,8 +781,8 @@ fun DesktopAwgTab(
                             OutlinedTextField(
                                 value = skipPassesText,
                                 onValueChange = { skipPassesText = it },
-                                label = { Text("Skip WorldGen Passes (optional, comma-separated)") },
-                                placeholder = { Text("e.g. Micro Biomes, Glowing Mushrooms") },
+                                label = { Text(stringResource(Res.string.awg_skip_passes_label)) },
+                                placeholder = { Text(stringResource(Res.string.awg_skip_passes_placeholder)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.fillMaxWidth(),
@@ -790,7 +802,7 @@ fun DesktopAwgTab(
                                     if (depCheck.missingInstalled.isNotEmpty()) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = "Missing dependencies (available locally): ${depCheck.missingInstalled.joinToString(", ")}",
+                                                text = stringResource(Res.string.awg_missing_deps_local, depCheck.missingInstalled.joinToString(", ")),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 modifier = Modifier.weight(1f),
                                             )
@@ -800,13 +812,13 @@ fun DesktopAwgTab(
                                                 shape = RoundedCornerShape(10.dp),
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                             ) {
-                                                Text("Enable All", style = MaterialTheme.typography.labelSmall)
+                                                Text(stringResource(Res.string.awg_enable_all), style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
                                     if (depCheck.missingUnavailable.isNotEmpty()) {
                                         Text(
-                                            text = "Not installed yet (grab from Mods & Workshop): ${depCheck.missingUnavailable.joinToString(", ")}",
+                                            text = stringResource(Res.string.awg_missing_deps_unavailable, depCheck.missingUnavailable.joinToString(", ")),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error,
                                         )
@@ -823,7 +835,7 @@ fun DesktopAwgTab(
                             OutlinedTextField(
                                 value = modSearch,
                                 onValueChange = { modSearch = it },
-                                label = { Text("Filter installed mods…") },
+                                label = { Text(stringResource(Res.string.awg_filter_mods)) },
                                 leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
@@ -834,7 +846,7 @@ fun DesktopAwgTab(
                                 enabled = !isGenerating,
                                 shape = RoundedCornerShape(10.dp),
                             ) {
-                                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Refresh, contentDescription = stringResource(Res.string.ios_refresh), modifier = Modifier.size(16.dp))
                             }
                         }
 
@@ -848,24 +860,24 @@ fun DesktopAwgTab(
                                 enabled = !isGenerating,
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text("Server's Current Mods", style = MaterialTheme.typography.labelSmall) }
+                            ) { Text(stringResource(Res.string.awg_server_current_mods), style = MaterialTheme.typography.labelSmall) }
                             OutlinedButton(
                                 onClick = { selectedModIds = modCatalog.map { it.modName }.toSet() },
                                 enabled = !isGenerating && modCatalog.isNotEmpty(),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text("Select All (${modCatalog.size})", style = MaterialTheme.typography.labelSmall) }
+                            ) { Text(stringResource(Res.string.awg_select_all_count, modCatalog.size), style = MaterialTheme.typography.labelSmall) }
                             OutlinedButton(
                                 onClick = { selectedModIds = emptySet() },
                                 enabled = !isGenerating && selectedModIds.isNotEmpty(),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text("Clear", style = MaterialTheme.typography.labelSmall) }
+                            ) { Text(stringResource(Res.string.console_clear), style = MaterialTheme.typography.labelSmall) }
                         }
 
                         if (modCatalog.isEmpty()) {
                             Text(
-                                text = "No .tmod files found in this server or your shared mods-library yet. Download mods in Mods & Workshop, then tap Refresh.",
+                                text = stringResource(Res.string.awg_no_tmod_files),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -930,7 +942,7 @@ fun DesktopAwgTab(
                                                 val metaLine = buildList {
                                                     add(item.modName)
                                                     if (item.version.isNotBlank()) add("v${item.version}")
-                                                    add(if (item.inServerDir) "server" else "library")
+                                                    add(if (item.inServerDir) stringResource(Res.string.awg_mod_source_server) else stringResource(Res.string.awg_mod_source_library))
                                                 }.joinToString(" · ")
                                                 Text(
                                                     text = metaLine,
@@ -966,35 +978,35 @@ fun DesktopAwgTab(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Multipliers & Raw INI Overrides", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("Fine-tune ore, chests, crystals, traps, surface height, or paste any terra-awg.ini key.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(Res.string.awg_multipliers_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.awg_multipliers_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(if (showAdvancedMultipliers) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                         }
 
                         if (showAdvancedMultipliers) {
-                            AwgSliderRow("Ore Multiplier", config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_ore_multiplier), config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
                                 config = config.copy(ore = (it * 4f).toInt() / 4f)
                             }
-                            AwgSliderRow("Life Crystals", config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_life_crystals), config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
                                 config = config.copy(lifeCrystals = (it * 4f).toInt() / 4f)
                             }
-                            AwgSliderRow("Chests", config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_chests), config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
                                 config = config.copy(chests = (it * 4f).toInt() / 4f)
                             }
-                            AwgSliderRow("Traps (>15 enables No Traps)", config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_traps), config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
                                 config = config.copy(traps = (it * 2f).toInt() / 2f)
                             }
-                            AwgSliderRow("Surface Hills (Amplitude)", config.surfaceAmplitude, 0.2f..3.0f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_surface_hills), config.surfaceAmplitude, 0.2f..3.0f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
                                 config = config.copy(surfaceAmplitude = (it * 10f).toInt() / 10f)
                             }
-                            AwgSliderRow("Pre-Placed Meteorites", config.meteorites.toFloat(), 0f..10f, "${config.meteorites}", !isGenerating) {
+                            AwgSliderRow(stringResource(Res.string.awg_meteorites), config.meteorites.toFloat(), 0f..10f, "${config.meteorites}", !isGenerating) {
                                 config = config.copy(meteorites = it.toInt())
                             }
                             OutlinedTextField(
                                 value = config.extraIniOverrides,
                                 onValueChange = { config = config.copy(extraIniOverrides = it) },
-                                label = { Text("Extra [variation] lines (one key = value per line)") },
+                                label = { Text(stringResource(Res.string.awg_extra_lines_label)) },
                                 placeholder = { Text("dungeonSize = 1.4\nlivingTrees = 2.0\ngems = 1.5") },
                                 enabled = !isGenerating,
                                 minLines = 3,
@@ -1007,7 +1019,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(Icons.Outlined.Code, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (showIniPreview) "Hide terra-awg.ini Preview" else "Inspect Generated terra-awg.ini")
+                                Text(if (showIniPreview) stringResource(Res.string.awg_hide_ini_preview) else stringResource(Res.string.awg_inspect_ini))
                             }
                             if (showIniPreview) {
                                 Surface(
@@ -1034,23 +1046,23 @@ fun DesktopAwgTab(
             item {
                 val willInject = isTmlServer && injectModWorldGen && selectedModIds.isNotEmpty()
                 AwgCard(
-                    title = if (willInject) "Generate AWG World + Inject ${selectedModIds.size} Mod(s)" else "Generate & Import World",
+                    title = if (willInject) stringResource(Res.string.awg_generate_inject_title, selectedModIds.size) else stringResource(Res.string.awg_generate_import),
                     subtitle = if (willInject) {
-                        "Stage 1: Terra AWG v1.6.1 builds base .wld -> Stage 2: Headless tModLoader runs selected mods' WorldGen passes & saves .wld + .twld"
+                        stringResource(Res.string.awg_generate_inject_subtitle)
                     } else {
-                        "Writes terra-awg.ini, runs Terra AWG natively, syncs chosen mods (if tML), and imports straight into SaveData/Worlds/"
+                        stringResource(Res.string.awg_generate_import_subtitle)
                     },
                 ) {
                     AwgToggleRow(
-                        title = "Auto-backup existing world before replacing",
-                        subtitle = "Creates a snapshot ZIP in snapshots/ before overwriting an existing .wld",
+                        title = stringResource(Res.string.awg_auto_backup),
+                        subtitle = stringResource(Res.string.awg_auto_backup_subtitle),
                         checked = autoBackup,
                         enabled = !isGenerating,
                         onCheckedChange = { autoBackup = it },
                     )
                     AwgToggleRow(
-                        title = "Generate Map Preview PNG",
-                        subtitle = "Saves a full-world base map image (hidden behind a spoiler guard until you reveal it)",
+                        title = stringResource(Res.string.awg_map_preview_toggle),
+                        subtitle = stringResource(Res.string.awg_map_preview_toggle_subtitle),
                         checked = config.generateMapPreview,
                         enabled = !isGenerating,
                         onCheckedChange = { config = config.copy(generateMapPreview = it) },
@@ -1089,11 +1101,11 @@ fun DesktopAwgTab(
                             if (isGenerating) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (willInject) "Generating & Injecting…" else "Generating…", fontWeight = FontWeight.Bold)
+                                Text(if (willInject) stringResource(Res.string.awg_generating_injecting) else stringResource(Res.string.awg_generating), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Outlined.Terrain, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (willInject) "Generate + Inject Mods" else "Generate & Import World", fontWeight = FontWeight.Bold)
+                                Text(if (willInject) stringResource(Res.string.awg_generate_inject_button) else stringResource(Res.string.awg_generate_import), fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -1106,7 +1118,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(Icons.Outlined.Stop, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Cancel")
+                                Text(stringResource(Res.string.cancel))
                             }
                         } else {
                             OutlinedButton(
@@ -1117,7 +1129,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Re-Roll Seed")
+                                Text(stringResource(Res.string.awg_reroll_seed))
                             }
                         }
                     }
@@ -1145,8 +1157,8 @@ fun DesktopAwgTab(
             if (previewFile != null && previewFile!!.isFile) {
                 item {
                     AwgCard(
-                        title = "Base World Map Preview",
-                        subtitle = "Inspect biomes, caves, and spawn placement before starting your server (hidden by default to avoid spoilers)",
+                        title = stringResource(Res.string.awg_map_preview_title),
+                        subtitle = stringResource(Res.string.awg_map_preview_subtitle),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -1155,7 +1167,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (revealSpoilers) "Hide Map Preview" else "Reveal Map Preview (Spoilers)")
+                                Text(if (revealSpoilers) stringResource(Res.string.awg_hide_map_preview) else stringResource(Res.string.awg_reveal_map_preview))
                             }
                             OutlinedButton(
                                 onClick = {
@@ -1169,7 +1181,7 @@ fun DesktopAwgTab(
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Open PNG")
+                                Text(stringResource(Res.string.awg_open_png))
                             }
                         }
 
@@ -1178,7 +1190,7 @@ fun DesktopAwgTab(
                             if (bmp != null) {
                                 Image(
                                     bitmap = bmp,
-                                    contentDescription = "Terra AWG map preview",
+                                    contentDescription = stringResource(Res.string.awg_map_preview_cd),
                                     contentScale = ContentScale.Fit,
                                     filterQuality = FilterQuality.None,
                                     modifier = Modifier
@@ -1307,32 +1319,32 @@ private fun QuickCreateAwgServerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = readableDialogContainerColor(),
-        title = { Text("New AWG Server Profile", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(Res.string.awg_new_server_profile), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Server & World Name") },
+                    label = { Text(stringResource(Res.string.awg_server_world_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Server Software", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.awg_server_software), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = useTml, onClick = { useTml = true }, label = { Text("tModLoader (1.4.4.9)") })
                     FilterChip(selected = !useTml && vanillaVersion == "1.4.4.9", onClick = { useTml = false; vanillaVersion = "1.4.4.9" }, label = { Text("Terraria 1.4.4.9") })
                     FilterChip(selected = !useTml && vanillaVersion == "1.4.5", onClick = { useTml = false; vanillaVersion = "1.4.5" }, label = { Text("Terraria 1.4.5") })
                 }
-                Text("Size", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.files_details_size), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(AwgWorldSize.SMALL, AwgWorldSize.MEDIUM, AwgWorldSize.LARGE).forEach { sz ->
-                        FilterChip(selected = size == sz, onClick = { size = sz }, label = { Text(sz.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                        FilterChip(selected = size == sz, onClick = { size = sz }, label = { Text(stringResource(when (sz) { AwgWorldSize.SMALL -> Res.string.world_size_small; AwgWorldSize.LARGE -> Res.string.world_size_large; else -> Res.string.world_size_medium })) })
                     }
                 }
-                Text("Difficulty", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(Res.string.difficulty_label), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AwgDifficulty.entries.forEach { d ->
-                        FilterChip(selected = diff == d, onClick = { diff = d }, label = { Text(d.label) })
+                        FilterChip(selected = diff == d, onClick = { diff = d }, label = { Text(stringResource(d.label)) })
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -1375,11 +1387,11 @@ private fun QuickCreateAwgServerDialog(
                     onCreated(server)
                 }
             }) {
-                Text("Create")
+                Text(stringResource(Res.string.nav_create))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

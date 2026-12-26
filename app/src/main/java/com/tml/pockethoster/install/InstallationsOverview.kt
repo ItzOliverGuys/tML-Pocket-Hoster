@@ -1,6 +1,9 @@
 package com.tml.pockethoster.install
 
 import com.tml.pockethoster.linux.GuestArch
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /** What the installer needs to know about the phone and app ABI. */
 data class DeviceInfo(
@@ -14,15 +17,11 @@ data class DeviceInfo(
 }
 
 object CompatibilityChecker {
-    const val TMODLOADER_UNVERIFIED =
-        "tModLoader is a .NET program; releases from 2025.09.2.19 on also ship Linux-arm64 " +
-            "native libraries (FNA, SDL2), older ones only x86-64, and Steamworks (libsteam_api) is x86-64 only. Installing " +
-            "stores the server files and checks what the device needs."
+    val TMODLOADER_UNVERIFIED: String
+        get() = AppStrings.get(R.string.instov_tml_unverified)
 
-    const val TERRARIA_UNVERIFIED =
-        "Runs TerrariaServer.exe from the official Linux package with the distribution's Mono (installed with apt when a " +
-            "Terraria server exists) and -nogns, because the package's native libraries are x86-64. Only those managed files " +
-            "(about 5–8 MB) are downloaded from terraria.org."
+    val TERRARIA_UNVERIFIED: String
+        get() = AppStrings.get(R.string.instov_terraria_unverified)
 
     /** Bytes an install needs free: the download plus its unpacked size (estimated). */
     fun requiredBytes(artifact: RemoteArtifact): Long? =
@@ -30,14 +29,14 @@ object CompatibilityChecker {
 
     fun evaluate(artifact: RemoteArtifact, device: DeviceInfo): Compatibility {
         artifact.notInstallableReason?.let { return Compatibility.Incompatible(it) }
-        if (artifact.format == null) return Compatibility.Incompatible("Upstream package format is not supported")
+        if (artifact.format == null) return Compatibility.Incompatible(AppStrings.get(R.string.instov_upstream_package_format_is_not))
         val target = device.targetArch
         if (target == null) {
             val abiNote = device.appAbi?.let { "$it on ${device.supportedAbis.joinToString().ifEmpty { "unknown" }}" }
-                ?: device.supportedAbis.joinToString().ifEmpty { "no ABIs" }
+                ?: device.supportedAbis.joinToString().ifEmpty { AppStrings.get(R.string.readiness_no_abis) }
             return Compatibility.Incompatible(
-                "This device/app runs as $abiNote, not arm64-v8a or armeabi-v7a. " +
-                    "These are Linux ARM builds.",
+                AppStrings.get(R.string.instov_this_device_app_runs_as, abiNote) +
+                    AppStrings.get(R.string.instov_these_are_linux_arm_builds),
             )
         }
         val arch = artifact.architecture
@@ -45,12 +44,12 @@ object CompatibilityChecker {
             artifact.component != ComponentId.TERRARIA_SERVER &&
             arch != target.dpkgArch
         ) {
-            return Compatibility.Incompatible("Upstream build is $arch, not ${target.dpkgArch}")
+            return Compatibility.Incompatible(AppStrings.get(R.string.instov_upstream_build_is_not, arch, target.dpkgArch))
         }
         val required = requiredBytes(artifact)
         if (required != null && device.freeBytes < required) {
             return Compatibility.Incompatible(
-                "Needs about ${Bytes.format(required)} free (download and unpacked files); ${Bytes.format(device.freeBytes)} is available",
+                AppStrings.get(R.string.instov_needs_about_free_download_and, Bytes.format(required), Bytes.format(device.freeBytes)),
             )
         }
         if (artifact.component == ComponentId.TMODLOADER_SERVER) return Compatibility.Unverified(TMODLOADER_UNVERIFIED)
@@ -59,15 +58,17 @@ object CompatibilityChecker {
     }
 }
 
-enum class LineStatus(val label: String) {
-    INSTALLED("Installed"),
-    NOT_INSTALLED("Not installed"),
-    UPDATE_AVAILABLE("Update available"),
-    IN_PROGRESS("Installing"),
-    PAUSED("Paused"),
-    FAILED("Install failed"),
-    NOT_COMPATIBLE("Not compatible with this device"),
-    UNKNOWN("Checking versions…"),
+enum class LineStatus(@StringRes private val labelRes: Int) {
+    INSTALLED(R.string.line_status_installed),
+    NOT_INSTALLED(R.string.line_status_not_installed),
+    UPDATE_AVAILABLE(R.string.line_status_update_available),
+    IN_PROGRESS(R.string.line_status_in_progress),
+    PAUSED(R.string.line_status_paused),
+    FAILED(R.string.line_status_failed),
+    NOT_COMPATIBLE(R.string.line_status_not_compatible),
+    UNKNOWN(R.string.line_status_unknown);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 enum class LineAction { INSTALL, UPDATE, PAUSE, RESUME, CANCEL, RETRY }
@@ -130,13 +131,13 @@ object InstallationsOverview {
             val chJobs = jobs.filter { it.component == ComponentId.DOTNET_RUNTIME && (it.channel ?: channelOfVersion(it.version)) == ch }
             val notes = mutableListOf<String>()
             artifacts.firstOrNull()?.let { a ->
-                if (a.isEndOfLife) notes += ".NET $ch reached end of support${a.eolDate?.let { " on ${it.take(10)}" } ?: ""} (Microsoft metadata). It gets no more security fixes."
-                else if (a.eolDate != null) notes += "Supported until ${a.eolDate.take(10)} (${a.supportPhase})."
+                if (a.isEndOfLife) notes += AppStrings.get(R.string.instov_net_reached_end_of_support, ch, a.eolDate?.let { " on ${it.take(10)}" } ?: "")
+                else if (a.eolDate != null) notes += AppStrings.get(R.string.instov_supported_until, a.eolDate.take(10), a.supportPhase)
             }
             val tmlNeeds = installed.filter { it.component == ComponentId.TMODLOADER_SERVER }.mapNotNull { it.requiredDotnet }.distinct()
-            tmlNeeds.filter { channelOfVersion(it) == ch }.forEach { notes += "Required by an installed tModLoader (Microsoft.NETCore.App $it)." }
+            tmlNeeds.filter { channelOfVersion(it) == ch }.forEach { notes += AppStrings.get(R.string.instov_required_by_an_installed_tmodloader, it) }
             lines += line(
-                "dotnet-$ch", ComponentId.DOTNET_RUNTIME, ".NET Runtime $ch", artifacts, inChannel, chJobs, device,
+                "dotnet-$ch", ComponentId.DOTNET_RUNTIME, AppStrings.get(R.string.instov_net_runtime, ch), artifacts, inChannel, chJobs, device,
                 catalog == null, dotnetEntry?.error, notes,
             )
         }
@@ -155,15 +156,15 @@ object InstallationsOverview {
         tmlInstalled.forEach { inst ->
             val need = inst.requiredDotnet
             tmlNotes += if (need == null) {
-                "${inst.version}: required .NET version not found in tModLoader.runtimeconfig.json."
+                AppStrings.get(R.string.instov_required_net_version_not_found, inst.version)
             } else {
                 val ch = channelOfVersion(need)
                 val match = dotnetVersions.filter { channelOfVersion(it) == ch && VersionOrder.compare(it, need) >= 0 }.maxWithOrNull(VersionOrder)
-                "${inst.version} requires .NET $need (from tModLoader.runtimeconfig.json): " +
-                    (match?.let { ".NET $it is installed." } ?: "no matching .NET $ch runtime is installed.")
+                AppStrings.get(R.string.instov_requires_net_from_tmodloader_runtimeconfig, inst.version, need) +
+                    (match?.let { AppStrings.get(R.string.instov_net_is_installed, it) } ?: AppStrings.get(R.string.instov_no_matching_net_runtime_is, ch))
             }
         }
-        if (tmlInstalled.isEmpty()) tmlNotes += "The required .NET version is read from tModLoader.runtimeconfig.json after download."
+        if (tmlInstalled.isEmpty()) tmlNotes += AppStrings.get(R.string.instov_the_required_net_version_is)
         lines += line(
             "tmodloader", ComponentId.TMODLOADER_SERVER, ComponentId.TMODLOADER_SERVER.displayName,
             tml?.artifacts.orEmpty(), tmlInstalled, jobs.filter { it.component == ComponentId.TMODLOADER_SERVER },
@@ -173,7 +174,7 @@ object InstallationsOverview {
 
         val frp = entry(ComponentId.FRP_CLIENT)
         val frpNotes = listOf(
-            "Reverse-tunnels TCP connections from a public frps relay to your server behind CGNAT. Works for both Terraria and tModLoader.",
+            AppStrings.get(R.string.instov_reverse_tunnels_tcp_connections_from),
         )
         lines += line(
             ComponentId.FRP_CLIENT.id, ComponentId.FRP_CLIENT, ComponentId.FRP_CLIENT.displayName,
@@ -224,11 +225,11 @@ object InstallationsOverview {
         val statusText = when (status) {
             LineStatus.IN_PROGRESS -> job!!.phase.label + (job.downloadFraction?.takeIf { job.phase == JobPhase.DOWNLOADING }?.let { " · ${(it * 100).toInt()}%" } ?: "")
             LineStatus.NOT_COMPATIBLE -> when {
-                !device.isSupportedArm -> "Not compatible with this device"
+                !device.isSupportedArm -> AppStrings.get(R.string.instov_not_compatible_with_this_device)
                 reference?.notInstallableReason != null -> status.label
-                else -> "Cannot install"
+                else -> AppStrings.get(R.string.instov_cannot_install)
             }
-            LineStatus.UPDATE_AVAILABLE -> "Update available: ${latest!!.version}"
+            LineStatus.UPDATE_AVAILABLE -> AppStrings.get(R.string.instov_update_available, latest!!.version)
             else -> status.label
         }
         val actions = mutableSetOf<LineAction>()
@@ -245,7 +246,7 @@ object InstallationsOverview {
             }
         }
         val allNotes = notes.toMutableList()
-        if (catalogError != null) allNotes += "Could not load versions: $catalogError"
+        if (catalogError != null) allNotes += AppStrings.get(R.string.installations_versions_failed, catalogError)
         if (job?.phase == JobPhase.FAILED) job.error?.let { allNotes += it }
         if (job?.phase == JobPhase.PAUSED) job.pauseReason?.let { allNotes += it }
         return InstallationLine(

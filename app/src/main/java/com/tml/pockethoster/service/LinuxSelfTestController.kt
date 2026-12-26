@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /** What the self-test sheet shows for one distribution. */
 sealed class SelfTestState {
@@ -69,7 +71,7 @@ object LinuxSelfTestController {
         set(distro, SelfTestState.Running(System.currentTimeMillis(), null, emptyList(), includeNetwork))
         io.execute {
             val state = runCatching { run(app, distro, includeNetwork, flag) }
-                .getOrElse { SelfTestState.Refused("The self-test stopped with an error: ${it.message ?: it.javaClass.simpleName}") }
+                .getOrElse { SelfTestState.Refused(AppStrings.get(R.string.selftest_ctl_the_self_test_stopped_with, it.message ?: it.javaClass.simpleName)) }
             set(distro, state)
         }
     }
@@ -78,12 +80,12 @@ object LinuxSelfTestController {
         val manager = InstallationsController.manager(app)
         val installed = manager.installed()
         val distroInstall = installed.firstOrNull { it.component == distro }
-            ?: return SelfTestState.Refused("${distro.displayName} is not installed")
+            ?: return SelfTestState.Refused(AppStrings.get(R.string.selftest_ctl_is_not_installed, distro.displayName))
         manager.jobs().firstOrNull { it.component == distro && it.phase.active }?.let {
-            return SelfTestState.Refused("An install is running in ${distro.displayName} (${it.phaseLabel}); run the self-test after it finishes")
+            return SelfTestState.Refused(AppStrings.get(R.string.selftest_ctl_an_install_is_running_in, distro.displayName, it.phaseLabel))
         }
         val lock = DistroLocks.lockFor(distro.id)
-        if (!lock.tryLock()) return SelfTestState.Refused("apt is running in ${distro.displayName}; run the self-test after it finishes")
+        if (!lock.tryLock()) return SelfTestState.Refused(AppStrings.get(R.string.selftest_ctl_apt_is_running_in_run, distro.displayName))
         try {
             val targetArch = LinuxTools.targetArch(app) ?: com.tml.pockethoster.linux.GuestArch.ARM64
             val dotnet = LinuxTools.dotnet8(installed, targetArch)

@@ -659,7 +659,7 @@ fun DesktopCloudSyncTab(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("Auto-upload:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(Res.string.dsync_auto_upload), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         ServerSyncLink.INTERVAL_OPTIONS.forEach { mins ->
                                             FilterChip(
                                                 selected = activeLink.syncIntervalMinutes == mins,
@@ -668,7 +668,7 @@ fun DesktopCloudSyncTab(
                                                     refreshTick++
                                                     onServersChanged()
                                                 },
-                                                label = { Text(if (mins == 0) stringResource(Res.string.sset_sync_on_stop_only) else "${mins}m") },
+                                                label = { Text(if (mins == 0) stringResource(Res.string.sset_sync_on_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
                                             )
                                         }
                                     }

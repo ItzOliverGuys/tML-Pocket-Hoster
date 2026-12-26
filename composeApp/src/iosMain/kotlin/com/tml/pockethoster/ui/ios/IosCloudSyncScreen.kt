@@ -676,7 +676,7 @@ fun IosCloudSyncScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        "Auto-sync:",
+                                        stringResource(Res.string.ios_auto_sync_label),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -688,7 +688,7 @@ fun IosCloudSyncScreen(
                                                 links = store.loadAllLinks()
                                                 onServersChanged()
                                             },
-                                            label = { Text(if (mins == 0) stringResource(Res.string.ios_stop_only) else "${mins}m") },
+                                            label = { Text(if (mins == 0) stringResource(Res.string.ios_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
                                         )
                                     }
                                 }

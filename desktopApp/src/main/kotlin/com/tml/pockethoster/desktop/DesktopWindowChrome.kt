@@ -89,6 +89,7 @@ import org.jetbrains.compose.resources.painterResource
 import com.tml.pockethoster.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 import com.tml.pockethoster.ui.theme.displayLabel
+import com.tml.pockethoster.ui.app.labelRes
 
 /** Edge or corner being dragged to resize an undecorated desktop window. */
 enum class WindowResizeEdge(val awtCursorType: Int) {
@@ -524,7 +525,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                                     text = stringResource(
                                         Res.string.ss_world_summary,
                                         engineState.serverName ?: stringResource(Res.string.ss_page_server),
-                                        if (isOnline) stringResource(Res.string.card_menu_status_online) else engineState.runState.name.lowercase(),
+                                        if (isOnline) stringResource(Res.string.card_menu_status_online) else stringResource(engineState.runState.labelRes()),
                                     ),
                                     fontSize = 10.sp,
                                     lineHeight = 12.sp,

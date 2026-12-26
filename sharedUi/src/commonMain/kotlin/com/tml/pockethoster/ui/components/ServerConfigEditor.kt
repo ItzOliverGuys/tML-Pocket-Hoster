@@ -315,7 +315,7 @@ private fun ParameterCard(
             if (value == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Default: ${parameter.displayValue(parameter.defaultValue)}",
+                        stringResource(Res.string.cfged_default_value, parameter.displayValue(parameter.defaultValue)),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -334,7 +334,7 @@ private fun ParameterCard(
             } else {
                 ValueEditor(parameter, value, enabled, onChange)
                 Text(
-                    "Default: ${parameter.displayValue(parameter.defaultValue)}",
+                    stringResource(Res.string.cfged_default_value, parameter.displayValue(parameter.defaultValue)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
