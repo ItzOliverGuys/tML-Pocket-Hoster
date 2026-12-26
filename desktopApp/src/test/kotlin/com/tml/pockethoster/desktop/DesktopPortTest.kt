@@ -1,5 +1,12 @@
 package com.tml.pockethoster.desktop
 
+import com.tml.pockethoster.desktop.awg.AwgDifficulty
+import com.tml.pockethoster.desktop.awg.AwgGenerationConfig
+import com.tml.pockethoster.desktop.awg.AwgPreset
+import com.tml.pockethoster.desktop.awg.AwgReleaseTrack
+import com.tml.pockethoster.desktop.awg.AwgModCatalogItem
+import com.tml.pockethoster.desktop.awg.AwgWorldSize
+import com.tml.pockethoster.desktop.awg.DesktopAwgModInjector
 import com.tml.pockethoster.desktop.mods.DesktopWorkshopBridge
 import com.tml.pockethoster.desktop.mods.ModConfigLocator
 import com.tml.pockethoster.domain.TerrariaTextCleaner
@@ -377,6 +384,105 @@ class DesktopPortTest {
 
         val sameRes = DesktopAppUpdater.parseReleasesResponse(sampleJson, "1.14.42", DesktopOs.WINDOWS)
         assertTrue(sameRes is AppUpdateCheckResult.UpToDate)
+    }
+
+    @Test
+    fun awgSelectsMatchingVersionTrackAndRendersCleanIniForBothReleases() {
+        val tmlServer = sampleServer(memoryLimitMb = 4096)
+        assertEquals(AwgReleaseTrack.V1_6_1, AwgReleaseTrack.recommendedFor(tmlServer))
+
+        val vanillaSoftware = ServerSoftware.entries.firstOrNull { it != ServerSoftware.TMODLOADER }
+        if (vanillaSoftware != null) {
+            val v144 = tmlServer.copy(software = vanillaSoftware, version = "1.4.4.9")
+            val v145 = tmlServer.copy(software = vanillaSoftware, version = "1.4.5")
+            assertEquals(AwgReleaseTrack.V1_6_1, AwgReleaseTrack.recommendedFor(v144))
+            assertEquals(AwgReleaseTrack.V2_2_0, AwgReleaseTrack.recommendedFor(v145))
+        }
+
+        assertEquals("terra-awg-1.6.1-mingw-w64-ucrt-static.zip", AwgReleaseTrack.V1_6_1.assetFilename(DesktopOs.WINDOWS))
+        assertEquals("terra-awg-2.2.0-ubuntu-24.04.zip", AwgReleaseTrack.V2_2_0.assetFilename(DesktopOs.LINUX))
+
+        val cfgV1 = AwgGenerationConfig(
+            worldName = "Calamity Test",
+            seed = "",
+            size = AwgWorldSize.LARGE,
+            difficulty = AwgDifficulty.EXPERT,
+            home = true,
+            shattered = true,
+            jaggedRocks = true,
+            tundra = true,
+            teleporters = 18,
+            extraIniOverrides = "livingTrees = 2.0\n# comment\n[badSection]",
+        )
+        val ini161 = cfgV1.renderIni(AwgReleaseTrack.V1_6_1)
+        assertTrue("width = 8400" in ini161)
+        assertTrue("height = 2400" in ini161)
+        assertTrue("seed = RANDOM" in ini161)
+        assertTrue("shattered = true" in ini161)
+        assertTrue("livingTrees = 2.0" in ini161)
+        assertFalse("v1.6.1 INI must not emit 1.4.5-only jaggedRocks", "jaggedRocks" in ini161)
+        assertFalse("v1.6.1 INI must not emit 1.4.5-only tundra", "tundra" in ini161)
+        assertFalse("Section injection must be stripped", "[badSection]" in ini161)
+
+        val cfgV2 = AwgGenerationConfig(size = AwgWorldSize.MEDIUM).withPreset(AwgPreset.CHAOS_RANDOMIZER, AwgReleaseTrack.V2_2_0)
+        val ini220 = cfgV2.renderIni(AwgReleaseTrack.V2_2_0)
+        assertTrue("jaggedRocks = true" in ini220)
+        assertTrue("glitched = true" in ini220)
+        assertTrue("teleporters = 18" in ini220)
+        assertTrue("lootRandomizer = 1.5" in ini220)
+        assertTrue("[extra]" in ini220)
+    }
+
+    @Test
+    fun awgSupportsCustomDimensionsMainPresetsAndModInjectionHelpers() {
+        val micro = AwgGenerationConfig().withPreset(AwgPreset.MICROCOSM, AwgReleaseTrack.V1_6_1)
+        assertEquals(AwgWorldSize.CUSTOM, micro.size)
+        assertEquals(1270, micro.effectiveWidth)
+        assertEquals(580, micro.effectiveHeight)
+        assertEquals(1, micro.closestAutocreateSizeCode)
+        val microIni = micro.renderIni(AwgReleaseTrack.V1_6_1)
+        assertTrue("width = 1270" in microIni)
+        assertTrue("height = 580" in microIni)
+        assertTrue("ore = 2.0" in microIni)
+
+        val bridges = AwgGenerationConfig().withPreset(AwgPreset.BRIDGES, AwgReleaseTrack.V1_6_1)
+        val bridgesIni = bridges.renderIni(AwgReleaseTrack.V1_6_1)
+        assertTrue("shattered = true" in bridgesIni)
+        assertTrue("minecartTracks = 8.5" in bridgesIni)
+        assertTrue("minecartLength = 0.3" in bridgesIni)
+
+        val webbedV2 = AwgGenerationConfig().withPreset(AwgPreset.WEBBED, AwgReleaseTrack.V2_2_0)
+        val webbedIni = webbedV2.renderIni(AwgReleaseTrack.V2_2_0)
+        assertTrue("cobwebs = 130.0" in webbedIni)
+        assertTrue("spiderNestSize = 5.0" in webbedIni)
+
+        // Transitive dependency check in Studio Mod Picker
+        val root = tempFolder.newFolder("awg-mod-deps")
+        val catalog = listOf(
+            AwgModCatalogItem("InfernumMode", "Infernum", "2.0", File(root, "InfernumMode.tmod"), listOf("CalamityMod", "SubworldLibrary"), true),
+            AwgModCatalogItem("CalamityMod", "Calamity", "2.0", File(root, "CalamityMod.tmod"), listOf("Luminance"), false),
+            AwgModCatalogItem("Luminance", "Luminance", "1.0", File(root, "Luminance.tmod"), emptyList(), false),
+        )
+        val deps = DesktopAwgModInjector.checkModDependencies(setOf("InfernumMode"), catalog)
+        assertTrue("CalamityMod" in deps.missingInstalled)
+        assertTrue("Luminance" in deps.missingInstalled)
+        assertTrue("SubworldLibrary" in deps.missingUnavailable)
+
+        // Headless injection serverconfig & ready-line detection
+        val cfgText = DesktopAwgModInjector.buildInjectionServerConfig(
+            targetWld = File(root, "World.wld"),
+            worldsDir = File(root, "Worlds"),
+            modsDir = File(root, "Mods"),
+            config = AwgGenerationConfig(worldName = "CustomModded", difficulty = AwgDifficulty.MASTER),
+            port = 17888,
+        )
+        assertTrue("autocreate=2" in cfgText)
+        assertTrue("difficulty=2" in cfgText)
+        assertTrue("port=17888" in cfgText)
+        assertTrue("ip=127.0.0.1" in cfgText)
+        assertTrue(DesktopAwgModInjector.isServerReadyLine("Listening on port 17888"))
+        assertTrue(DesktopAwgModInjector.isServerReadyLine("Server started"))
+        assertFalse(DesktopAwgModInjector.isServerReadyLine("Loading mods..."))
     }
 
     private fun sampleServer(memoryLimitMb: Int?): ServerConfig = ServerConfig(

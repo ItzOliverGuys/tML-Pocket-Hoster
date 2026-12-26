@@ -21,6 +21,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import com.tml.pockethoster.desktop.awg.DesktopAwgModInjector
+import com.tml.pockethoster.desktop.awg.DesktopAwgService
+import com.tml.pockethoster.desktop.awg.DesktopAwgTab
 import com.tml.pockethoster.desktop.mods.DesktopImageCache
 import com.tml.pockethoster.desktop.mods.DesktopModsTab
 import com.tml.pockethoster.desktop.mods.DesktopWorkshopBridge
@@ -51,12 +54,15 @@ fun main() {
         syncCoordinator = syncCoordinator,
     )
     val appUpdater = DesktopAppUpdater(paths)
+    val awgService = DesktopAwgService(paths)
+    val awgModInjector = DesktopAwgModInjector(paths, awgService)
     val appearanceStore = DesktopAppearanceStore(paths.appearanceFile)
     val worldCoverStore = DesktopWorldCoverStore(paths.worldCoversFile)
 
     Runtime.getRuntime().addShutdownHook(
         Thread(
             {
+                awgModInjector.cancelActiveInjection()
                 workshop.shutdown()
                 engine.shutdown()
             },
@@ -140,6 +146,7 @@ fun main() {
                     ),
                 )
             } else {
+                awgModInjector.cancelActiveInjection()
                 workshop.shutdown()
                 engine.shutdown()
                 exitApplication()
@@ -236,6 +243,17 @@ fun main() {
                             servers = servers,
                             onServersChanged = reloadServers,
                             coordinator = syncCoordinator,
+                        )
+                    },
+                    worldGenTabContent = { servers, reloadServers, activeRunningServerId ->
+                        DesktopAwgTab(
+                            paths = paths,
+                            platform = hostPlatform,
+                            awgService = awgService,
+                            modInjector = awgModInjector,
+                            servers = servers,
+                            activeRunningServerId = activeRunningServerId,
+                            onServersChanged = reloadServers,
                         )
                     },
                 )
