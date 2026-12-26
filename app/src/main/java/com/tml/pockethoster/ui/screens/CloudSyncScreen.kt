@@ -122,6 +122,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
 
 /**
  * Aternos-style **Shared Servers (Friend Access)** hub.
@@ -188,7 +189,7 @@ fun CloudSyncScreen(
     // sign-out while an older group list is still in flight.
     suspend fun refreshAll() {
         busy = true
-        busyLabel = "Refreshing shared servers…"
+        busyLabel = context.getString(R.string.cloud_refreshing_shared_servers)
         try {
             links = withContext(Dispatchers.IO) { store.loadAllLinks() }
             val account = withContext(Dispatchers.IO) { store.loadSession() }
@@ -207,7 +208,7 @@ fun CloudSyncScreen(
                     if (err is kotlinx.coroutines.CancellationException) throw err
                     session = store.loadSession()
                     if (session?.user?.id != account.user.id) groups = emptyList()
-                    setBanner(err.message ?: "Could not load shared servers", isError = true)
+                    setBanner(err.message ?: context.getString(R.string.cloud_could_not_load_shared_servers), isError = true)
                 }
         } finally {
             busy = false
@@ -233,7 +234,7 @@ fun CloudSyncScreen(
         val code = pendingAuthCode?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
         onConsumeAuthCode()
         busy = true
-        busyLabel = "Completing Discord sign-in…"
+        busyLabel = context.getString(R.string.cloud_completing_discord_sign_in)
         setBanner(null)
         runCatching {
             withContext(Dispatchers.IO) { api.exchangeDiscordCode(code) }
@@ -241,11 +242,11 @@ fun CloudSyncScreen(
             session = signedIn
             manualLoginCode = ""
             showManualCodeBox = false
-            setBanner("Signed in as @${signedIn.user.username}")
+            setBanner(context.getString(R.string.cloud_signed_in_as, signedIn.user.username))
             onSyncStateChanged()
             refreshAll()
         }.onFailure { err ->
-            setBanner(err.message ?: "Discord sign-in failed", isError = true)
+            setBanner(err.message ?: context.getString(R.string.cloud_discord_sign_in_failed), isError = true)
             busy = false
             busyLabel = null
         }
@@ -276,17 +277,17 @@ fun CloudSyncScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.back),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                ToolHeading("Shared Servers", R.drawable.pixel_cloud, Modifier.weight(1f),
-                    session?.let { "@${it.user.username}  ·  ${groups.size} shared" })
+                ToolHeading(stringResource(R.string.cloud_shared_servers), R.drawable.pixel_cloud, Modifier.weight(1f),
+                    session?.let { stringResource(R.string.cloud_shared, it.user.username.toString(), groups.size) })
                 if (session != null) {
                     IconButton(onClick = { scope.launch { refreshAll() } }, enabled = !busy) {
                         Icon(
                             Icons.Outlined.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.cloud_refresh),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -299,7 +300,7 @@ fun CloudSyncScreen(
                 verticalArrangement = Arrangement.spacedBy(UiTokens.SectionGap),
             ) {
                 if (session == null) item(key = "shared-cover") {
-                    WorldBanner("Host together", "Share worlds and mods with friends", WorldCover.HARBOR)
+                    WorldBanner(stringResource(R.string.cloud_host_together), stringResource(R.string.cloud_share_worlds_and_mods_with_friends), WorldCover.HARBOR)
                 }
                 val loadingMessage = busyLabel
                 if (busy && loadingMessage != null) {
@@ -366,18 +367,18 @@ fun CloudSyncScreen(
                                     modifier = Modifier.size(24.dp),
                                 )
                                 Text(
-                                    text = "How Friend Hosting Works",
+                                    text = stringResource(R.string.cloud_how_friend_hosting_works),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            BulletLine("1.", "Share a server to get an 8-character invite code for your friends.")
+                            BulletLine("1.", stringResource(R.string.cloud_share_a_server_to_get_an))
                             Spacer(modifier = Modifier.height(4.dp))
-                            BulletLine("2.", "Anyone in the group can tap Start when it's offline — the latest world & mods download automatically.")
+                            BulletLine("2.", stringResource(R.string.cloud_anyone_in_the_group_can_tap))
                             Spacer(modifier = Modifier.height(4.dp))
-                            BulletLine("3.", "Only one phone hosts at a time, and friends can copy the live IP right from the card.")
+                            BulletLine("3.", stringResource(R.string.cloud_only_one_phone_hosts_at_a))
                         }
                     }
 
@@ -392,23 +393,23 @@ fun CloudSyncScreen(
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                             showManualCodeBox = true
                                         }.onFailure {
-                                            setBanner("Could not open browser for Discord sign-in", isError = true)
+                                            setBanner(context.getString(R.string.cloud_could_not_open_browser_for_discord), isError = true)
                                         }
                                     },
                                     enabled = !busy,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Sign in with Discord")
+                                    Text(stringResource(R.string.cloud_sign_in_with_discord))
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 val ageNote = if (authConfig.minDiscordAccountAgeDays > 0) {
-                                    "${authConfig.minDiscordAccountAgeDays}+ day Discord account"
+                                    stringResource(R.string.cloud_day_discord_account, authConfig.minDiscordAccountAgeDays)
                                 } else {
-                                    "1 account per Discord"
+                                    stringResource(R.string.cloud_t_1_account_per_discord)
                                 }
-                                val guildNote = if (authConfig.requireGuild) " · TMLP server member" else ""
+                                val guildNote = if (authConfig.requireGuild) stringResource(R.string.cloud_tmlp_server_member) else ""
                                 Text(
-                                    text = "Verified via Discord ($ageNote$guildNote) to prevent spam & storage abuse.",
+                                    text = stringResource(R.string.cloud_verified_via_discord_to_prevent_spam, ageNote, guildNote),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -422,7 +423,7 @@ fun CloudSyncScreen(
                                         onClick = { showManualCodeBox = !showManualCodeBox },
                                         enabled = !busy,
                                     ) {
-                                        Text(if (showManualCodeBox) "Hide Sign-In Code" else "Paste Sign-In Code")
+                                        Text(if (showManualCodeBox) stringResource(R.string.cloud_hide_sign_in_code) else stringResource(R.string.cloud_paste_sign_in_code))
                                     }
                                     if (authConfig.passwordLoginEnabled) {
                                         TextButton(
@@ -432,7 +433,7 @@ fun CloudSyncScreen(
                                             },
                                             enabled = !busy,
                                         ) {
-                                            Text(if (showPasswordLogin) "Hide Password" else "Existing Password")
+                                            Text(if (showPasswordLogin) stringResource(R.string.cloud_hide_password) else stringResource(R.string.cloud_existing_password))
                                         }
                                     }
                                 }
@@ -442,7 +443,7 @@ fun CloudSyncScreen(
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text("One-time Discord Sign-In Code") },
+                                        label = { Text(stringResource(R.string.cloud_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -452,7 +453,7 @@ fun CloudSyncScreen(
                                             val code = manualLoginCode.trim()
                                             busy = true
                                             scope.launch {
-                                                busyLabel = "Completing Discord sign-in…"
+                                                busyLabel = context.getString(R.string.cloud_completing_discord_sign_in)
                                                 setBanner(null)
                                                 runCatching {
                                                     withContext(Dispatchers.IO) { api.exchangeDiscordCode(code) }
@@ -463,7 +464,7 @@ fun CloudSyncScreen(
                                                     onSyncStateChanged()
                                                     refreshAll()
                                                 }.onFailure { err ->
-                                                    setBanner(err.message ?: "Invalid or expired sign-in code", isError = true)
+                                                    setBanner(err.message ?: context.getString(R.string.cloud_invalid_or_expired_sign_in_code), isError = true)
                                                     busy = false
                                                     busyLabel = null
                                                 }
@@ -472,7 +473,7 @@ fun CloudSyncScreen(
                                         enabled = !busy && manualLoginCode.trim().isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Complete Discord Sign-In")
+                                        Text(stringResource(R.string.cloud_complete_discord_sign_in))
                                     }
                                 }
                             }
@@ -492,12 +493,12 @@ fun CloudSyncScreen(
                                         FilterChip(
                                             selected = !isRegisterMode,
                                             onClick = { if (!busy) { isRegisterMode = false; setBanner(null) } },
-                                            label = { Text("Sign In") },
+                                            label = { Text(stringResource(R.string.cloud_sign_in)) },
                                         )
                                         FilterChip(
                                             selected = isRegisterMode,
                                             onClick = { if (!busy) { isRegisterMode = true; setBanner(null) } },
-                                            label = { Text("Create Account") },
+                                            label = { Text(stringResource(R.string.cloud_create_account)) },
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -505,7 +506,7 @@ fun CloudSyncScreen(
                                 OutlinedTextField(
                                     value = username,
                                     onValueChange = { username = it },
-                                    label = { Text("Username (3+ chars)") },
+                                    label = { Text(stringResource(R.string.cloud_username_3_chars)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -513,14 +514,14 @@ fun CloudSyncScreen(
                                 OutlinedTextField(
                                     value = password,
                                     onValueChange = { password = it },
-                                    label = { Text("Password (min 8 chars)") },
+                                    label = { Text(stringResource(R.string.cloud_password_min_8_chars)) },
                                     singleLine = true,
                                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                                     trailingIcon = {
                                         IconButton(onClick = { showPassword = !showPassword }) {
                                             Icon(
                                                 imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                                contentDescription = if (showPassword) "Hide password" else "Show password",
+                                                contentDescription = if (showPassword) stringResource(R.string.ss_password_hide) else stringResource(R.string.ss_password_show),
                                             )
                                         }
                                     },
@@ -534,7 +535,7 @@ fun CloudSyncScreen(
                                         val secret = password
                                         busy = true
                                         scope.launch {
-                                            busyLabel = if (register) "Creating account…" else "Signing in…"
+                                            busyLabel = if (register) context.getString(R.string.cloud_creating_account) else context.getString(R.string.cloud_signing_in)
                                             setBanner(null)
                                             runCatching {
                                                 withContext(Dispatchers.IO) {
@@ -547,7 +548,7 @@ fun CloudSyncScreen(
                                                 onSyncStateChanged()
                                                 refreshAll()
                                             }.onFailure { err ->
-                                                setBanner(err.message ?: "Authentication failed", isError = true)
+                                                setBanner(err.message ?: context.getString(R.string.cloud_authentication_failed), isError = true)
                                                 busy = false
                                                 busyLabel = null
                                             }
@@ -556,7 +557,7 @@ fun CloudSyncScreen(
                                     enabled = !busy && username.trim().length >= 3 && password.length >= 8,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(if (isRegisterMode && authConfig.passwordRegisterEnabled) "Create Free Account" else "Sign In")
+                                    Text(if (isRegisterMode && authConfig.passwordRegisterEnabled) stringResource(R.string.cloud_create_free_account) else stringResource(R.string.cloud_sign_in))
                                 }
                             }
                         }
@@ -594,7 +595,7 @@ fun CloudSyncScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${groups.size} shared server${if (groups.size == 1) "" else "s"}",
+                                        text = context.resources.getQuantityString(R.plurals.cloud_shared_server_count, groups.size, groups.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -603,7 +604,7 @@ fun CloudSyncScreen(
                                     onClick = {
                                         scope.launch {
                                             busy = true
-                                            busyLabel = "Signing out…"
+                                            busyLabel = context.getString(R.string.cloud_signing_out)
                                             withContext(Dispatchers.IO) { api.logout() }
                                             session = null
                                             groups = emptyList()
@@ -615,7 +616,7 @@ fun CloudSyncScreen(
                                     },
                                     enabled = !busy,
                                 ) {
-                                    Text("Sign Out")
+                                    Text(stringResource(R.string.cloud_sign_out))
                                 }
                             }
                         }
@@ -634,7 +635,7 @@ fun CloudSyncScreen(
                             ) {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share a Server", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.cloud_share_a_server), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = { showJoinDialog = true },
@@ -643,14 +644,14 @@ fun CloudSyncScreen(
                             ) {
                                 Icon(Icons.Outlined.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Join with Code", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.cloud_join_with_code), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
 
                     item(key = "groups-label") {
                         UiSectionLabel(
-                            title = "Your Shared Servers",
+                            title = stringResource(R.string.cloud_your_shared_servers),
                             trailing = "${groups.size}",
                         )
                     }
@@ -659,14 +660,14 @@ fun CloudSyncScreen(
                         item(key = "empty-groups") {
                             SyncCard {
                                 Text(
-                                    text = "No shared servers yet",
+                                    text = stringResource(R.string.cloud_no_shared_servers_yet),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Tap \"Share a Server\" to turn one of your servers into a friend-hosted server, or tap \"Join with Code\" to join a friend's server.",
+                                    text = stringResource(R.string.cloud_tap_share_a_server_to_turn),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -699,16 +700,16 @@ fun CloudSyncScreen(
                             onAddToMyServers = {
                                 scope.launch {
                                     busy = true
-                                    busyLabel = "Adding '${group.name}' to My Servers…"
+                                    busyLabel = context.getString(R.string.cloud_adding_to_my_servers, group.name)
                                     setBanner(null)
                                     runCatching {
                                         withContext(Dispatchers.IO) {
                                             val created = coordinator.createLinkedLocalServer(repository, group)
                                             val pullNote = if (group.world.revision > 0 || group.modManifestRevision > 0) {
                                                 runCatching { coordinator.pullLatestToServer(created) }
-                                                    .getOrElse { err -> "Sync warning: ${err.message ?: err.javaClass.simpleName}" }
+                                                    .getOrElse { err -> context.getString(R.string.cloud_sync_warning, err.message ?: err.javaClass.simpleName) }
                                             } else {
-                                                "No cloud world uploaded yet — start the server to create the first world"
+                                                context.getString(R.string.cloud_no_cloud_world_uploaded_yet_start)
                                             }
                                             created to pullNote
                                         }
@@ -717,9 +718,9 @@ fun CloudSyncScreen(
                                         links = store.loadAllLinks()
                                         onSyncStateChanged()
                                         val suffix = pullNote?.let { " · $it" }.orEmpty()
-                                        setBanner("Added '${created.name}' to your Servers list$suffix")
+                                        setBanner(context.getString(R.string.cloud_added_to_your_servers_list, created.name, suffix))
                                     }.onFailure { err ->
-                                        setBanner(err.message ?: "Failed to create local server", isError = true)
+                                        setBanner(err.message ?: context.getString(R.string.cloud_failed_to_create_local_server), isError = true)
                                     }
                                     busy = false
                                     busyLabel = null
@@ -737,13 +738,13 @@ fun CloudSyncScreen(
                             onKeepAlive = {
                                 scope.launch {
                                     busy = true
-                                    busyLabel = "Extending cloud backup…"
+                                    busyLabel = context.getString(R.string.cloud_extending_cloud_backup)
                                     runCatching { withContext(Dispatchers.IO) { api.keepAliveWorld(group.id) } }
                                         .onSuccess {
-                                            Toast.makeText(context, "Backup timer reset for 30 days", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.cloud_backup_timer_reset_for_30_days), Toast.LENGTH_SHORT).show()
                                             refreshAll()
                                         }
-                                        .onFailure { setBanner(it.message ?: "Keep alive failed", isError = true) }
+                                        .onFailure { setBanner(it.message ?: context.getString(R.string.cloud_keep_alive_failed), isError = true) }
                                     busy = false
                                     busyLabel = null
                                 }
@@ -764,14 +765,14 @@ fun CloudSyncScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Advanced: Sync Server URL",
+                                    text = stringResource(R.string.cloud_advanced_sync_server_url),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = if (serverUrl == DEFAULT_SYNC_SERVER_URL) {
-                                        "Using default free sync backend"
+                                        stringResource(R.string.cloud_using_default_free_sync_backend)
                                     } else {
                                         serverUrl
                                     },
@@ -792,7 +793,7 @@ fun CloudSyncScreen(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text("Custom Sync Server URL") },
+                                label = { Text(stringResource(R.string.cloud_custom_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -802,18 +803,18 @@ fun CloudSyncScreen(
                                     onClick = {
                                         serverUrl = store.setServerUrl(serverUrl)
                                         authConfigVersion += 1
-                                        Toast.makeText(context, "Saved sync URL", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.cloud_saved_sync_url), Toast.LENGTH_SHORT).show()
                                     },
                                     enabled = !busy,
-                                ) { Text("Save") }
+                                ) { Text(stringResource(R.string.editor_save)) }
                                 TextButton(
                                     onClick = {
                                         serverUrl = store.setServerUrl(DEFAULT_SYNC_SERVER_URL)
                                         authConfigVersion += 1
-                                        Toast.makeText(context, "Reset to default", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.cloud_reset_to_default), Toast.LENGTH_SHORT).show()
                                     },
                                     enabled = !busy && serverUrl != DEFAULT_SYNC_SERVER_URL,
-                                ) { Text("Reset Default") }
+                                ) { Text(stringResource(R.string.cloud_reset_default)) }
                             }
                         }
                     }
@@ -827,7 +828,7 @@ fun CloudSyncScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             busy = true
-            busyLabel = "Importing server folder…"
+            busyLabel = context.getString(R.string.cloud_importing_server_folder)
             setBanner(null)
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -868,11 +869,11 @@ fun CloudSyncScreen(
                 }
             }.onSuccess { result ->
                 onServersChanged()
-                copyText(context, "Invite code", result.group.inviteCode)
-                setBanner("${result.summary} · Invite code ${result.group.inviteCode} copied!")
+                copyText(context, context.getString(R.string.cloud_invite_code), result.group.inviteCode)
+                setBanner(context.getString(R.string.cloud_invite_code_copied, result.summary, result.group.inviteCode))
                 refreshAll()
             }.onFailure { err ->
-                setBanner(err.message ?: "Could not import the folder", isError = true)
+                setBanner(err.message ?: context.getString(R.string.cloud_could_not_import_the_folder), isError = true)
             }
             busy = false
             busyLabel = null
@@ -888,7 +889,7 @@ fun CloudSyncScreen(
 
         AlertDialog(
             onDismissRequest = { showShareDialog = false },
-            title = { Text("Share a Server") },
+            title = { Text(stringResource(R.string.cloud_share_a_server)) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -896,7 +897,7 @@ fun CloudSyncScreen(
                 ) {
                     if (unlinkedServers.isNotEmpty()) {
                         Text(
-                            text = "Pick which server to share with friends:",
+                            text = stringResource(R.string.cloud_pick_which_server_to_share_with),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -922,7 +923,7 @@ fun CloudSyncScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(srv.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text(
-                                        text = "${if (srv.software == ServerSoftware.TERRARIA) "Vanilla" else "tModLoader"} · World: ${srv.world.worldName}",
+                                        text = stringResource(R.string.cloud_software_world, if (srv.software == ServerSoftware.TERRARIA) stringResource(R.string.cloud_vanilla) else "tModLoader", srv.world.worldName),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -938,11 +939,11 @@ fun CloudSyncScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = selectedServerId == null, onClick = { selectedServerId = null })
-                            Text("Create empty shared group (link later)", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.cloud_create_empty_shared_group_link_later), style = MaterialTheme.typography.bodySmall)
                         }
                     } else {
                         Text(
-                            text = "All your local servers are already shared (or none created yet). This will create a new shared group you can add or link anytime.",
+                            text = stringResource(R.string.cloud_all_your_local_servers_are_already),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -951,7 +952,7 @@ fun CloudSyncScreen(
                     OutlinedTextField(
                         value = groupName,
                         onValueChange = { groupName = it },
-                        label = { Text("Shared Server Name") },
+                        label = { Text(stringResource(R.string.cloud_shared_server_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -963,9 +964,9 @@ fun CloudSyncScreen(
                             importFolderLauncher.launch(null)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Choose a server folder…") }
+                    ) { Text(stringResource(R.string.cloud_choose_a_server_folder)) }
                     Text(
-                        text = "Terraria or tModLoader is detected from the folder. Everything in it is copied to the shared server, so friends don't re-download the world or mods.",
+                        text = stringResource(R.string.cloud_terraria_or_tmodloader_is_detected_from),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -979,7 +980,7 @@ fun CloudSyncScreen(
                         ) {
                             Checkbox(checked = uploadWorld, onCheckedChange = { uploadWorld = it })
                             Text(
-                                text = "Upload world files",
+                                text = stringResource(R.string.cloud_upload_world_files),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -991,7 +992,7 @@ fun CloudSyncScreen(
                         ) {
                             Checkbox(checked = uploadMods, onCheckedChange = { uploadMods = it })
                             Text(
-                                text = "Upload mods & configs (friends don't re-download them)",
+                                text = stringResource(R.string.cloud_upload_mods_configs_friends_don_t),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -1006,7 +1007,7 @@ fun CloudSyncScreen(
                         showShareDialog = false
                         scope.launch {
                             busy = true
-                            busyLabel = if (chosenServer != null) "Sharing '${chosenServer.name}'…" else "Creating shared group…"
+                            busyLabel = if (chosenServer != null) context.getString(R.string.cloud_sharing, chosenServer.name) else context.getString(R.string.cloud_creating_shared_group)
                             setBanner(null)
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -1022,26 +1023,26 @@ fun CloudSyncScreen(
                                         com.tml.pockethoster.sync.ShareServerResult(
                                             group = g,
                                             link = ServerSyncLink("", g.id, g.name),
-                                            summary = "Created '${g.name}'",
+                                            summary = context.getString(R.string.cloud_created, g.name),
                                         )
                                     }
                                 }
                             }.onSuccess { result ->
-                                copyText(context, "Invite code", result.group.inviteCode)
-                                setBanner("${result.summary} · Invite code ${result.group.inviteCode} copied!")
+                                copyText(context, context.getString(R.string.cloud_invite_code), result.group.inviteCode)
+                                setBanner(context.getString(R.string.cloud_invite_code_copied, result.summary, result.group.inviteCode))
                                 refreshAll()
                             }.onFailure { err ->
-                                setBanner(err.message ?: "Failed to share server", isError = true)
+                                setBanner(err.message ?: context.getString(R.string.cloud_failed_to_share_server), isError = true)
                             }
                             busy = false
                             busyLabel = null
                         }
                     },
                     enabled = groupName.trim().isNotEmpty(),
-                ) { Text("Share & Copy Code") }
+                ) { Text(stringResource(R.string.cloud_share_copy_code)) }
             },
             dismissButton = {
-                TextButton(onClick = { showShareDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showShareDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -1052,18 +1053,18 @@ fun CloudSyncScreen(
         var autoAddLocal by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { showJoinDialog = false },
-            title = { Text("Join a Friend's Server") },
+            title = { Text(stringResource(R.string.cloud_join_a_friend_s_server)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Enter the 8-character invite code your friend shared.",
+                        text = stringResource(R.string.cloud_enter_the_8_character_invite_code),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it.uppercase(Locale.US).filter { ch -> ch.isLetterOrDigit() }.take(12) },
-                        label = { Text("Invite Code") },
+                        label = { Text(stringResource(R.string.cloud_invite_code_2)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1075,7 +1076,7 @@ fun CloudSyncScreen(
                     ) {
                         Checkbox(checked = autoAddLocal, onCheckedChange = { autoAddLocal = it })
                         Text(
-                            text = "Add to My Servers list automatically",
+                            text = stringResource(R.string.cloud_add_to_my_servers_list_automatically),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -1088,7 +1089,7 @@ fun CloudSyncScreen(
                         showJoinDialog = false
                         scope.launch {
                             busy = true
-                            busyLabel = "Joining shared server…"
+                            busyLabel = context.getString(R.string.cloud_joining_shared_server)
                             setBanner(null)
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -1104,30 +1105,30 @@ fun CloudSyncScreen(
                                         val pullMsg = if (joined.world.revision > 0 || joined.modManifestRevision > 0) {
                                             // World only: mods are synced when the server is actually hosted.
                                             runCatching { coordinator.pullLatestToServer(created, includeMods = false) }
-                                                .getOrElse { err -> "Sync warning: ${err.message ?: err.javaClass.simpleName}" }
+                                                .getOrElse { err -> context.getString(R.string.cloud_sync_warning, err.message ?: err.javaClass.simpleName) }
                                         } else {
-                                            "No cloud world uploaded yet — start the server to create it."
+                                            context.getString(R.string.cloud_no_cloud_world_uploaded_yet_start_2)
                                         }
-                                        extra = " Added '${created.name}' to your Servers list. $pullMsg"
+                                        extra = context.getString(R.string.cloud_added_to_your_servers_list_2, created.name, pullMsg)
                                     }
                                     joined to extra
                                 }
                             }.onSuccess { (joined, extra) ->
                                 onServersChanged()
-                                setBanner("Joined '${joined.name}'!$extra")
+                                setBanner(context.getString(R.string.cloud_joined, joined.name, extra))
                                 refreshAll()
                             }.onFailure { err ->
-                                setBanner(err.message ?: "Failed to join group", isError = true)
+                                setBanner(err.message ?: context.getString(R.string.cloud_failed_to_join_group), isError = true)
                             }
                             busy = false
                             busyLabel = null
                         }
                     },
                     enabled = code.trim().length >= 4,
-                ) { Text("Join") }
+                ) { Text(stringResource(R.string.cloud_join)) }
             },
             dismissButton = {
-                TextButton(onClick = { showJoinDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showJoinDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -1136,11 +1137,11 @@ fun CloudSyncScreen(
     linkExistingForGroup?.let { group ->
         AlertDialog(
             onDismissRequest = { linkExistingForGroup = null },
-            title = { Text("Link Local Server to '${group.name}'") },
+            title = { Text(stringResource(R.string.cloud_link_local_server_to, group.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Pick an existing server on this phone to sync with '${group.name}':",
+                        text = stringResource(R.string.cloud_pick_an_existing_server_on_this, group.name.toString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1150,7 +1151,7 @@ fun CloudSyncScreen(
                                 store.saveLink(ServerSyncLink(serverId = srv.id, groupId = group.id, groupName = group.name))
                                 links = store.loadAllLinks()
                                 onSyncStateChanged()
-                                setBanner("Linked '${srv.name}' to '${group.name}'.")
+                                setBanner(context.getString(R.string.cloud_linked_to, srv.name, group.name))
                                 linkExistingForGroup = null
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -1161,7 +1162,7 @@ fun CloudSyncScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { linkExistingForGroup = null }) { Text("Cancel") }
+                TextButton(onClick = { linkExistingForGroup = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -1176,18 +1177,18 @@ fun CloudSyncScreen(
             isOwner = isOwner,
             currentUserId = currentUserId,
             busy = busy,
-            onCopyInvite = { copyText(context, "Invite code", detail.inviteCode) },
+            onCopyInvite = { copyText(context, context.getString(R.string.cloud_invite_code), detail.inviteCode) },
             onShareInvite = { shareInviteCode(context, detail.name, detail.inviteCode) },
             onRotateInvite = {
                 scope.launch {
                     busy = true
                     runCatching { withContext(Dispatchers.IO) { api.rotateInvite(detail.id) } }
                         .onSuccess { newCode ->
-                            copyText(context, "New invite code", newCode)
+                            copyText(context, context.getString(R.string.cloud_new_invite_code), newCode)
                             manageFriendsDetail = runCatching { withContext(Dispatchers.IO) { api.getGroup(detail.id) } }.getOrNull()
                             refreshAll()
                         }
-                        .onFailure { setBanner(it.message ?: "Failed to rotate invite", isError = true) }
+                        .onFailure { setBanner(it.message ?: context.getString(R.string.cloud_failed_to_rotate_invite), isError = true) }
                     busy = false
                 }
             },
@@ -1196,11 +1197,11 @@ fun CloudSyncScreen(
                     busy = true
                     runCatching { withContext(Dispatchers.IO) { api.removeMember(detail.id, memberId) } }
                         .onSuccess {
-                            Toast.makeText(context, "Removed @$memberName", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.cloud_removed, memberName), Toast.LENGTH_SHORT).show()
                             manageFriendsDetail = runCatching { withContext(Dispatchers.IO) { api.getGroup(detail.id) } }.getOrNull()
                             refreshAll()
                         }
-                        .onFailure { setBanner(it.message ?: "Failed to remove member", isError = true) }
+                        .onFailure { setBanner(it.message ?: context.getString(R.string.cloud_failed_to_remove_member), isError = true) }
                     busy = false
                 }
             },
@@ -1217,13 +1218,13 @@ fun CloudSyncScreen(
         val isOwner = target.role == "owner"
         AlertDialog(
             onDismissRequest = { confirmRemoveGroup = null },
-            title = { Text(if (isOwner) "Delete '${target.name}'?" else "Leave '${target.name}'?") },
+            title = { Text(if (isOwner) stringResource(R.string.cloud_delete, target.name.toString()) else stringResource(R.string.cloud_leave, target.name.toString())) },
             text = {
                 Text(
                     if (isOwner) {
-                        "Deleting removes this shared group and its cloud world backups for all friends. Your local server files stay safe on your phone."
+                        stringResource(R.string.cloud_deleting_removes_this_shared_group_and)
                     } else {
-                        "You will lose access to this shared server. Your local copy stays on your phone."
+                        stringResource(R.string.cloud_you_will_lose_access_to_this)
                     },
                 )
             },
@@ -1233,7 +1234,7 @@ fun CloudSyncScreen(
                         confirmRemoveGroup = null
                         scope.launch {
                             busy = true
-                            busyLabel = if (isOwner) "Deleting shared group…" else "Leaving group…"
+                            busyLabel = if (isOwner) context.getString(R.string.cloud_deleting_shared_group) else context.getString(R.string.cloud_leaving_group)
                             setBanner(null)
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -1241,9 +1242,9 @@ fun CloudSyncScreen(
                                     store.getLinkForGroup(target.id)?.let { store.removeLinkForServer(it.serverId) }
                                 }
                             }.onSuccess {
-                                setBanner(if (isOwner) "Deleted '${target.name}'." else "Left '${target.name}'.")
+                                setBanner(if (isOwner) context.getString(R.string.cloud_deleted, target.name) else context.getString(R.string.cloud_left, target.name))
                                 refreshAll()
-                            }.onFailure { setBanner(it.message ?: "Action failed", isError = true) }
+                            }.onFailure { setBanner(it.message ?: context.getString(R.string.cloud_action_failed), isError = true) }
                             busy = false
                             busyLabel = null
                         }
@@ -1252,10 +1253,10 @@ fun CloudSyncScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text(if (isOwner) "Delete" else "Leave") }
+                ) { Text(if (isOwner) stringResource(R.string.files_action_delete) else stringResource(R.string.cloud_leave_2)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRemoveGroup = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmRemoveGroup = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -1331,7 +1332,7 @@ fun ServerCloudSyncPage(
                 hasLocalWorld = coordinator.findLocalWorldFile(server) != null
             }.onFailure { err ->
                 isError = true
-                statusMessage = err.message ?: "Could not reach sync server"
+                statusMessage = err.message ?: context.getString(R.string.cloud_could_not_reach_sync_server)
             }
             busy = false
         }
@@ -1355,15 +1356,15 @@ fun ServerCloudSyncPage(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.back),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            ToolHeading("Friend Access & Sync", R.drawable.pixel_cloud, Modifier.weight(1f), server.name)
+            ToolHeading(stringResource(R.string.cloud_friend_access_sync), R.drawable.pixel_cloud, Modifier.weight(1f), server.name)
             IconButton(onClick = { reload() }, enabled = !busy) {
                 Icon(
                     Icons.Outlined.Refresh,
-                    contentDescription = "Refresh",
+                    contentDescription = stringResource(R.string.cloud_refresh),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -1417,14 +1418,14 @@ fun ServerCloudSyncPage(
             if (session == null) {
                 SyncCard {
                     Text(
-                        text = "Sign in to share '${server.name}'",
+                        text = stringResource(R.string.cloud_sign_in_to_share, server.name.toString()),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Create a free account so your friends can start this server when you're offline — with automatic world & mod sync.",
+                        text = stringResource(R.string.cloud_create_a_free_account_so_your),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1432,7 +1433,7 @@ fun ServerCloudSyncPage(
                     Button(onClick = onOpenCloudSyncAccount, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sign In / Create Account")
+                        Text(stringResource(R.string.cloud_sign_in_create_account))
                     }
                 }
             } else {
@@ -1441,14 +1442,14 @@ fun ServerCloudSyncPage(
                     // 1-tap Share right from this server!
                     SyncCard {
                         Text(
-                            text = "Share This Server With Friends",
+                            text = stringResource(R.string.cloud_share_this_server_with_friends),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Creates a shared group for '${server.name}', uploads your current world & mods (if present), and gives you an invite code.",
+                            text = stringResource(R.string.cloud_creates_a_shared_group_for_uploads, server.name.toString()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1461,7 +1462,7 @@ fun ServerCloudSyncPage(
                                 onClick = {
                                     scope.launch {
                                         busy = true
-                                        progressText = "Sharing '${server.name}'…"
+                                        progressText = context.getString(R.string.cloud_sharing, server.name)
                                         statusMessage = null
                                         runCatching {
                                             withContext(Dispatchers.IO) {
@@ -1471,13 +1472,13 @@ fun ServerCloudSyncPage(
                                             link = res.link
                                             remoteGroup = res.group
                                             isError = false
-                                            copyText(context, "Invite code", res.group.inviteCode)
-                                            statusMessage = "${res.summary} · Invite code ${res.group.inviteCode} copied!"
+                                            copyText(context, context.getString(R.string.cloud_invite_code), res.group.inviteCode)
+                                            statusMessage = context.getString(R.string.cloud_invite_code_copied, res.summary, res.group.inviteCode)
                                             onSyncStateChanged()
                                             reload()
                                         }.onFailure { err ->
                                             isError = true
-                                            statusMessage = err.message ?: "Failed to share server"
+                                            statusMessage = err.message ?: context.getString(R.string.cloud_failed_to_share_server)
                                         }
                                         busy = false
                                         progressText = null
@@ -1488,7 +1489,7 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share Now")
+                                Text(stringResource(R.string.cloud_share_now))
                             }
                             OutlinedButton(
                                 onClick = { showJoinDialog = true },
@@ -1497,13 +1498,13 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Join Code")
+                                Text(stringResource(R.string.cloud_join_code))
                             }
                         }
                     }
 
                     if (groups.isNotEmpty()) {
-                        UiSectionLabel(title = "Or Link to an Existing Group")
+                        UiSectionLabel(title = stringResource(R.string.cloud_or_link_to_an_existing_group))
                         groups.forEach { g ->
                             SyncCard {
                                 Row(
@@ -1520,9 +1521,9 @@ fun ServerCloudSyncPage(
                                         )
                                         Text(
                                             text = if (g.world.revision > 0) {
-                                                "Code ${g.inviteCode} · Cloud world v${g.world.revision}"
+                                                stringResource(R.string.cloud_code_cloud_world_v, g.inviteCode, g.world.revision.toString())
                                             } else {
-                                                "Code ${g.inviteCode} · No world yet"
+                                                stringResource(R.string.cloud_code_no_world_yet, g.inviteCode)
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1539,12 +1540,12 @@ fun ServerCloudSyncPage(
                                             link = newLink
                                             remoteGroup = g
                                             isError = false
-                                            statusMessage = "Linked '${server.name}' to '${g.name}'."
+                                            statusMessage = context.getString(R.string.cloud_linked_to, server.name, g.name)
                                             onSyncStateChanged()
                                             reload()
                                         },
                                         enabled = !busy,
-                                    ) { Text("Link") }
+                                    ) { Text(stringResource(R.string.cloud_link)) }
                                 }
                             }
                         }
@@ -1571,16 +1572,16 @@ fun ServerCloudSyncPage(
                                 )
                                 Text(
                                     text = if (group != null && group.members.isNotEmpty()) {
-                                        "${group.members.size} friend${if (group.members.size == 1) "" else "s"} have access"
+                                        context.resources.getQuantityString(R.plurals.cloud_friends_have_access, group.members.size, group.members.size)
                                     } else {
-                                        "Shared group active"
+                                        stringResource(R.string.cloud_shared_group_active)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             UiStatusPill(
-                                text = if (isHosted) "Hosted" else "Offline",
+                                text = if (isHosted) stringResource(R.string.cloud_hosted) else stringResource(R.string.card_menu_status_offline),
                                 accentColor = if (isHosted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -1590,7 +1591,7 @@ fun ServerCloudSyncPage(
                             LiveHostBanner(
                                 username = host.username ?: "member",
                                 address = host.address,
-                                onCopyAddress = { addr -> copyText(context, "Server IP", addr) },
+                                onCopyAddress = { addr -> copyText(context, context.getString(R.string.cloud_server_ip), addr) },
                             )
                         }
 
@@ -1602,7 +1603,7 @@ fun ServerCloudSyncPage(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                             ) {
                                 Text(
-                                    text = "This server is running right now — world progress syncs automatically while hosting and on stop. Stop the server to run manual sync actions.",
+                                    text = stringResource(R.string.cloud_this_server_is_running_right_now),
                                     modifier = Modifier.padding(10.dp),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1618,16 +1619,16 @@ fun ServerCloudSyncPage(
                                 onKeepAlive = {
                                     scope.launch {
                                         busy = true
-                                        progressText = "Resetting backup timer…"
+                                        progressText = context.getString(R.string.cloud_resetting_backup_timer)
                                         runCatching { withContext(Dispatchers.IO) { coordinator.api.keepAliveWorld(activeLink.groupId) } }
                                             .onSuccess {
                                                 isError = false
-                                                statusMessage = "Cloud backup timer reset for 30 days."
+                                                statusMessage = context.getString(R.string.cloud_cloud_backup_timer_reset_for_30)
                                                 reload()
                                             }
                                             .onFailure {
                                                 isError = true
-                                                statusMessage = it.message ?: "Keep alive failed"
+                                                statusMessage = it.message ?: context.getString(R.string.cloud_keep_alive_failed)
                                             }
                                         busy = false
                                         progressText = null
@@ -1643,7 +1644,7 @@ fun ServerCloudSyncPage(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 OutlinedButton(
-                                    onClick = { copyText(context, "Invite code", group.inviteCode) },
+                                    onClick = { copyText(context, context.getString(R.string.cloud_invite_code), group.inviteCode) },
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1656,7 +1657,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.People, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Friends (${group.members.size.coerceAtLeast(1)})", maxLines = 1)
+                                    Text(stringResource(R.string.cloud_friends, group.members.size.coerceAtLeast(1)), maxLines = 1)
                                 }
                             }
                         }
@@ -1665,7 +1666,7 @@ fun ServerCloudSyncPage(
                     // 2. World Sync Card
                     SyncCard {
                         Text(
-                            text = "World Sync",
+                            text = stringResource(R.string.cloud_world_sync),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1674,13 +1675,13 @@ fun ServerCloudSyncPage(
                         val remoteRev = group?.world?.revision ?: 0
                         val worldStatusLine = when {
                             remoteRev == 0 && !hasLocalWorld ->
-                                "No world yet — tap Start on Home to create and auto-upload the first world."
+                                stringResource(R.string.cloud_no_world_yet_tap_start_on)
                             remoteRev == 0 && hasLocalWorld ->
-                                "Local world ready · tap Upload World so friends can download it."
+                                stringResource(R.string.cloud_local_world_ready_tap_upload_world)
                             activeLink.localWorldRevision == remoteRev && hasLocalWorld ->
-                                "Up to date · Cloud v$remoteRev (${MemoryAllocation.formatBytes(group?.world?.sizeBytes ?: 0L)}${group?.world?.updatedAtMillis?.let { " · ${formatRelativeTime(it)}" }.orEmpty()})"
+                                stringResource(R.string.cloud_up_to_date, remoteRev, MemoryAllocation.formatBytes(group?.world?.sizeBytes ?: 0L), group?.world?.updatedAtMillis?.let { stringResource(R.string.cloud_time_suffix, formatRelativeTime(it)) }.orEmpty())
                             else ->
-                                "Cloud has v$remoteRev (${MemoryAllocation.formatBytes(group?.world?.sizeBytes ?: 0L)}) · This phone has v${activeLink.localWorldRevision}"
+                                stringResource(R.string.cloud_cloud_has_v_this_phone_has, remoteRev, MemoryAllocation.formatBytes(group?.world?.sizeBytes ?: 0L), activeLink.localWorldRevision)
                         }
                         Text(
                             text = worldStatusLine,
@@ -1696,7 +1697,7 @@ fun ServerCloudSyncPage(
                                 onClick = {
                                     scope.launch {
                                         busy = true
-                                        progressText = "Downloading latest cloud world…"
+                                        progressText = context.getString(R.string.cloud_downloading_latest_cloud_world)
                                         runCatching { withContext(Dispatchers.IO) { coordinator.pullLatestToServer(server) } }
                                             .onSuccess { summary ->
                                                 isError = false
@@ -1706,7 +1707,7 @@ fun ServerCloudSyncPage(
                                             }
                                             .onFailure { err ->
                                                 isError = true
-                                                statusMessage = err.message ?: "Download failed"
+                                                statusMessage = err.message ?: context.getString(R.string.cloud_download_failed)
                                             }
                                         busy = false
                                         progressText = null
@@ -1717,13 +1718,13 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Download", maxLines = 1)
+                                Text(stringResource(R.string.cloud_download), maxLines = 1)
                             }
                             Button(
                                 onClick = {
                                     scope.launch {
                                         busy = true
-                                        progressText = "Uploading local world to cloud…"
+                                        progressText = context.getString(R.string.cloud_uploading_local_world_to_cloud)
                                         runCatching { withContext(Dispatchers.IO) { coordinator.pushWorldNow(server, forceOverwrite = false) } }
                                             .onSuccess { summary ->
                                                 isError = false
@@ -1737,7 +1738,7 @@ fun ServerCloudSyncPage(
                                                     confirmOverwriteRev = apiErr.currentRevision
                                                 } else {
                                                     isError = true
-                                                    statusMessage = err.message ?: "Upload failed"
+                                                    statusMessage = err.message ?: context.getString(R.string.cloud_upload_failed)
                                                 }
                                             }
                                         busy = false
@@ -1749,7 +1750,7 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Upload World", maxLines = 1)
+                                Text(stringResource(R.string.cloud_upload_world), maxLines = 1)
                             }
                         }
                     }
@@ -1758,7 +1759,7 @@ fun ServerCloudSyncPage(
                     if (server.software.supportsMods) {
                         SyncCard {
                             Text(
-                                text = "Modpack Sync",
+                                text = stringResource(R.string.cloud_modpack_sync),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -1767,15 +1768,15 @@ fun ServerCloudSyncPage(
                             val modSummary = missingMods
                             val modDesc = when {
                                 group == null || group.modManifestRevision == 0 ->
-                                    "No shared modpack yet. Enable your mods, then tap Upload Mods so friends can install them in 1 tap."
+                                    stringResource(R.string.cloud_no_shared_modpack_yet_enable_your)
                                 modSummary == null ->
-                                    "Group modpack rev ${group.modManifestRevision}"
+                                    stringResource(R.string.cloud_group_modpack_rev, group.modManifestRevision)
                                 modSummary.hasMissing -> {
                                     val count = modSummary.missingModIds.size.coerceAtLeast(modSummary.missingWorkshopIds.size + modSummary.missingCustomMods.size)
-                                    "Group uses ${modSummary.totalEnabled} mod(s) · $count missing on this phone."
+                                    stringResource(R.string.cloud_group_uses_mod_s_missing_on, modSummary.totalEnabled, count)
                                 }
                                 else ->
-                                    "All ${modSummary.totalEnabled} group mod(s) are installed and ready!"
+                                    stringResource(R.string.cloud_all_group_mod_s_are_installed, modSummary.totalEnabled)
                             }
                             Text(
                                 text = modDesc,
@@ -1788,15 +1789,15 @@ fun ServerCloudSyncPage(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 val installLabel = if (modSummary?.hasMissing == true) {
-                                    "Install Missing"
+                                    stringResource(R.string.cloud_install_missing)
                                 } else {
-                                    "Sync Mods"
+                                    stringResource(R.string.cloud_sync_mods)
                                 }
                                 Button(
                                     onClick = {
                                         scope.launch {
                                             busy = true
-                                            progressText = "Syncing & installing group mods…"
+                                            progressText = context.getString(R.string.cloud_syncing_installing_group_mods)
                                             runCatching {
                                                 withContext(Dispatchers.IO) {
                                                     coordinator.syncAndInstallMods(
@@ -1813,7 +1814,7 @@ fun ServerCloudSyncPage(
                                                 reload()
                                             }.onFailure { err ->
                                                 isError = true
-                                                statusMessage = err.message ?: "Mod sync failed"
+                                                statusMessage = err.message ?: context.getString(R.string.cloud_mod_sync_failed)
                                             }
                                             busy = false
                                             progressText = null
@@ -1830,7 +1831,7 @@ fun ServerCloudSyncPage(
                                     onClick = {
                                         scope.launch {
                                             busy = true
-                                            progressText = "Uploading modpack to group…"
+                                            progressText = context.getString(R.string.cloud_uploading_modpack_to_group)
                                             runCatching { withContext(Dispatchers.IO) { coordinator.pushModManifestFromServer(server) } }
                                                 .onSuccess { summary ->
                                                     isError = false
@@ -1840,7 +1841,7 @@ fun ServerCloudSyncPage(
                                                 }
                                                 .onFailure { err ->
                                                     isError = true
-                                                    statusMessage = err.message ?: "Push mods failed"
+                                                    statusMessage = err.message ?: context.getString(R.string.cloud_push_mods_failed)
                                                 }
                                             busy = false
                                             progressText = null
@@ -1851,7 +1852,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Upload Mods", maxLines = 1)
+                                    Text(stringResource(R.string.cloud_upload_mods), maxLines = 1)
                                 }
                             }
                         }
@@ -1860,14 +1861,14 @@ fun ServerCloudSyncPage(
                     // 4. Auto-Backup Interval Card
                     SyncCard {
                         Text(
-                            text = "Auto-Backup While Hosting",
+                            text = stringResource(R.string.cloud_auto_backup_while_hosting),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Periodically saves and uploads your world while playing. A final save also uploads automatically when you stop.",
+                            text = stringResource(R.string.cloud_periodically_saves_and_uploads_your_world),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1882,7 +1883,7 @@ fun ServerCloudSyncPage(
                                         link = updated
                                         onSyncStateChanged()
                                     },
-                                    label = { Text(if (mins == 0) "Stop only" else "${mins}m") },
+                                    label = { Text(if (mins == 0) stringResource(R.string.cloud_stop_only) else "${mins}m") },
                                 )
                             }
                         }
@@ -1901,7 +1902,7 @@ fun ServerCloudSyncPage(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Unlink from '${activeLink.groupName}'", color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.cloud_unlink_from, activeLink.groupName), color = MaterialTheme.colorScheme.error)
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -1915,12 +1916,12 @@ fun ServerCloudSyncPage(
         var code by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showJoinDialog = false },
-            title = { Text("Join & Link with Code") },
+            title = { Text(stringResource(R.string.cloud_join_link_with_code)) },
             text = {
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.uppercase(Locale.US).filter { ch -> ch.isLetterOrDigit() }.take(12) },
-                    label = { Text("8-char Invite Code") },
+                    label = { Text(stringResource(R.string.cloud_t_8_char_invite_code)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1932,7 +1933,7 @@ fun ServerCloudSyncPage(
                         showJoinDialog = false
                         scope.launch {
                             busy = true
-                            progressText = "Joining group…"
+                            progressText = context.getString(R.string.cloud_joining_group)
                             runCatching {
                                 withContext(Dispatchers.IO) {
                                     val joined = coordinator.api.joinGroup(trimmed)
@@ -1944,21 +1945,21 @@ fun ServerCloudSyncPage(
                                 link = newLink
                                 remoteGroup = joined
                                 isError = false
-                                statusMessage = "Joined & linked to '${joined.name}'. Tap Download to pull the latest world."
+                                statusMessage = context.getString(R.string.cloud_joined_linked_to_tap_download_to, joined.name)
                                 onSyncStateChanged()
                                 reload()
                             }.onFailure { err ->
                                 isError = true
-                                statusMessage = err.message ?: "Failed to join group"
+                                statusMessage = err.message ?: context.getString(R.string.cloud_failed_to_join_group)
                             }
                             busy = false
                             progressText = null
                         }
                     },
                     enabled = code.trim().length >= 4,
-                ) { Text("Join & Link") }
+                ) { Text(stringResource(R.string.cloud_join_link)) }
             },
-            dismissButton = { TextButton(onClick = { showJoinDialog = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showJoinDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -1970,19 +1971,19 @@ fun ServerCloudSyncPage(
             isOwner = currentGroup.role == "owner",
             currentUserId = session?.user?.id,
             busy = busy,
-            onCopyInvite = { copyText(context, "Invite code", currentGroup.inviteCode) },
+            onCopyInvite = { copyText(context, context.getString(R.string.cloud_invite_code), currentGroup.inviteCode) },
             onShareInvite = { shareInviteCode(context, currentGroup.name, currentGroup.inviteCode) },
             onRotateInvite = {
                 scope.launch {
                     busy = true
                     runCatching { withContext(Dispatchers.IO) { coordinator.api.rotateInvite(currentGroup.id) } }
                         .onSuccess { newCode ->
-                            copyText(context, "New invite code", newCode)
+                            copyText(context, context.getString(R.string.cloud_new_invite_code), newCode)
                             reload()
                         }
                         .onFailure {
                             isError = true
-                            statusMessage = it.message ?: "Failed to generate new code"
+                            statusMessage = it.message ?: context.getString(R.string.cloud_failed_to_generate_new_code)
                         }
                     busy = false
                 }
@@ -1992,12 +1993,12 @@ fun ServerCloudSyncPage(
                     busy = true
                     runCatching { withContext(Dispatchers.IO) { coordinator.api.removeMember(currentGroup.id, memberId) } }
                         .onSuccess {
-                            Toast.makeText(context, "Removed @$memberName", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.cloud_removed, memberName), Toast.LENGTH_SHORT).show()
                             reload()
                         }
                         .onFailure {
                             isError = true
-                            statusMessage = it.message ?: "Failed to remove member"
+                            statusMessage = it.message ?: context.getString(R.string.cloud_failed_to_remove_member)
                         }
                     busy = false
                 }
@@ -2014,11 +2015,10 @@ fun ServerCloudSyncPage(
     confirmOverwriteRev?.let { cloudRev ->
         AlertDialog(
             onDismissRequest = { confirmOverwriteRev = null },
-            title = { Text("Overwrite Cloud World?") },
+            title = { Text(stringResource(R.string.cloud_overwrite_cloud_world)) },
             text = {
                 Text(
-                    "The cloud currently has a newer world (v$cloudRev) than this phone last synced. " +
-                        "If you upload now, your local world will replace v$cloudRev for everyone in the group.",
+                    stringResource(R.string.cloud_the_cloud_currently_has_a_newer, cloudRev, cloudRev),
                 )
             },
             confirmButton = {
@@ -2027,7 +2027,7 @@ fun ServerCloudSyncPage(
                         confirmOverwriteRev = null
                         scope.launch {
                             busy = true
-                            progressText = "Uploading local world…"
+                            progressText = context.getString(R.string.cloud_uploading_local_world)
                             runCatching { withContext(Dispatchers.IO) { coordinator.pushWorldNow(server, forceOverwrite = true) } }
                                 .onSuccess { summary ->
                                     isError = false
@@ -2037,7 +2037,7 @@ fun ServerCloudSyncPage(
                                 }
                                 .onFailure { err ->
                                     isError = true
-                                    statusMessage = err.message ?: "Upload failed"
+                                    statusMessage = err.message ?: context.getString(R.string.cloud_upload_failed)
                                 }
                             busy = false
                             progressText = null
@@ -2047,21 +2047,21 @@ fun ServerCloudSyncPage(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text("Overwrite Cloud") }
+                ) { Text(stringResource(R.string.cloud_overwrite_cloud)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmOverwriteRev = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmOverwriteRev = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 
     if (confirmUnlink) {
-        val groupName = link?.groupName ?: "this group"
+        val groupName = link?.groupName ?: stringResource(R.string.cloud_this_group)
         AlertDialog(
             onDismissRequest = { confirmUnlink = false },
-            title = { Text("Unlink Server?") },
+            title = { Text(stringResource(R.string.cloud_unlink_server)) },
             text = {
-                Text("Stops syncing '${server.name}' with '$groupName'. Your local world and the cloud backup both stay intact.")
+                Text(stringResource(R.string.cloud_stops_syncing_with_your_local_world, server.name.toString(), groupName))
             },
             confirmButton = {
                 Button(
@@ -2072,13 +2072,13 @@ fun ServerCloudSyncPage(
                         remoteGroup = null
                         missingMods = null
                         isError = false
-                        statusMessage = "Unlinked '${server.name}' from '$groupName'."
+                        statusMessage = context.getString(R.string.cloud_unlinked_from, server.name, groupName)
                         onSyncStateChanged()
                     },
-                ) { Text("Unlink") }
+                ) { Text(stringResource(R.string.cloud_unlink)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUnlink = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmUnlink = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -2099,6 +2099,8 @@ private fun SharedServerCard(
     onOpenFriends: () -> Unit,
     onKeepAlive: () -> Unit,
 ) {
+    val strCloudServerIp = stringResource(R.string.cloud_server_ip)
+    val strCloudInviteCode = stringResource(R.string.cloud_invite_code)
     val isHosted = group.host.active
     SyncCard {
         // Header row: Server name + software + Online/Offline pill
@@ -2116,12 +2118,12 @@ private fun SharedServerCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val swLabel = if (group.software.equals("terraria", ignoreCase = true)) "Vanilla" else "tModLoader"
+                val swLabel = if (group.software.equals("terraria", ignoreCase = true)) stringResource(R.string.cloud_vanilla) else "tModLoader"
                 val worldInfo = if (group.world.revision > 0) {
-                    "World v${group.world.revision} · ${MemoryAllocation.formatBytes(group.world.sizeBytes)}" +
-                        (group.world.updatedAtMillis?.let { " · ${formatRelativeTime(it)}" }.orEmpty())
+                    stringResource(R.string.cloud_world_v, group.world.revision.toString(), MemoryAllocation.formatBytes(group.world.sizeBytes)) +
+                        (group.world.updatedAtMillis?.let { stringResource(R.string.cloud_time_suffix, formatRelativeTime(it)) }.orEmpty())
                 } else {
-                    "No world uploaded yet"
+                    stringResource(R.string.cloud_no_world_uploaded_yet)
                 }
                 Text(
                     text = "$swLabel · $worldInfo",
@@ -2132,7 +2134,7 @@ private fun SharedServerCard(
                 )
             }
             UiStatusPill(
-                text = if (isHosted) "Online" else "Offline",
+                text = if (isHosted) stringResource(R.string.card_menu_status_online) else stringResource(R.string.card_menu_status_offline),
                 accentColor = if (isHosted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -2143,7 +2145,7 @@ private fun SharedServerCard(
             LiveHostBanner(
                 username = group.host.username ?: "member",
                 address = group.host.address,
-                onCopyAddress = { addr -> onCopy("Server IP", addr) },
+                onCopyAddress = { addr -> onCopy(strCloudServerIp, addr) },
             )
         }
 
@@ -2168,7 +2170,7 @@ private fun SharedServerCard(
                     modifier = Modifier.size(15.dp),
                 )
                 Text(
-                    text = "On this phone: ${localServer.name}",
+                    text = stringResource(R.string.cloud_on_this_phone, localServer.name.toString()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -2189,7 +2191,7 @@ private fun SharedServerCard(
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Start")
+                        Text(stringResource(R.string.action_start))
                     }
                 }
                 OutlinedButton(
@@ -2199,7 +2201,7 @@ private fun SharedServerCard(
                 ) {
                     Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Sync & Mods")
+                    Text(stringResource(R.string.cloud_sync_mods_2))
                 }
             }
         } else {
@@ -2214,7 +2216,7 @@ private fun SharedServerCard(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add to My Servers", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.cloud_add_to_my_servers), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (canLinkExisting) {
                     OutlinedButton(
@@ -2223,7 +2225,7 @@ private fun SharedServerCard(
                     ) {
                         Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Link")
+                        Text(stringResource(R.string.cloud_link))
                     }
                 }
             }
@@ -2244,7 +2246,7 @@ private fun SharedServerCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 OutlinedButton(
-                    onClick = { onCopy("Invite code", group.inviteCode) },
+                    onClick = { onCopy(strCloudInviteCode, group.inviteCode) },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -2254,7 +2256,7 @@ private fun SharedServerCard(
                 IconButton(onClick = onShareInvite, modifier = Modifier.size(34.dp)) {
                     Icon(
                         Icons.Outlined.Share,
-                        contentDescription = "Share invite code",
+                        contentDescription = stringResource(R.string.cloud_share_invite_code),
                         modifier = Modifier.size(17.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -2263,7 +2265,7 @@ private fun SharedServerCard(
             TextButton(onClick = onOpenFriends, enabled = !busy) {
                 Icon(Icons.Outlined.People, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("Friends & Access")
+                Text(stringResource(R.string.cloud_friends_access))
             }
         }
     }
@@ -2284,7 +2286,7 @@ private fun FriendsAccessDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${group.name} · Friends") },
+        title = { Text(stringResource(R.string.cloud_friends_2, group.name.toString())) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -2301,33 +2303,33 @@ private fun FriendsAccessDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Invite Code", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.cloud_invite_code_2), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(group.inviteCode, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = onCopyInvite) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.files_action_copy))
                         }
                         IconButton(onClick = onShareInvite) {
-                            Icon(Icons.Outlined.Share, contentDescription = "Share")
+                            Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.editor_share))
                         }
                     }
                 }
 
                 if (isOwner) {
                     TextButton(onClick = onRotateInvite, enabled = !busy) {
-                        Text("Generate New Invite Code")
+                        Text(stringResource(R.string.cloud_generate_new_invite_code))
                     }
                 }
 
                 Text(
-                    text = "Members (${group.members.size.coerceAtLeast(1)})",
+                    text = stringResource(R.string.cloud_members, group.members.size.coerceAtLeast(1)),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
 
                 if (group.members.isEmpty()) {
                     Text(
-                        text = "Loading member list…",
+                        text = stringResource(R.string.cloud_loading_member_list),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -2354,7 +2356,7 @@ private fun FriendsAccessDialog(
                                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                     ) {
                                         Text(
-                                            text = "OWNER",
+                                            text = stringResource(R.string.cloud_owner),
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
@@ -2367,7 +2369,7 @@ private fun FriendsAccessDialog(
                                     onClick = { onRemoveMember(member.id, member.username) },
                                     enabled = !busy,
                                 ) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                                    Text(stringResource(R.string.installations_remove), color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -2387,14 +2389,14 @@ private fun FriendsAccessDialog(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isOwner) "Delete Shared Group" else "Leave Shared Group",
+                        text = if (isOwner) stringResource(R.string.cloud_delete_shared_group) else stringResource(R.string.cloud_leave_shared_group),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_operation_success)) }
         },
     )
 }
@@ -2417,13 +2419,13 @@ private fun LiveHostBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Hosted by @$username",
+                    text = stringResource(R.string.dashboard_hosted_by, username.toString()),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    text = address ?: "Starting server / LAN only",
+                    text = address ?: stringResource(R.string.cloud_starting_server_lan_only),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                     maxLines = 1,
@@ -2437,7 +2439,7 @@ private fun LiveHostBanner(
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copy IP", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.cloud_copy_ip), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -2473,7 +2475,7 @@ private fun ExpiryWarningBanner(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onKeepAlive, enabled = !busy) {
-                Text("Keep Alive", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.cloud_keep_alive), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -2511,13 +2513,14 @@ private fun SyncCard(content: @Composable () -> Unit) {
     }
 }
 
+@Composable
 private fun formatRelativeTime(timestampMillis: Long): String {
     val diffSec = ((System.currentTimeMillis() - timestampMillis) / 1000L).coerceAtLeast(0L)
     return when {
-        diffSec < 60L -> "just now"
-        diffSec < 3600L -> "${diffSec / 60L}m ago"
-        diffSec < 86_400L -> "${diffSec / 3600L}h ago"
-        else -> "${diffSec / 86_400L}d ago"
+        diffSec < 60L -> stringResource(R.string.cloud_just_now)
+        diffSec < 3600L -> stringResource(R.string.cloud_minutes_ago, diffSec / 60L)
+        diffSec < 86_400L -> stringResource(R.string.cloud_hours_ago, diffSec / 3600L)
+        else -> stringResource(R.string.cloud_days_ago, diffSec / 86_400L)
     }
 }
 
@@ -2532,13 +2535,13 @@ private fun shareInviteCode(context: Context, groupName: String, code: String) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "Join my shared Terraria server '$groupName' in tML Pocket Hoster!\nInvite code: $code",
+            context.getString(R.string.cloud_join_my_shared_terraria_server_in, groupName, code),
         )
     }
     runCatching {
-        context.startActivity(Intent.createChooser(intent, "Share Invite Code"))
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.cloud_share_invite_code_2)))
     }.onFailure {
-        copyText(context, "Invite code", code)
+        copyText(context, context.getString(R.string.cloud_invite_code), code)
     }
 }
 

@@ -78,6 +78,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import com.tml.pockethoster.R
 
 /**
  * Isolated `:server` foreground service that runs a tModLoader dedicated server with the Linux
@@ -1419,8 +1420,8 @@ class ServerHostService : Service() {
 
     private fun ensureNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(CHANNEL_ID, "Dedicated Server Hosting", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Keeps the dedicated server (Linux engine) running in the background."
+        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.notif_server_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+            description = getString(R.string.notif_server_channel_description)
         }
         manager.createNotificationChannel(channel)
     }
@@ -1432,7 +1433,7 @@ class ServerHostService : Service() {
         val openPending = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stopIntent = Intent(this, ServerHostService::class.java).apply { action = ServerProcessProtocol.ACTION_STOP_SERVER }
         val stopPending = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stopAction = Notification.Action.Builder(android.R.drawable.ic_media_pause, "Stop", stopPending).build()
+        val stopAction = Notification.Action.Builder(android.R.drawable.ic_media_pause, getString(R.string.action_stop), stopPending).build()
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(subtitle)

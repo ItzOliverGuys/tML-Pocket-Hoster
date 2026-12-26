@@ -78,25 +78,29 @@ import com.tml.pockethoster.ui.theme.LocalAppAppearance
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.imageResource
+import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.formatArgs
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 
 enum class WorldCoverId(
     val key: String,
-    val title: String,
+    val title: StringResource,
     val fallbackTop: Color,
     val fallbackBottom: Color,
 ) {
-    GROVE("grove", "Moonlit Grove", Color(0xFF282B5E), Color(0xFF15253E)),
-    CINDER("cinder", "Ember Hollow", Color(0xFF5A221B), Color(0xFF231118)),
-    FROST("frost", "Frostpeak", Color(0xFF24436C), Color(0xFF132238)),
-    HARBOR("harbor", "Starlight Harbor", Color(0xFF1E325C), Color(0xFF111C36)),
-    DUNES("dunes", "Sunfire Dunes", Color(0xFF7B4423), Color(0xFF2D191E)),
-    SHRINE("shrine", "Jade Shrine", Color(0xFF1C4E4A), Color(0xFF10252C)),
-    SPORES("spores", "Glowcap Cavern", Color(0xFF272665), Color(0xFF11193A)),
-    REEF("reef", "Prism Reef", Color(0xFF16536C), Color(0xFF0E233A)),
-    SKY("sky", "Sky Gardens", Color(0xFF2F558B), Color(0xFF182A4D)),
-    MILL("mill", "Breezy Meadow", Color(0xFF335B46), Color(0xFF172C2A)),
-    ECLIPSE("eclipse", "Eclipse Spires", Color(0xFF421E4D), Color(0xFF161029)),
-    BLOSSOM("blossom", "Cherry Lagoon", Color(0xFF5D2A59), Color(0xFF1C1938));
+    GROVE("grove", Res.string.cover_grove, Color(0xFF282B5E), Color(0xFF15253E)),
+    CINDER("cinder", Res.string.cover_cinder, Color(0xFF5A221B), Color(0xFF231118)),
+    FROST("frost", Res.string.cover_frost, Color(0xFF24436C), Color(0xFF132238)),
+    HARBOR("harbor", Res.string.cover_harbor, Color(0xFF1E325C), Color(0xFF111C36)),
+    DUNES("dunes", Res.string.cover_dunes, Color(0xFF7B4423), Color(0xFF2D191E)),
+    SHRINE("shrine", Res.string.cover_shrine, Color(0xFF1C4E4A), Color(0xFF10252C)),
+    SPORES("spores", Res.string.cover_spores, Color(0xFF272665), Color(0xFF11193A)),
+    REEF("reef", Res.string.cover_reef, Color(0xFF16536C), Color(0xFF0E233A)),
+    SKY("sky", Res.string.cover_sky, Color(0xFF2F558B), Color(0xFF182A4D)),
+    MILL("mill", Res.string.cover_mill, Color(0xFF335B46), Color(0xFF172C2A)),
+    ECLIPSE("eclipse", Res.string.cover_eclipse, Color(0xFF421E4D), Color(0xFF161029)),
+    BLOSSOM("blossom", Res.string.cover_blossom, Color(0xFF5D2A59), Color(0xFF1C1938));
 
     companion object {
         fun fromKey(value: String?): WorldCoverId =
@@ -341,10 +345,10 @@ fun WorldCoverSettingRow(
                 play = !open,
             )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("World Cover", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(cover.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.htab_world_cover), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(cover.title), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.Edit, contentDescription = "Change World Cover", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Outlined.Edit, contentDescription = stringResource(Res.string.pixel_change_world_cover), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (open) {
@@ -371,7 +375,7 @@ fun WorldCoverPickerDialog(
         containerColor = readableDialogContainerColor(),
         title = {
             Text(
-                text = "World Cover",
+                text = stringResource(Res.string.htab_world_cover),
                 style = if (pixel) {
                     MaterialTheme.typography.titleLarge.copy(
                         fontFamily = pixelTitleFontFamily(),
@@ -409,7 +413,7 @@ fun WorldCoverPickerDialog(
                                 play = false,
                             )
                             Text(
-                                text = cover.title,
+                                text = stringResource(cover.title),
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
@@ -423,7 +427,7 @@ fun WorldCoverPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) }
         },
     )
 }
@@ -456,12 +460,12 @@ internal fun WorldBottomNav(
                             shadowElevation = 4.dp,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Add, contentDescription = "Create", modifier = Modifier.size(34.dp), tint = colors.onPrimary)
+                                Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.nav_create), modifier = Modifier.size(34.dp), tint = colors.onPrimary)
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Create",
+                            text = stringResource(Res.string.nav_create),
                             modifier = Modifier.padding(bottom = 9.dp),
                             color = colors.onSurface,
                             fontSize = 12.sp,
@@ -478,10 +482,10 @@ internal fun WorldBottomNav(
                     MainTab.Settings -> Res.drawable.pixel_settings
                 }
                 val label = when (tab) {
-                    MainTab.Home -> "Servers"
-                    MainTab.Mods -> "Mods"
-                    MainTab.Files -> "Files"
-                    MainTab.Settings -> "Settings"
+                    MainTab.Home -> stringResource(Res.string.nav_servers)
+                    MainTab.Mods -> stringResource(Res.string.nav_mods)
+                    MainTab.Files -> stringResource(Res.string.nav_files)
+                    MainTab.Settings -> stringResource(Res.string.nav_settings)
                 }
                 val progress by animateFloatAsState(
                     targetValue = if (selected) 1f else 0f,
@@ -533,14 +537,14 @@ internal fun MissingDependenciesDialog(
         onDismissRequest = onDismiss,
         containerColor = readableDialogContainerColor(),
         icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Color(0xFFEAB308)) },
-        title = { Text("Missing mod dependencies") },
+        title = { Text(stringResource(Res.string.moddeps_title)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "tModLoader may refuse to load some enabled mods on $serverName until these required dependencies are satisfied:",
+                    text = stringResource(Res.string.pixel_tmodloader_may_refuse_to_load_some, serverName.toString()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -568,7 +572,7 @@ internal fun MissingDependenciesDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text("Enable ${enableable.size} disabled ${if (enableable.size == 1) "dependency" else "dependencies"} & Start")
+                        Text(pluralStringResource(Res.plurals.pixel_enable_disabled_deps_and_start, enableable.size, enableable.size))
                     }
                 }
                 if (report.toFind.isNotEmpty()) {
@@ -577,13 +581,13 @@ internal fun MissingDependenciesDialog(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text("Open Mods & Workshop")
+                        Text(stringResource(Res.string.pixel_open_mods_workshop))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onStartAnyway) { Text("Start anyway") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onStartAnyway) { Text(stringResource(Res.string.moddeps_start_anyway)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -597,13 +601,17 @@ internal fun PlayersModerationDialog(
     onSendCommand: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strPixelBroadcastSent = stringResource(Res.string.pixel_broadcast_sent)
+    val strPixelSentKick = stringResource(Res.string.pixel_sent_kick)
+    val strPixelSentBan = stringResource(Res.string.pixel_sent_ban)
+    val strPixelRequestedPlayingList = stringResource(Res.string.pixel_requested_playing_list)
     var broadcastText by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = readableDialogContainerColor(),
         icon = { Icon(Icons.Outlined.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text("Players · $serverName ($onlinePlayers / $maxPlayers)") },
+        title = { Text(stringResource(Res.string.pixel_players, serverName.toString(), onlinePlayers, maxPlayers)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
@@ -613,7 +621,7 @@ internal fun PlayersModerationDialog(
                     OutlinedTextField(
                         value = broadcastText,
                         onValueChange = { broadcastText = it },
-                        placeholder = { Text("Broadcast message (say)…") },
+                        placeholder = { Text(stringResource(Res.string.pixel_broadcast_message_say)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -623,18 +631,18 @@ internal fun PlayersModerationDialog(
                             if (msg.isNotEmpty()) {
                                 onSendCommand("say $msg")
                                 broadcastText = ""
-                                feedback = "Broadcast sent."
+                                feedback = strPixelBroadcastSent
                             }
                         },
                         enabled = broadcastText.isNotBlank(),
-                    ) { Text("Say") }
+                    ) { Text(stringResource(Res.string.pixel_say)) }
                 }
                 if (feedback != null) {
                     Text(feedback!!, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 if (playerNames.isEmpty()) {
                     Text(
-                        text = if (onlinePlayers > 0) "Player names will appear as players join. Run 'playing' to refresh." else "No players are connected right now.",
+                        text = if (onlinePlayers > 0) stringResource(Res.string.pixel_player_names_will_appear_as_players) else stringResource(Res.string.pixel_no_players_are_connected_right_now),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -661,21 +669,21 @@ internal fun PlayersModerationDialog(
                                 OutlinedButton(
                                     onClick = {
                                         onSendCommand("kick $player")
-                                        feedback = "Sent kick $player"
+                                        feedback = strPixelSentKick.formatArgs(player.toString())
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                ) { Text("Kick", fontSize = 12.sp) }
+                                ) { Text(stringResource(Res.string.pixel_kick), fontSize = 12.sp) }
                                 Button(
                                     onClick = {
                                         onSendCommand("ban $player")
-                                        feedback = "Sent ban $player"
+                                        feedback = strPixelSentBan.formatArgs(player.toString())
                                     },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFFE5484D).copy(alpha = 0.18f),
                                         contentColor = Color(0xFFE5484D),
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                ) { Text("Ban", fontSize = 12.sp) }
+                                ) { Text(stringResource(Res.string.pixel_ban), fontSize = 12.sp) }
                             }
                         }
                     }
@@ -683,12 +691,12 @@ internal fun PlayersModerationDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSendCommand("playing"); feedback = "Requested 'playing' list." }) {
-                Text("Refresh ('playing')")
+            TextButton(onClick = { onSendCommand("playing"); feedback = strPixelRequestedPlayingList }) {
+                Text(stringResource(Res.string.pixel_refresh_playing))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) }
         },
     )
 }

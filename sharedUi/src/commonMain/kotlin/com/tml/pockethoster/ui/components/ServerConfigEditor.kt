@@ -60,6 +60,8 @@ import com.tml.pockethoster.domain.ServerConfigCategory
 import com.tml.pockethoster.domain.ServerConfigParameter
 import com.tml.pockethoster.domain.ServerConfigParameters
 import com.tml.pockethoster.domain.ServerConfigValueType
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The serverconfig.txt editor, shared by Android (Server settings → Server config) and iOS (the
@@ -100,7 +102,7 @@ fun ServerConfigEditor(
         ) {
             if (onClose != null) {
                 IconButton(onClick = onClose, enabled = !saving) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -113,10 +115,10 @@ fun ServerConfigEditor(
                 )
                 Text(
                     when {
-                        dirty -> "Unsaved changes"
-                        setCount == 0 -> "All parameters on their defaults"
-                        setCount == 1 -> "1 custom parameter"
-                        else -> "$setCount custom parameters"
+                        dirty -> stringResource(Res.string.editor_unsaved_title)
+                        setCount == 0 -> stringResource(Res.string.cfged_all_parameters_on_their_defaults)
+                        setCount == 1 -> stringResource(Res.string.sset_t_1_custom_parameter)
+                        else -> stringResource(Res.string.sset_custom_parameters, setCount)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (dirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -135,7 +137,7 @@ fun ServerConfigEditor(
                     )
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("Save")
+                Text(stringResource(Res.string.editor_save))
             }
         }
 
@@ -148,7 +150,7 @@ fun ServerConfigEditor(
                 item(key = "running") {
                     EditorBanner(
                         icon = Icons.Outlined.WarningAmber,
-                        text = "The server is running. Saved changes are written to serverconfig.txt on its next start.",
+                        text = stringResource(Res.string.cfged_the_server_is_running_saved_changes),
                         accent = MaterialTheme.colorScheme.tertiary,
                     )
                 }
@@ -164,10 +166,10 @@ fun ServerConfigEditor(
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Search parameters") },
+                    placeholder = { Text(stringResource(Res.string.cfged_search_parameters)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
-                        { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") } }
+                        { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.files_search_clear)) } }
                     } else {
                         null
                     },
@@ -179,7 +181,7 @@ fun ServerConfigEditor(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CategoryChip("All", current.keys.count { !ServerConfigParameters.isLinked(it) }, category == null) { category = null }
+                    CategoryChip(stringResource(Res.string.dmods_filter_all), current.keys.count { !ServerConfigParameters.isLinked(it) }, category == null) { category = null }
                     ServerConfigCategory.entries.forEach { c ->
                         val count = current.keys.count { key ->
                             !ServerConfigParameters.isLinked(key) && ServerConfigParameters.byKey(key)?.category == c
@@ -192,15 +194,14 @@ fun ServerConfigEditor(
                 EditorBanner(
                     icon = Icons.Outlined.Info,
                     text = category?.info
-                        ?: "Add only the parameters you want to change; everything else keeps its default. " +
-                            "World name, size, difficulty, seed, players, port, password and MOTD stay in World/General settings.",
+                        ?: stringResource(Res.string.cfged_add_only_the_parameters_you_want),
                     accent = MaterialTheme.colorScheme.primary,
                 )
             }
             if (shown.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        "No parameter matches \"${query.trim()}\".",
+                        stringResource(Res.string.cfged_no_parameter_matches, query.trim()),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -303,10 +304,10 @@ private fun ParameterCard(
                     )
                 }
                 when {
-                    linked -> Badge("Anti-cheat switch", MaterialTheme.colorScheme.primary, Icons.Outlined.Link)
-                    !isSet -> Badge("Not set", MaterialTheme.colorScheme.onSurfaceVariant)
+                    linked -> Badge(stringResource(Res.string.cfged_anti_cheat_switch), MaterialTheme.colorScheme.primary, Icons.Outlined.Link)
+                    !isSet -> Badge(stringResource(Res.string.cfged_not_set), MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Remove ${parameter.key}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.cfged_remove, parameter.key.toString()), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -327,7 +328,7 @@ private fun ParameterCard(
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add")
+                        Text(stringResource(Res.string.cfged_add))
                     }
                 }
             } else {
@@ -347,7 +348,7 @@ private fun ValueEditor(parameter: ServerConfigParameter, value: String, enabled
     val error = parameter.validate(value)
     when (val type = parameter.type) {
         is ServerConfigValueType.Choice -> OptionDropdown(type.options, value, enabled, onChange)
-        ServerConfigValueType.Bool -> OptionDropdown(listOf("0" to "Off", "1" to "On"), value, enabled, onChange)
+        ServerConfigValueType.Bool -> OptionDropdown(listOf("0" to stringResource(Res.string.sset_off), "1" to stringResource(Res.string.cfged_on)), value, enabled, onChange)
         is ServerConfigValueType.IntRange -> OutlinedTextField(
             value = value,
             onValueChange = { text -> onChange(text.filter { it.isDigit() || it == '-' }.take(9)) },

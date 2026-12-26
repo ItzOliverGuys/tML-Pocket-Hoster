@@ -15,6 +15,7 @@ import com.tml.pockethoster.install.InstallJob
 import com.tml.pockethoster.install.InstallNotificationModel
 import com.tml.pockethoster.install.NotificationAction
 import com.tml.pockethoster.install.NotificationSpec
+import com.tml.pockethoster.R
 
 /** Builds and posts the per-job notifications described by [InstallNotificationModel]. */
 object InstallNotifications {
@@ -27,8 +28,8 @@ object InstallNotifications {
         // One quiet channel for every download and install (progress, pause and failure notes);
         // the running server keeps its own channel in ServerHostService.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_PROGRESS, "Downloads and installs", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "One notification per running download or install: Linux components, runtimes, server software and Steam Workshop items"
+            NotificationChannel(CHANNEL_PROGRESS, context.getString(R.string.notif_install_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+                description = context.getString(R.string.notif_install_channel_description)
                 setShowBadge(false)
             },
         )
@@ -66,7 +67,7 @@ object InstallNotifications {
                 NotificationAction.RESUME -> resumeIntent(context, spec)
                 else -> actionIntent(context, action, spec)
             }
-            builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, action.label, intent).build())
+            builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, context.getString(action.labelRes()), intent).build())
         }
         return builder.build()
     }
@@ -139,4 +140,10 @@ class InstallActionReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_JOB_ID = "jobId"
     }
+}
+
+private fun NotificationAction.labelRes(): Int = when (this) {
+    NotificationAction.PAUSE -> R.string.installations_pause
+    NotificationAction.RESUME -> R.string.installations_resume
+    NotificationAction.CANCEL -> R.string.cancel
 }

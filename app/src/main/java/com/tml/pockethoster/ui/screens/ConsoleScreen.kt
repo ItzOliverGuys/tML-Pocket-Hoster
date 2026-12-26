@@ -287,10 +287,10 @@ fun ConsoleScreen(
                     }
                     Text(
                         text = when {
-                            archivedWhileRunning -> "Saved log · read only"
-                            viewingLive -> runStatus.statusDetail ?: "Live console"
-                            sessions.isNotEmpty() -> "Console · ${sessions.size} saved"
-                            else -> "Console · Offline"
+                            archivedWhileRunning -> stringResource(R.string.console_saved_log_read_only)
+                            viewingLive -> runStatus.statusDetail ?: stringResource(R.string.console_live_console)
+                            sessions.isNotEmpty() -> stringResource(R.string.console_console_saved, sessions.size)
+                            else -> stringResource(R.string.console_console_offline)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isThisServerBusy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -327,12 +327,12 @@ fun ConsoleScreen(
                             val msg = result.fold(
                                 onSuccess = { snap ->
                                     if (snap != null) {
-                                        "World snapshot saved (${MemoryAllocation.formatBytes(snap.sizeBytes)})"
+                                        context.getString(R.string.console_world_snapshot_saved, MemoryAllocation.formatBytes(snap.sizeBytes))
                                     } else {
-                                        "World file not created yet"
+                                        context.getString(R.string.console_world_file_not_created_yet)
                                     }
                                 },
-                                onFailure = { err -> "Snapshot failed: ${err.message}" },
+                                onFailure = { err -> context.getString(R.string.console_snapshot_failed, err.message) },
                             )
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
@@ -341,7 +341,7 @@ fun ConsoleScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Backup,
-                        contentDescription = "Take world snapshot",
+                        contentDescription = stringResource(R.string.console_take_world_snapshot),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -350,7 +350,7 @@ fun ConsoleScreen(
                     IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.size(38.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "More console actions",
+                            contentDescription = stringResource(R.string.console_more_console_actions),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -368,12 +368,12 @@ fun ConsoleScreen(
                                     if (line.timestamp.isNotEmpty()) "[${line.timestamp}] ${line.text}" else line.text
                                 }
                                 val cm = context.getSystemService(ClipboardManager::class.java)
-                                cm?.setPrimaryClip(ClipData.newPlainText("${server.name} Console", joined))
-                                Toast.makeText(context, "Console log copied", Toast.LENGTH_SHORT).show()
+                                cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.console_console, server.name), joined))
+                                Toast.makeText(context, context.getString(R.string.console_console_log_copied), Toast.LENGTH_SHORT).show()
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text(if (viewingLive) stringResource(R.string.console_clear) else "Delete saved session") },
+                            text = { Text(if (viewingLive) stringResource(R.string.console_clear) else stringResource(R.string.console_delete_saved_session)) },
                             leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             enabled = displayLines.isNotEmpty() || (!viewingLive && selectedSessionId.isNotEmpty()),
                             onClick = {
@@ -579,11 +579,11 @@ fun ConsoleScreen(
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             val tunnelLabel = when {
-                endpoint.isLive -> "Public IP live: ${endpoint.text}"
-                isTunnelErr -> "Tunnel error · Tap for details"
-                isThisServerActive && runStatus.tunnelState == TunnelState.CONNECTING -> "Connecting tunnel (${endpoint.text})…"
-                endpoint.kind == ServerAddress.Kind.PUBLIC -> "Public IP: ${endpoint.text}"
-                else -> "LAN IP: ${endpoint.text}"
+                endpoint.isLive -> stringResource(R.string.console_public_ip_live, endpoint.text.toString())
+                isTunnelErr -> stringResource(R.string.console_tunnel_error_tap_for_details)
+                isThisServerActive && runStatus.tunnelState == TunnelState.CONNECTING -> stringResource(R.string.console_connecting_tunnel, endpoint.text.toString())
+                endpoint.kind == ServerAddress.Kind.PUBLIC -> stringResource(R.string.console_public_ip, endpoint.text.toString())
+                else -> stringResource(R.string.console_lan_ip, endpoint.text.toString())
             }
             Surface(
                 onClick = {
@@ -591,7 +591,7 @@ fun ConsoleScreen(
                         showTunnelErrorDialog = true
                     } else {
                         val cm = context.getSystemService(ClipboardManager::class.java)
-                        cm?.setPrimaryClip(ClipData.newPlainText("Server address", endpoint.text))
+                        cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.console_server_address), endpoint.text))
                         Toast.makeText(
                             context,
                             context.getString(R.string.ss_public_ip_copied, endpoint.text),
@@ -657,7 +657,7 @@ fun ConsoleScreen(
                         FilterChip(
                             selected = selectedSessionId == LIVE_SESSION_KEY,
                             onClick = { selectedSessionId = LIVE_SESSION_KEY },
-                            label = { Text("● Live", style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(stringResource(R.string.console_live), style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                     pastSessions.forEach { session ->
@@ -692,10 +692,10 @@ fun ConsoleScreen(
                             PixelIcon(R.drawable.pixel_terminal, Modifier.size(44.dp))
                             Text(
                                 text = when {
-                                    !viewingLive && selectedSessionId.isNotEmpty() -> "No output in this saved log."
-                                    isThisServerBusy -> "Waiting for server output…"
-                                    anyOtherRunning -> "Another server is running."
-                                    else -> "Start the server to see output."
+                                    !viewingLive && selectedSessionId.isNotEmpty() -> stringResource(R.string.console_no_output_in_this_saved_log)
+                                    isThisServerBusy -> stringResource(R.string.console_waiting_for_server_output)
+                                    anyOtherRunning -> stringResource(R.string.console_another_server_is_running)
+                                    else -> stringResource(R.string.console_start_the_server_to_see_output)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFA8CABC),
@@ -810,7 +810,7 @@ fun ConsoleScreen(
                     shape = RoundedCornerShape(14.dp),
                     placeholder = {
                         Text(
-                            text = if (archivedWhileRunning) "Select Live to send commands" else stringResource(R.string.console_command_placeholder),
+                            text = if (archivedWhileRunning) stringResource(R.string.console_select_live_to_send_commands) else stringResource(R.string.console_command_placeholder),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     },
@@ -858,8 +858,8 @@ fun ConsoleScreen(
     deleteLog?.let { id ->
         AlertDialog(
             onDismissRequest = { deleteLog = null },
-            title = { Text("Delete saved log?") },
-            text = { Text("This removes one console log for ${server.name}. It cannot be undone.") },
+            title = { Text(stringResource(R.string.console_delete_saved_log)) },
+            text = { Text(stringResource(R.string.console_this_removes_one_console_log_for, server.name.toString())) },
             dismissButton = { TextButton(onClick = { deleteLog = null }) { Text(stringResource(R.string.cancel)) } },
             confirmButton = {
                 TextButton(enabled = id != runStatus.activeSessionId || !isThisServerBusy, onClick = {
@@ -869,7 +869,7 @@ fun ConsoleScreen(
                         if (selectedSessionId == id) selectedSessionId = ""
                         sessionsRefreshTick++
                     }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.files_action_delete), color = MaterialTheme.colorScheme.error) }
             },
         )
     }
@@ -886,11 +886,11 @@ fun ConsoleScreen(
     }
 
     if (showTunnelErrorDialog) {
-        val fullErr = runStatus.tunnelDetail ?: "Unable to connect to the configured Public IP relay."
+        val fullErr = runStatus.tunnelDetail ?: stringResource(R.string.console_unable_to_connect_to_the_configured)
         AlertDialog(
             onDismissRequest = { showTunnelErrorDialog = false },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("Public IP Tunnel Error") },
+            title = { Text(stringResource(R.string.console_public_ip_tunnel_error)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -899,7 +899,7 @@ fun ConsoleScreen(
                         fontFamily = FontFamily.Monospace,
                     )
                     Text(
-                        text = "Your server is still reachable on local Wi-Fi. Try switching relays or picking another remote port in Server Settings → Network.",
+                        text = stringResource(R.string.console_your_server_is_still_reachable_on),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -913,7 +913,7 @@ fun ConsoleScreen(
                             onOpenSettings(server)
                         },
                     ) {
-                        Text("Network Settings")
+                        Text(stringResource(R.string.console_network_settings))
                     }
                 } else {
                     TextButton(onClick = { showTunnelErrorDialog = false }) {
@@ -925,12 +925,12 @@ fun ConsoleScreen(
                 TextButton(
                     onClick = {
                         val cm = context.getSystemService(ClipboardManager::class.java)
-                        cm?.setPrimaryClip(ClipData.newPlainText("Tunnel Error", fullErr))
-                        Toast.makeText(context, "Error copied", Toast.LENGTH_SHORT).show()
+                        cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.console_tunnel_error), fullErr))
+                        Toast.makeText(context, context.getString(R.string.console_error_copied), Toast.LENGTH_SHORT).show()
                         showTunnelErrorDialog = false
                     },
                 ) {
-                    Text("Copy")
+                    Text(stringResource(R.string.files_action_copy))
                 }
             },
         )

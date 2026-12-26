@@ -112,11 +112,12 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.annotation.StringRes
 
-private enum class ModsSubTab(val label: String) {
-    INSTALLED("Installed"),
-    STEAM_MODS("Steam Mods"),
-    STEAM_PLUGINS("Steam Plugins"),
+private enum class ModsSubTab(@StringRes val label: Int) {
+    INSTALLED(R.string.installations_detail_installed_at),
+    STEAM_MODS(R.string.mods_steam_mods),
+    STEAM_PLUGINS(R.string.mods_tab_steam_plugins),
 }
 
 @Composable
@@ -194,9 +195,9 @@ fun ModsScreen(
                 importModUris(context, uris, modRepo)
             }
             feedbackBanner = when {
-                failed.isEmpty() -> "Added ${imported.size} mod(s) to Shared Library: ${imported.take(3).joinToString()}" to false
+                failed.isEmpty() -> context.getString(R.string.mods_added_mod_s_to_shared_library, imported.size, imported.take(3).joinToString()) to false
                 imported.isEmpty() -> "Import failed: ${failed.first()}" to true
-                else -> "Added ${imported.size} mod(s), ${failed.size} failed (${failed.first()})" to true
+                else -> context.getString(R.string.mods_added_mod_s_failed, imported.size, failed.size, failed.first()) to true
             }
             runCatching { ServerDocumentsProvider.notifyAll(context) }
             refreshTick++
@@ -215,7 +216,7 @@ fun ModsScreen(
                     if (name.endsWith(".tmod", ignoreCase = true)) {
                         val meta = context.contentResolver.openInputStream(uri)?.use { stream ->
                             modRepo.importModStream(stream, name)
-                        } ?: error("Unable to open selected file")
+                        } ?: error(context.getString(R.string.mods_unable_to_open_selected_file))
                         ServerModMemoryStore(libraryDir).recordWorkshopModInstalled(
                             modId = meta.name,
                             workshopId = "",
@@ -223,23 +224,23 @@ fun ModsScreen(
                             version = meta.version,
                             isPlugin = true,
                         )
-                        "Added plugin ${meta.cleanTitle} to Shared Library"
+                        context.getString(R.string.mods_added_plugin_to_shared_library, meta.cleanTitle)
                     } else {
                         val server = selectedServer
-                            ?: error("Create a server first (+) to import non-.tmod plugin files")
+                            ?: error(context.getString(R.string.mods_create_a_server_first_to_import))
                         val pluginsDir = ServerRuntimePaths.pluginsDir(filesDir, server.id).apply { mkdirs() }
                         val safeName = name.replace(Regex("""[\\/:*?"<>|]"""), "_")
                         val dest = File(pluginsDir, safeName)
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(dest).use { out -> input.copyTo(out) }
-                        } ?: error("Unable to open selected file")
-                        "Imported plugin '${dest.name}' to ${server.name}/SaveData/Plugins/"
+                        } ?: error(context.getString(R.string.mods_unable_to_open_selected_file))
+                        context.getString(R.string.mods_imported_plugin_to_savedata_plugins, dest.name, server.name)
                     }
                 }
             }
             feedbackBanner = result.fold(
                 onSuccess = { msg -> msg to false },
-                onFailure = { err -> "Plugin import failed: ${err.message}" to true },
+                onFailure = { err -> context.getString(R.string.mods_plugin_import_failed, err.message) to true },
             )
             runCatching { ServerDocumentsProvider.notifyAll(context) }
             refreshTick++
@@ -275,7 +276,7 @@ fun ModsScreen(
 
     fun handleToggle(mod: InstalledModItem, enable: Boolean) {
         if (selectedServer == null) {
-            feedbackBanner = "Create a tModLoader server (+) first to toggle mods ON or OFF." to true
+            feedbackBanner = context.getString(R.string.mods_create_a_tmodloader_server_first_to) to true
             return
         }
         scope.launch {
@@ -284,13 +285,13 @@ fun ModsScreen(
             }
             if (outcome.succeeded) {
                 if (outcome.autoChangedIds.isNotEmpty()) {
-                    val verb = if (enable) "Auto-enabled dependencies" else "Auto-disabled dependents"
+                    val verb = if (enable) context.getString(R.string.mods_auto_enabled_dependencies) else context.getString(R.string.mods_auto_disabled_dependents)
                     feedbackBanner = "$verb: ${outcome.autoChangedIds.joinToString(", ")}" to false
                 } else {
                     feedbackBanner = null
                 }
             } else {
-                feedbackBanner = (outcome.errorMessage ?: "Unable to toggle ${mod.displayName}") to true
+                feedbackBanner = (outcome.errorMessage ?: context.getString(R.string.mods_unable_to_toggle, mod.displayName)) to true
                 if (enable && outcome.missingDependencies.isNotEmpty()) {
                     missingDepsForBanner = outcome.missingDependencies.keys.toList()
                     pendingEnableModIdAfterDeps = mod.id
@@ -305,12 +306,12 @@ fun ModsScreen(
     fun downloadMissingDeps(depIds: List<String>, autoEnableTargetModId: String? = null) {
         if (isDownloadingDeps || depIds.isEmpty()) return
         if (!linuxReady) {
-            feedbackBanner = "Install the required Linux components first to download dependencies from Steam Workshop." to true
+            feedbackBanner = context.getString(R.string.mods_install_the_required_linux_components_first) to true
             return
         }
         scope.launch {
             isDownloadingDeps = true
-            depDownloadProgress = "Resolving ${depIds.size} dependency(s)…"
+            depDownloadProgress = context.getString(R.string.mods_resolving_dependency_s, depIds.size)
             val summary = withContext(Dispatchers.IO) {
                 WorkshopDependencyInstaller.downloadDependencies(
                     context = context,
@@ -382,7 +383,7 @@ fun ModsScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 ToolHeading(stringResource(R.string.mods_title), R.drawable.pixel_mods, Modifier.weight(1f),
-                    detail = if (selectedServer == null) "Shared library" else null)
+                    detail = if (selectedServer == null) stringResource(R.string.mods_shared_library) else null)
 
                 IconButton(
                     onClick = { importModsLauncher.launch(arrayOf("*/*")) },
@@ -403,7 +404,7 @@ fun ModsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "More mod actions",
+                            contentDescription = stringResource(R.string.mods_more_mod_actions),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -413,7 +414,7 @@ fun ModsScreen(
                     ) {
                         if (linuxReady && hasWorkshopMods) {
                             DropdownMenuItem(
-                                text = { Text(if (isCheckingUpdates) "Checking updates…" else "Check Workshop Updates") },
+                                text = { Text(if (isCheckingUpdates) stringResource(R.string.mods_checking_updates) else stringResource(R.string.mods_check_workshop_updates)) },
                                 leadingIcon = { Icon(Icons.Outlined.SystemUpdateAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 enabled = !isCheckingUpdates && !isApplyingUpdates,
                                 onClick = {
@@ -429,12 +430,12 @@ fun ModsScreen(
                                         res.onSuccess { found ->
                                             availableUpdates = found
                                             feedbackBanner = if (found.isEmpty()) {
-                                                "All Steam Workshop mods are up to date." to false
+                                                context.getString(R.string.mods_all_steam_workshop_mods_are_up) to false
                                             } else {
-                                                "${found.size} mod update(s) available on Steam Workshop." to false
+                                                context.getString(R.string.mods_mod_update_s_available_on_steam, found.size) to false
                                             }
                                         }.onFailure { err ->
-                                            feedbackBanner = "Update check failed: ${err.message}" to true
+                                            feedbackBanner = context.getString(R.string.mods_update_check_failed, err.message) to true
                                         }
                                     }
                                 },
@@ -451,7 +452,7 @@ fun ModsScreen(
                             )
                             if (servers.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text("Copy active mods to server") },
+                                    text = { Text(stringResource(R.string.mods_copy_active_mods_to_server)) },
                                     leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                     onClick = {
                                         showActionsMenu = false
@@ -467,7 +468,7 @@ fun ModsScreen(
                                     showActionsMenu = false
                                     scope.launch {
                                         val outcome = withContext(Dispatchers.IO) { modRepo.enableAllServerSafe() }
-                                        feedbackBanner = (outcome.errorMessage ?: "Enabled ${outcome.autoChangedIds.size} server-safe mod(s) for ${selectedServer.name}.") to (outcome.errorMessage != null)
+                                        feedbackBanner = (outcome.errorMessage ?: context.getString(R.string.mods_enabled_server_safe_mod_s_for, outcome.autoChangedIds.size, selectedServer.name)) to (outcome.errorMessage != null)
                                         runCatching { ServerDocumentsProvider.notifyAll(context) }
                                         refreshTick++
                                         onModsChanged()
@@ -482,7 +483,7 @@ fun ModsScreen(
                                     showActionsMenu = false
                                     scope.launch {
                                         withContext(Dispatchers.IO) { modRepo.disableAll() }
-                                        feedbackBanner = "Disabled all mods for ${selectedServer.name}." to false
+                                        feedbackBanner = context.getString(R.string.mods_disabled_all_mods_for, selectedServer.name) to false
                                         runCatching { ServerDocumentsProvider.notifyAll(context) }
                                         refreshTick++
                                         onModsChanged()
@@ -490,7 +491,7 @@ fun ModsScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Open mods folder") },
+                                text = { Text(stringResource(R.string.mods_open_mods_folder)) },
                                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     showActionsMenu = false
@@ -525,10 +526,10 @@ fun ModsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(selectedServer.name, style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                                Text("$enabledCount enabled · ${mods.size} in library", style = MaterialTheme.typography.bodySmall,
+                                Text(stringResource(R.string.mods_enabled_in_library, enabledCount, mods.size), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (canSwitch) Icon(Icons.Filled.ArrowDropDown, contentDescription = "Switch server")
+                            if (canSwitch) Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.mods_switch_server))
                         }
                     }
                     DropdownMenu(expanded = showServerMenu && canSwitch, onDismissRequest = { showServerMenu = false }) {
@@ -587,7 +588,7 @@ fun ModsScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                 }
                                 Text(
-                                    text = tab.label,
+                                    text = stringResource(tab.label),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) {
@@ -652,7 +653,7 @@ fun ModsScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Text(
-                                text = "Shared Mod Library (${mods.size} mod(s)). Create a tModLoader server to pick which mods it activates.",
+                                text = stringResource(R.string.mods_shared_mod_library_mod_s_create, mods.size),
                                 modifier = Modifier.padding(12.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -680,7 +681,7 @@ fun ModsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Last run: ${serverMemory.lastRunModIds.size} mod(s)",
+                                    text = stringResource(R.string.mods_last_run_mod_s, serverMemory.lastRunModIds.size),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -689,14 +690,14 @@ fun ModsScreen(
                                         scope.launch {
                                             val out = withContext(Dispatchers.IO) { modRepo.restoreLastRunMods() }
                                             feedbackBanner = (out.errorMessage
-                                                ?: "Restored ${selectedServer.name}'s last run (${out.autoChangedIds.size} mod(s)).") to (out.errorMessage != null)
+                                                ?: context.getString(R.string.mods_restored_s_last_run_mod_s, selectedServer.name, out.autoChangedIds.size)) to (out.errorMessage != null)
                                             runCatching { ServerDocumentsProvider.notifyAll(context) }
                                             refreshTick++
                                             onModsChanged()
                                         }
                                     },
                                 ) {
-                                    Text("Restore", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.mods_restore), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -740,7 +741,7 @@ fun ModsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${availableUpdates.size} mod update(s) available",
+                                        text = stringResource(R.string.mods_mod_update_s_available, availableUpdates.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -757,7 +758,7 @@ fun ModsScreen(
                                         if (isApplyingUpdates) return@TextButton
                                         val batch = availableUpdates
                                         isApplyingUpdates = true
-                                        updateProgressText = "Updating ${batch.size} mod(s)…"
+                                        updateProgressText = context.getString(R.string.mods_updating_mod_s, batch.size)
                                         scope.launch {
                                             val (okCount, failed) = withContext(Dispatchers.IO) {
                                                 WorkshopUpdateChecker.applyUpdates(
@@ -771,9 +772,9 @@ fun ModsScreen(
                                             updateProgressText = null
                                             availableUpdates = emptyList()
                                             feedbackBanner = if (failed.isEmpty()) {
-                                                "Updated $okCount mod(s) in Shared Library." to false
+                                                context.getString(R.string.mods_updated_mod_s_in_shared_library, okCount) to false
                                             } else {
-                                                "Updated $okCount, ${failed.size} failed (${failed.first()})" to true
+                                                context.getString(R.string.mods_updated_failed, okCount, failed.size, failed.first()) to true
                                             }
                                             runCatching { ServerDocumentsProvider.notifyAll(context) }
                                             refreshTick++
@@ -781,7 +782,7 @@ fun ModsScreen(
                                         }
                                     },
                                 ) {
-                                    Text("Update All", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.mods_update_all), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -825,7 +826,7 @@ fun ModsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Dismiss",
+                                            contentDescription = stringResource(R.string.create_landed_dismiss),
                                             modifier = Modifier.size(15.dp),
                                             tint = if (isErr) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                                         )
@@ -843,9 +844,9 @@ fun ModsScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             if (missingDepsForBanner.size == 1) {
-                                                "Download ${missingDepsForBanner.first()}"
+                                                stringResource(R.string.moddeps_download, missingDepsForBanner.first())
                                             } else {
-                                                "Download All Missing (${missingDepsForBanner.size})"
+                                                stringResource(R.string.moddeps_download_all_missing, missingDepsForBanner.size)
                                             },
                                         )
                                     }
@@ -890,7 +891,7 @@ fun ModsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Download from Steam or import a .tmod file. Choose which mods run on each server.",
+                                    text = stringResource(R.string.mods_download_from_steam_or_import_a),
                                     modifier = Modifier.padding(horizontal = 24.dp),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -901,10 +902,10 @@ fun ModsScreen(
                                     Button(onClick = { subTab = ModsSubTab.STEAM_MODS }) {
                                         Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Steam Mods")
+                                        Text(stringResource(R.string.mods_steam_mods))
                                     }
                                     OutlinedButton(onClick = { importModsLauncher.launch(arrayOf("*/*")) }) {
-                                        Text("Import .tmod")
+                                        Text(stringResource(R.string.mods_import))
                                     }
                                 }
                             }
@@ -916,7 +917,7 @@ fun ModsScreen(
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
                             Text(
-                                text = "No mods match your current search or filter.",
+                                text = stringResource(R.string.mods_no_mods_match_your_current_search),
                                 modifier = Modifier.padding(16.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -990,7 +991,7 @@ fun ModsScreen(
             onDelete = {
                 scope.launch {
                     withContext(Dispatchers.IO) { modRepo.deleteMod(inspectingMod) }
-                    feedbackBanner = "Deleted ${inspectingMod.displayName} from Shared Library." to false
+                    feedbackBanner = context.getString(R.string.mods_deleted_from_shared_library, inspectingMod.displayName) to false
                     runCatching { ServerDocumentsProvider.notifyAll(context) }
                     refreshTick++
                     onModsChanged()
@@ -1003,11 +1004,11 @@ fun ModsScreen(
         AlertDialog(
             onDismissRequest = { showAllConfigsDialog = false },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("${selectedServer.name} Mod Configs") },
+            title = { Text(stringResource(R.string.mods_mod_configs, selectedServer.name.toString())) },
             text = {
                 if (allServerConfigs.isEmpty()) {
                     Text(
-                        text = "No config files exist in SaveData/ModConfigs yet. Start the server once with mods enabled.",
+                        text = stringResource(R.string.mods_no_config_files_exist_in_savedata),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
@@ -1043,7 +1044,7 @@ fun ModsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAllConfigsDialog = false }) {
-                    Text("Close")
+                    Text(stringResource(R.string.files_close))
                 }
             },
         )
@@ -1056,7 +1057,7 @@ fun ModsScreen(
             onSavePack = { packName ->
                 scope.launch {
                     val saved = withContext(Dispatchers.IO) { modRepo.saveModPack(packName) }
-                    feedbackBanner = "Saved Mod Pack '${saved.name}' (${saved.modIds.size} mod(s))." to false
+                    feedbackBanner = context.getString(R.string.mods_saved_mod_pack_mod_s, saved.name, saved.modIds.size) to false
                     refreshTick++
                 }
             },
@@ -1064,9 +1065,9 @@ fun ModsScreen(
                 scope.launch {
                     val outcome = withContext(Dispatchers.IO) { modRepo.applyModPack(pack) }
                     feedbackBanner = if (outcome.errorMessage != null) {
-                        "Applied '${pack.name}' with warnings: ${outcome.errorMessage}" to true
+                        context.getString(R.string.mods_applied_with_warnings, pack.name, outcome.errorMessage) to true
                     } else {
-                        "Applied Mod Pack '${pack.name}' (${outcome.autoChangedIds.size} mod(s))." to false
+                        context.getString(R.string.mods_applied_mod_pack_mod_s, pack.name, outcome.autoChangedIds.size) to false
                     }
                     showPacksDialog = false
                     runCatching { ServerDocumentsProvider.notifyAll(context) }
@@ -1088,11 +1089,11 @@ fun ModsScreen(
         val otherServers = servers.filter { it.id != selectedServer.id }
         AlertDialog(
             onDismissRequest = { showCopySelectionDialog = false },
-            title = { Text("Copy Active Mods to ${selectedServer.name}") },
+            title = { Text(stringResource(R.string.mods_copy_active_mods_to, selectedServer.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "All servers share the same downloaded mod library. Pick a server to copy its active ON/OFF selection into '${selectedServer.name}'.",
+                        text = stringResource(R.string.mods_all_servers_share_the_same_downloaded, selectedServer.name.toString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1106,7 +1107,7 @@ fun ModsScreen(
                                         modRepo.copyModsFrom(srcRepo, copyEnabledState = true)
                                         modRepo.readEnabledIds().size
                                     }
-                                    feedbackBanner = "Copied active mod list ($enabledCount mod(s)) from '${source.name}' into '${selectedServer.name}'." to false
+                                    feedbackBanner = context.getString(R.string.mods_copied_active_mod_list_mod_s, enabledCount, source.name, selectedServer.name) to false
                                     runCatching { ServerDocumentsProvider.notifyAll(context) }
                                     refreshTick++
                                     onModsChanged()
@@ -1114,7 +1115,7 @@ fun ModsScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Copy active selection from ${source.name}")
+                            Text(stringResource(R.string.mods_copy_active_selection_from, source.name.toString()))
                         }
                     }
                 }
@@ -1122,7 +1123,7 @@ fun ModsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCopySelectionDialog = false }) {
-                    Text("Close")
+                    Text(stringResource(R.string.files_close))
                 }
             },
         )
@@ -1148,7 +1149,7 @@ internal fun importModUris(
         val result = runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 repo.importModStream(stream, displayName)
-            } ?: error("Unable to open selected document")
+            } ?: error(context.getString(R.string.mods_unable_to_open_selected_document))
         }
         result.onSuccess { meta ->
             imported.add(meta.cleanTitle)

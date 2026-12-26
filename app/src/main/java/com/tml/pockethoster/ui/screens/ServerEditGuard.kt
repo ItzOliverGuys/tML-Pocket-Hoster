@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.tml.pockethoster.R
 
 /** Use the same policy for the system gesture, toolbar and Cancel. Keep the handler registered
  * during writes so a parent handler can't close the entire server. */
@@ -23,10 +25,10 @@ internal fun guardedServerExit(dirty: Boolean, saving: Boolean, onExit: () -> Un
     BackHandler(onBack = leave)
     if (confirm && !saving) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Discard changes?") },
-        text = { Text("Your changes to this server have not been saved.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onExit() }) { Text("Discard") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep editing") } },
+        title = { Text(stringResource(R.string.guard_discard_changes)) },
+        text = { Text(stringResource(R.string.guard_your_changes_to_this_server_have)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onExit() }) { Text(stringResource(R.string.editor_discard)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.editor_keep_editing)) } },
     )
     return leave
 }

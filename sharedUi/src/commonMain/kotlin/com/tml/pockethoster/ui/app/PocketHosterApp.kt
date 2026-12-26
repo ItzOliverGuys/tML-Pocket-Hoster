@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /** True when the viewport is wide enough (>= 840dp) for the desktop sidebar + wide layouts. */
 val LocalIsWideLayout = staticCompositionLocalOf { false }
@@ -176,7 +177,7 @@ fun PocketHosterApp(
             while (true) {
                 kotlinx.coroutines.delay(autoSaveMinutes * 60_000L)
                 if (state.engine.currentState.runState != EngineRunState.RUNNING) break
-                if (state.send("save")) state.automationNote = "Auto-save sent (every $autoSaveMinutes min)."
+                if (state.send("save")) state.automationNote = getString(Res.string.app_auto_save_sent_every_min, autoSaveMinutes)
             }
         }
 
@@ -187,7 +188,7 @@ fun PocketHosterApp(
                 val server = state.servers.firstOrNull { it.id == id } ?: return@LaunchedEffect
                 state.send("save")
                 kotlinx.coroutines.delay(5_000)
-                state.automationNote = "World generated: restarting once to free memory."
+                state.automationNote = getString(Res.string.app_world_generated_restarting_once_to_free)
                 AppErrors.guard("Restart") { state.restart(server) }
             }
         }
@@ -198,13 +199,13 @@ fun PocketHosterApp(
             if (!server.automation.autoRestartOnCrash) return@LaunchedEffect
             state.watchdogRestarts.removeAll { it.elapsedNow() > kotlin.time.Duration.parse("10m") }
             if (state.watchdogRestarts.size >= 3) {
-                state.automationNote = "Watchdog: 3 crash restarts in 10 minutes, not restarting again."
+                state.automationNote = getString(Res.string.app_watchdog_3_crash_restarts_in_10)
                 return@LaunchedEffect
             }
             kotlinx.coroutines.delay(3_000)
             if (state.engine.currentState.runState != EngineRunState.ERROR) return@LaunchedEffect
             state.watchdogRestarts.add(kotlin.time.TimeSource.Monotonic.markNow())
-            state.automationNote = "Watchdog: the server crashed, restarting (${state.watchdogRestarts.size}/3)."
+            state.automationNote = getString(Res.string.app_watchdog_the_server_crashed_restarting_3, state.watchdogRestarts.size)
             AppErrors.guard("Watchdog restart") { state.start(server) }
         }
 
@@ -423,7 +424,7 @@ private fun DesktopSidebar(
                         )
                     }
                     Text(
-                        text = "${state.platform.displayName} Edition",
+                        text = stringResource(Res.string.app_edition, state.platform.displayName),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -445,7 +446,7 @@ private fun DesktopSidebar(
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("New Server", fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.app_new_server), fontWeight = FontWeight.Bold)
             }
 
             Spacer(Modifier.height(4.dp))
@@ -464,15 +465,15 @@ private fun DesktopSidebar(
                     icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
                     pixelIcon = pixelIconRes,
                     label = when (tab) {
-                        MainTab.Home -> "Servers"
-                        MainTab.Mods -> "Mods & Workshop"
-                        MainTab.Files -> "Files"
-                        MainTab.Settings -> "Settings"
+                        MainTab.Home -> stringResource(Res.string.nav_servers)
+                        MainTab.Mods -> stringResource(Res.string.app_mods_workshop)
+                        MainTab.Files -> stringResource(Res.string.nav_files)
+                        MainTab.Settings -> stringResource(Res.string.nav_settings)
                     },
                     selected = selected,
                     badge = when {
                         tab == MainTab.Home && state.servers.isNotEmpty() -> state.servers.size.toString()
-                        tab == MainTab.Settings && state.availableUpdate != null -> "Update"
+                        tab == MainTab.Settings && state.availableUpdate != null -> stringResource(Res.string.app_update)
                         else -> null
                     },
                     onClick = { navigateToTab(tab) },
@@ -483,7 +484,7 @@ private fun DesktopSidebar(
                 SidebarNavItem(
                     icon = Icons.Outlined.CloudSync,
                     pixelIcon = if (pixel) Res.drawable.pixel_cloud else null,
-                    label = "Cloud Sync",
+                    label = stringResource(Res.string.app_cloud_sync),
                     selected = inPrimaryTab && state.showCloudSync,
                     onClick = {
                         focusManager.clearFocus()
@@ -532,13 +533,13 @@ private fun DesktopSidebar(
                             if (pixel) {
                                 PixelIcon(Res.drawable.pixel_terminal, Modifier.size(16.dp))
                             } else {
-                                Icon(Icons.Outlined.Terminal, contentDescription = "Open Console", modifier = Modifier.size(16.dp), tint = accent)
+                                Icon(Icons.Outlined.Terminal, contentDescription = stringResource(Res.string.open_console), modifier = Modifier.size(16.dp), tint = accent)
                             }
                         }
                         val sub = buildList {
                             if (runStatus.rssBytes > 0L) add(formatRamShort(runStatus.rssBytes))
                             if (isOnline) add("${runStatus.onlinePlayers}/${activeServer.world.maxPlayers} online")
-                            else add(runStatus.statusDetail ?: "Starting…")
+                            else add(runStatus.statusDetail ?: stringResource(Res.string.status_starting))
                         }.joinToString(" · ")
                         Text(
                             text = sub,
@@ -959,8 +960,9 @@ internal const val TML_KEY = "tModLoader"
 
 internal fun installKey(server: ServerConfig): String? = if (server.software == ServerSoftware.TMODLOADER) TML_KEY else server.version
 
+@Composable
 internal fun needsInstallText(version: String): String =
-    if (version == TML_KEY) "Install tModLoader first (Settings › Installations)" else "Install Terraria $version first"
+    if (version == TML_KEY) stringResource(Res.string.app_install_tmodloader_first) else stringResource(Res.string.platform_needs_install, version)
 
 internal fun EngineResult.text(): String = when (this) {
     is EngineResult.Accepted -> detail

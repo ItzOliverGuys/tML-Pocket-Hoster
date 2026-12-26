@@ -234,7 +234,7 @@ fun ServerCard(
     val liveAddress = activeRunStatus?.publicAddress?.takeIf {
         it.isNotBlank() && runState == ServerRunState.RUNNING && activeRunStatus.tunnelState == TunnelState.CONNECTED
     }
-    val friendLabel = friend?.let { stringResource(R.string.dashboard_hosted_by, it.username ?: "friend") }
+    val friendLabel = friend?.let { stringResource(R.string.dashboard_hosted_by, it.username ?: stringResource(R.string.card_friend)) }
     val visibleStatus = friendLabel ?: statusLabel
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -473,7 +473,7 @@ private fun AddressBar(address: String, public: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = {
-            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Server IP", address))
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.cloud_server_ip), address))
             Toast.makeText(context, R.string.files_copied, Toast.LENGTH_SHORT).show()
         },
         color = colors.surfaceContainer, border = BorderStroke(1.dp, colors.outlineVariant), shape = RoundedCornerShape(12.dp),
@@ -587,7 +587,7 @@ private fun ServerMenuSheet(
             SheetActionRow(
                 icon = Icons.Outlined.Terminal,
                 title = stringResource(R.string.action_console),
-                subtitle = "View live logs and send commands",
+                subtitle = stringResource(R.string.card_view_live_logs_and_send_commands),
                 tint = MaterialTheme.colorScheme.onSurface,
                 enabled = true,
                 onClick = onOpenConsole,
@@ -598,7 +598,7 @@ private fun ServerMenuSheet(
             SheetActionRow(
                 icon = Icons.Outlined.WarningAmber,
                 title = stringResource(R.string.force_stop),
-                subtitle = "Immediately terminate the server process",
+                subtitle = stringResource(R.string.card_immediately_terminate_the_server_process),
                 tint = DangerRed,
                 enabled = true,
                 onClick = onForceStop,

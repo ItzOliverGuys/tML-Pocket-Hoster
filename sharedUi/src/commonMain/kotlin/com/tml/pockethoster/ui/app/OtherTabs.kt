@@ -91,6 +91,8 @@ import com.tml.pockethoster.ui.theme.AppAppearanceConfig
 import com.tml.pockethoster.ui.theme.AppThemeMode
 import com.tml.pockethoster.ui.theme.AppThemeStyle
 import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.theme.displayLabel
+import com.tml.pockethoster.ui.theme.displayDescription
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -139,32 +141,32 @@ internal fun ProfileTab(
             item {
                 WorldBannerCard(
                     title = stringResource(Res.string.settings_title),
-                    detail = "${stringResource(Res.string.app_name)} · ${state.platform.displayName} Edition ${state.platform.appVersionLabel}",
+                    detail = stringResource(Res.string.otab_edition, stringResource(Res.string.app_name), state.platform.displayName, state.platform.appVersionLabel),
                     cover = WorldCoverId.MILL,
                 )
             }
-            item { PixelSectionLabel(title = "Preferences") }
+            item { PixelSectionLabel(title = stringResource(Res.string.otab_preferences)) }
             item {
                 SettingsCard(Icons.Outlined.Palette, stringResource(Res.string.platform_appearance)) {
                     WorldBannerCard(
-                        title = appearance.style.label,
-                        detail = "${appearance.mode.label}  ·  ${appearance.accent.label}",
+                        title = appearance.style.displayLabel(),
+                        detail = "${appearance.mode.displayLabel()}  ·  ${appearance.accent.displayLabel()}",
                         cover = WorldCoverId.BLOSSOM,
                     )
                     Text(stringResource(Res.string.platform_theme_style), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AppThemeStyle.entries.forEach { style ->
-                            FilterChip(selected = appearance.style == style, onClick = { onAppearanceChange(appearance.copy(style = style)) }, label = { Text(style.label) })
+                            FilterChip(selected = appearance.style == style, onClick = { onAppearanceChange(appearance.copy(style = style)) }, label = { Text(style.displayLabel()) })
                         }
                     }
-                    Text(appearance.style.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(appearance.style.displayDescription(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Animated worlds", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Play cover GIFs and dashboard transitions (turn off to save CPU/RAM)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.pixel_motion), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(Res.string.otab_play_cover_gifs_and_dashboard_transitions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = appearance.animatedWorlds,
@@ -174,10 +176,10 @@ internal fun ProfileTab(
                     Text(stringResource(Res.string.platform_theme_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppThemeMode.entries.forEach { mode ->
-                            FilterChip(selected = appearance.mode == mode, onClick = { onAppearanceChange(appearance.copy(mode = mode)) }, label = { Text(mode.label) })
+                            FilterChip(selected = appearance.mode == mode, onClick = { onAppearanceChange(appearance.copy(mode = mode)) }, label = { Text(mode.displayLabel()) })
                         }
                     }
-                    Text("Accent Color", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.otab_accent_color), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         GlassAccentPreset.entries.forEach { preset ->
                             FilterChip(
@@ -186,13 +188,13 @@ internal fun ProfileTab(
                                 leadingIcon = {
                                     Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(preset.darkAccent))
                                 },
-                                label = { Text(preset.label) },
+                                label = { Text(preset.displayLabel()) },
                             )
                         }
                     }
                     if (appearance.style.isGlassLike) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Glass Transparency", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.otab_glass_transparency), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${appearance.glassTransparency}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         }
                         Slider(
@@ -203,7 +205,7 @@ internal fun ProfileTab(
                     }
                 }
             }
-            item { PixelSectionLabel(title = "Hosting") }
+            item { PixelSectionLabel(title = stringResource(Res.string.otab_hosting)) }
             item {
                 ListRow(
                     leading = {
@@ -222,8 +224,8 @@ internal fun ProfileTab(
                             if (pixel) PixelIcon(Res.drawable.pixel_cloud, Modifier.size(24.dp))
                             else Icon(Icons.Outlined.CloudSync, null, tint = MaterialTheme.colorScheme.primary)
                         },
-                        title = "Shared Servers & Cloud Sync",
-                        subtitle = "Friend hosting, automatic world sync, and custom mod sync",
+                        title = stringResource(Res.string.otab_shared_servers_cloud_sync),
+                        subtitle = stringResource(Res.string.otab_friend_hosting_automatic_world_sync_and),
                         onClick = onOpenCloudSync,
                     )
                 }
@@ -232,7 +234,7 @@ internal fun ProfileTab(
                 item {
                     ListRow(
                         leading = { Icon(Icons.Outlined.Storefront, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        title = "Steam Workshop",
+                        title = stringResource(Res.string.otab_steam_workshop),
                         subtitle = stringResource(Res.string.platform_not_available, state.platform.displayName),
                         onClick = null,
                         enabled = false,
@@ -240,10 +242,10 @@ internal fun ProfileTab(
                 }
             }
             if (state.platform.appUpdaterSupported) {
-                item { PixelSectionLabel(title = "App Updates") }
+                item { PixelSectionLabel(title = stringResource(Res.string.otab_app_updates)) }
                 item { AppUpdaterSettingsCard(state = state) }
             }
-            item { PixelSectionLabel(title = "Community & About") }
+            item { PixelSectionLabel(title = stringResource(Res.string.otab_community_about)) }
             item { CommunityAndSupportCard() }
             item {
                 ListRow(
@@ -285,13 +287,13 @@ private fun AppUpdaterSettingsCard(state: AppState) {
                 Icon(Icons.Outlined.SystemUpdateAlt, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (update != null) "Update Available: ${update.versionLabel}" else "Up-to-Date In-Place Updater",
+                        text = if (update != null) stringResource(Res.string.otab_update_available, update.versionLabel) else stringResource(Res.string.otab_up_to_date_in_place_updater),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Installed: ${state.platform.appVersionLabel} · New installers upgrade in-place automatically.",
+                        text = stringResource(Res.string.otab_installed_new_installers_upgrade_in_place, state.platform.appVersionLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -341,13 +343,13 @@ private fun AppUpdaterSettingsCard(state: AppState) {
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         val sizeLabel = if (update.sizeBytes > 0L) " (${mb(update.sizeBytes)})" else ""
-                        Text(if (dl != null) "Downloading…" else "Download & Install$sizeLabel", maxLines = 1)
+                        Text(if (dl != null) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.otab_download_install, sizeLabel), maxLines = 1)
                     }
                     if (update.releaseUrl.isNotBlank()) {
                         OutlinedButton(
                             onClick = { runCatching { uriHandler.openUri(update.releaseUrl) } },
                             shape = RoundedCornerShape(12.dp),
-                        ) { Text("Release Page") }
+                        ) { Text(stringResource(Res.string.otab_release_page)) }
                     }
                 } else {
                     OutlinedButton(
@@ -355,7 +357,7 @@ private fun AppUpdaterSettingsCard(state: AppState) {
                         enabled = !state.checkingUpdate && dl == null,
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text(if (state.checkingUpdate) "Checking…" else "Check for Updates")
+                        Text(if (state.checkingUpdate) stringResource(Res.string.readiness_loading) else stringResource(Res.string.otab_check_for_updates))
                     }
                 }
             }
@@ -485,8 +487,8 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                 item {
                     ListRow(
                         leading = { Icon(Icons.Outlined.UploadFile, null, tint = MaterialTheme.colorScheme.primary) },
-                        title = "Import custom tModLoader.zip",
-                        subtitle = "Install or replace tModLoader from a local .zip archive on your PC",
+                        title = stringResource(Res.string.otab_import_custom_tmodloader_zip),
+                        subtitle = stringResource(Res.string.otab_install_or_replace_tmodloader_from_a),
                         onClick = {
                             state.platform.importTmlZip { err ->
                                 state.onMain {
@@ -502,7 +504,7 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                     )
                 }
             }
-            item { PixelSectionLabel(title = "Server Runtimes") }
+            item { PixelSectionLabel(title = stringResource(Res.string.otab_server_runtimes)) }
             item {
                 if (!state.platform.tModLoaderSupported) {
                     ListRow(
@@ -529,7 +531,7 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                         Icon(Icons.Outlined.VideogameAsset, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Terraria $version", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(Res.string.wizard_terraria, version.toString()), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             val progress = state.installing[version]
                             Text(
                                 when {
@@ -592,17 +594,14 @@ private fun TmlInstallRow(state: AppState) {
                     )
                 }
                 OutlinedButton(onClick = { state.install(TML_KEY) }, enabled = !installing) {
-                    Text(if (installed) "Reinstall" else "Install")
+                    Text(if (installed) stringResource(Res.string.otab_reinstall) else stringResource(Res.string.recommendation_install_confirm))
                 }
             }
             Text(
                 if (state.platform.singleSessionTml) {
-                    "Downloads the official tModLoader.zip release from GitHub. To use your own copy instead, put tModLoader.zip in " +
-                        "On My iPhone › Pocket Hoster with the Files app, then tap Install. Runs without JIT: mods that need IL edits or " +
-                        "native detours are skipped (the console lists them). One tModLoader start per app session."
+                    stringResource(Res.string.otab_downloads_the_official_tmodloader_zip_release)
                 } else {
-                    "Downloads the official tModLoader.zip release from GitHub and automatically sets up .NET 8 if needed. " +
-                        "Runs natively with full JIT support and GC memory tuning on ${state.platform.displayName}."
+                    stringResource(Res.string.otab_downloads_the_official_tmodloader_zip_release_2, state.platform.displayName)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -633,7 +632,7 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
                 DetailLine(stringResource(Res.string.port_label), server.world.port.toString())
                 DetailLine(stringResource(Res.string.max_players_label), server.world.maxPlayers.toString())
                 if (server.publicIp.enabled) {
-                    DetailLine("Public IP", "${com.tml.pockethoster.domain.FreeFrpRelay.HOST}:${server.world.port}")
+                    DetailLine(stringResource(Res.string.public_ip_details_label), "${com.tml.pockethoster.domain.FreeFrpRelay.HOST}:${server.world.port}")
                 }
                 if (state.platform.memoryAllocationSupported) {
                     // Saved when the finger lifts; applies from the next app session's first start (see MemorySlider).
@@ -651,9 +650,9 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
                 // its "Projectile spam" kick. Written to serverconfig.txt on the next start.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Anti-cheat", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(stringResource(Res.string.otab_anti_cheat), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Text(
-                            "Can kick players for \"Projectile spam\" with heavy mods. Applies on next start.",
+                            stringResource(Res.string.otab_can_kick_players_for_projectile_spam),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -669,7 +668,7 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
                 OutlinedButton(onClick = { configEditorOpen = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Server config (serverconfig.txt)")
+                    Text(stringResource(Res.string.otab_server_config_serverconfig_txt))
                 }
             }
         },
@@ -695,6 +694,7 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
 /** The shared serverconfig.txt editor, full screen over the Home tab; Save goes through state.updateServer. */
 @Composable
 private fun ServerConfigEditorScreen(server: ServerConfig, state: AppState, runState: ServerRunState, onClose: () -> Unit) {
+    val strOtabCouldNotSaveServerconfigTxtSettings = stringResource(Res.string.otab_could_not_save_serverconfig_txt_settings)
     var saveError by remember(server.id) { mutableStateOf<String?>(null) }
     Dialog(
         onDismissRequest = onClose,
@@ -707,7 +707,7 @@ private fun ServerConfigEditorScreen(server: ServerConfig, state: AppState, runS
                 saving = false,
                 saveError = saveError,
                 onSave = { updated ->
-                    saveError = if (state.updateServer(updated)) null else "Could not save serverconfig.txt settings. Try again."
+                    saveError = if (state.updateServer(updated)) null else strOtabCouldNotSaveServerconfigTxtSettings
                 },
                 onClose = onClose,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),

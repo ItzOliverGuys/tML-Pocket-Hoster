@@ -120,7 +120,7 @@ internal fun LinuxSelfTestSheet(distro: ComponentId) {
                 val report = state.report
                 val log = remember(report) { report.toLog() }
                 Text(
-                    text = (if (report.ok) "PASS" else "FAIL") + " · " + report.summary(),
+                    text = (if (report.ok) stringResource(R.string.selftest_pass) else stringResource(R.string.selftest_fail)) + " · " + report.summary(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (report.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -172,7 +172,7 @@ private fun CheckRow(check: SelfTestCheck) {
                 )
             }
             Text(
-                text = check.detail + (check.exitCode?.let { " (exit $it)" } ?: ""),
+                text = check.detail + (check.exitCode?.let { stringResource(R.string.selftest_exit, it) } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (check.status == SelfTestStatus.FAIL) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -182,13 +182,13 @@ private fun CheckRow(check: SelfTestCheck) {
 
 private fun copyLog(context: Context, log: String) {
     context.getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText("Linux self-test log", log))
+        ?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.selftest_linux_self_test_log), log))
 }
 
 private fun shareLog(context: Context, distro: ComponentId, log: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "tML Pocket Hoster self-test: ${distro.displayName}")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.selftest_tml_pocket_hoster_self_test, distro.displayName))
         putExtra(Intent.EXTRA_TEXT, log)
     }
     val chooser = Intent.createChooser(send, null)

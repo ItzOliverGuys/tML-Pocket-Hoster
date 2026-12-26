@@ -342,9 +342,9 @@ private fun FilesRoot(
             ToolHeading(stringResource(R.string.files_title), R.drawable.pixel_files, Modifier.weight(1f),
                 when {
                     servers == null -> stringResource(R.string.files_subtitle)
-                    query.isNotBlank() -> "${visible.size} of ${servers.size} folders"
-                    servers.size == 1 -> "1 server folder"
-                    else -> "${servers.size} server folders"
+                    query.isNotBlank() -> stringResource(R.string.files_of_folders, visible.size, servers.size)
+                    servers.size == 1 -> stringResource(R.string.files_t_1_server_folder)
+                    else -> stringResource(R.string.files_server_folders, servers.size)
                 })
             IconButton(
                 onClick = {

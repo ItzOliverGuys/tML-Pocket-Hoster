@@ -548,6 +548,7 @@ fun MoveDestinationSheet(
     onMove: (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strFilesStorageAccessRevoked = stringResource(R.string.files_storage_access_revoked)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var path by remember { mutableStateOf(startPath) }
@@ -561,7 +562,7 @@ fun MoveDestinationSheet(
         val target = path
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val files = filesProvider() ?: throw SecurityException("Storage access revoked")
+                val files = filesProvider() ?: throw SecurityException(strFilesStorageAccessRevoked)
                 files.listFolders(target)
             }
         }

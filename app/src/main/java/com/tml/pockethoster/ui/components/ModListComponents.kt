@@ -299,7 +299,7 @@ fun ModItemCard(
                         add(formatModBytes(mod.sizeBytes))
                     }.joinToString(" · ")
                 } else {
-                    "Unreadable .tmod · ${formatModBytes(mod.sizeBytes)}"
+                    stringResource(R.string.modlist_unreadable_tmod, formatModBytes(mod.sizeBytes))
                 }
                 Text(
                     text = subtitle,
@@ -319,7 +319,7 @@ fun ModItemCard(
 
                     if (mod.isPlugin) {
                         StatusBadgePill(
-                            text = "Plugin",
+                            text = stringResource(R.string.modlist_plugin),
                             container = Color(0xFF281B47),
                             content = Color(0xFFD8B4FE),
                         )
@@ -327,14 +327,14 @@ fun ModItemCard(
 
                     if (mod.metadata?.isLegacyLoaderVersion == true) {
                         StatusBadgePill(
-                            text = "Legacy tML (${mod.metadata.loaderVersion})",
+                            text = stringResource(R.string.modlist_legacy_tml, mod.metadata.loaderVersion),
                             container = AmberWarningBg,
                             content = AmberWarningFg,
                         )
                     }
                     if (!mod.workshopId.isNullOrBlank()) {
                         StatusBadgePill(
-                            text = "Steam",
+                            text = stringResource(R.string.modlist_steam),
                             container = Color(0xFF17283A),
                             content = Color(0xFF66C0F4),
                         )
@@ -342,19 +342,19 @@ fun ModItemCard(
 
                     if (isCorrupt) {
                         StatusBadgePill(
-                            text = "Corrupt",
+                            text = stringResource(R.string.modlist_corrupt),
                             container = MaterialTheme.colorScheme.errorContainer,
                             content = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     } else if (hasMissingDeps) {
                         StatusBadgePill(
-                            text = "⚠ Missing ${missingDepNames.size} dep(s)",
+                            text = stringResource(R.string.modlist_missing_dep_s, missingDepNames.size),
                             container = MaterialTheme.colorScheme.errorContainer,
                             content = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     } else if (mod.enabledDependents.isNotEmpty()) {
                         StatusBadgePill(
-                            text = "Used by ${mod.enabledDependents.size}",
+                            text = stringResource(R.string.modlist_used_by, mod.enabledDependents.size),
                             container = SlateInfoBg,
                             content = SlateInfoFg,
                         )
@@ -377,22 +377,22 @@ fun ModItemCard(
 fun ModSidePill(side: ModSide) {
     val (label, bg, fg) = when (side) {
         ModSide.BOTH -> Triple(
-            "Both",
+            stringResource(R.string.modlist_both),
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ModSide.SERVER -> Triple(
-            "Server",
+            stringResource(R.string.ss_page_server),
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
         )
         ModSide.CLIENT -> Triple(
-            "Client-only",
+            stringResource(R.string.modlist_client_only),
             AmberWarningBg,
             AmberWarningFg,
         )
         ModSide.NO_SYNC -> Triple(
-            "NoSync",
+            stringResource(R.string.modlist_nosync),
             SlateInfoBg,
             SlateInfoFg,
         )
@@ -471,16 +471,16 @@ fun ModSummaryBanner(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${enabledMods.size} of $totalCount mods enabled",
+                        text = stringResource(R.string.modlist_of_mods_enabled, enabledMods.size, totalCount),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = if (enabledMods.isEmpty()) {
-                            "Server will launch vanilla tModLoader (no mods)"
+                            stringResource(R.string.modlist_server_will_launch_vanilla_tmodloader_no)
                         } else {
-                            "Active payload: ${formatModBytes(enabledBytes)} · saved to enabled.json"
+                            stringResource(R.string.modlist_active_payload_saved_to_enabled_json, formatModBytes(enabledBytes))
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -508,14 +508,14 @@ fun ModSummaryBanner(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "$clientOnlyEnabled client-only mod(s) enabled. Dedicated servers ignore or fail on client mods.",
+                        text = stringResource(R.string.modlist_client_only_mod_s_enabled_dedicated, clientOnlyEnabled),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFFEF08A),
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = onDisableClientOnly) {
                         Text(
-                            text = "Fix",
+                            text = stringResource(R.string.modlist_fix),
                             color = AmberWarningFg,
                             fontWeight = FontWeight.Bold,
                         )
@@ -542,7 +542,7 @@ fun ModSummaryBanner(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "$missingDepEnabled enabled mod(s) have missing or outdated dependencies. Tap a mod to inspect.",
+                        text = stringResource(R.string.modlist_enabled_mod_s_have_missing_or, missingDepEnabled),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
@@ -582,7 +582,7 @@ fun ModSearchAndFilterBar(
             trailingIcon = if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.files_search_clear))
                     }
                 }
             } else {
@@ -605,30 +605,30 @@ fun ModSearchAndFilterBar(
             FilterChip(
                 selected = selectedFilter == ModFilter.ALL,
                 onClick = { onSelectFilter(ModFilter.ALL) },
-                label = { Text("All (${mods.size})") },
+                label = { Text(stringResource(R.string.modlist_all, mods.size)) },
             )
             FilterChip(
                 selected = selectedFilter == ModFilter.ENABLED,
                 onClick = { onSelectFilter(ModFilter.ENABLED) },
-                label = { Text("Enabled ($enabledCount)") },
+                label = { Text(stringResource(R.string.public_ip_enabled_value, enabledCount)) },
             )
             FilterChip(
                 selected = selectedFilter == ModFilter.SERVER_SAFE,
                 onClick = { onSelectFilter(ModFilter.SERVER_SAFE) },
-                label = { Text("Server-Safe ($serverSafeCount)") },
+                label = { Text(stringResource(R.string.modlist_server_safe, serverSafeCount)) },
             )
             if (clientOnlyCount > 0) {
                 FilterChip(
                     selected = selectedFilter == ModFilter.CLIENT_ONLY,
                     onClick = { onSelectFilter(ModFilter.CLIENT_ONLY) },
-                    label = { Text("Client-Only ($clientOnlyCount)") },
+                    label = { Text(stringResource(R.string.modlist_client_only_2, clientOnlyCount)) },
                 )
             }
             if (issuesCount > 0) {
                 FilterChip(
                     selected = selectedFilter == ModFilter.ISSUES,
                     onClick = { onSelectFilter(ModFilter.ISSUES) },
-                    label = { Text("Issues ($issuesCount)") },
+                    label = { Text(stringResource(R.string.modlist_issues, issuesCount)) },
                 )
             }
         }
@@ -692,14 +692,14 @@ fun ModDetailBottomSheet(
 
                     if (mod.isPlugin) {
                         StatusBadgePill(
-                            text = "Plugin",
+                            text = stringResource(R.string.modlist_plugin),
                             container = Color(0xFF281B47),
                             content = Color(0xFFD8B4FE),
                         )
                     }
                     if (!mod.workshopId.isNullOrBlank()) {
                         StatusBadgePill(
-                            text = "Steam",
+                            text = stringResource(R.string.modlist_steam),
                             container = Color(0xFF17283A),
                             content = Color(0xFF66C0F4),
                         )
@@ -714,7 +714,7 @@ fun ModDetailBottomSheet(
                     color = MaterialTheme.colorScheme.errorContainer,
                 ) {
                     Text(
-                        text = "Failed to read .tmod metadata: ${mod.parseError}",
+                        text = stringResource(R.string.modlist_failed_to_read_tmod_metadata, mod.parseError.toString()),
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
@@ -734,17 +734,17 @@ fun ModDetailBottomSheet(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        DetailRow("Version", meta.version.ifBlank { "Unknown" })
-                        DetailRow("Author", meta.author.ifBlank { "Unknown" })
-                        DetailRow("tModLoader Build", meta.loaderVersion.ifBlank { "Unknown" })
-                        DetailRow("File Size", formatModBytes(mod.sizeBytes))
-                        DetailRow("Archive", mod.fileName)
+                        DetailRow(stringResource(R.string.step_version_title), meta.version.ifBlank { stringResource(R.string.recommendation_unknown) })
+                        DetailRow(stringResource(R.string.modlist_author), meta.author.ifBlank { stringResource(R.string.recommendation_unknown) })
+                        DetailRow(stringResource(R.string.modlist_tmodloader_build), meta.loaderVersion.ifBlank { stringResource(R.string.recommendation_unknown) })
+                        DetailRow(stringResource(R.string.modlist_file_size), formatModBytes(mod.sizeBytes))
+                        DetailRow(stringResource(R.string.files_type_archive), mod.fileName)
                     }
                 }
 
                 if (meta.cleanDescription.isNotBlank()) {
                     Text(
-                        text = "Description",
+                        text = stringResource(R.string.modlist_description),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -758,7 +758,7 @@ fun ModDetailBottomSheet(
 
             if (mod.dependencies.isNotEmpty()) {
                 Text(
-                    text = "Dependencies",
+                    text = stringResource(R.string.recommendation_dependencies),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -766,22 +766,22 @@ fun ModDetailBottomSheet(
                     mod.dependencies.forEach { dep ->
                         val (badgeText, bg, fg) = when (dep.state) {
                             DependencyState.ENABLED -> Triple(
-                                "Enabled",
+                                stringResource(R.string.modlist_enabled),
                                 MaterialTheme.colorScheme.primaryContainer,
                                 MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                             DependencyState.INSTALLED_DISABLED -> Triple(
-                                "Installed (Off)",
+                                stringResource(R.string.modlist_installed_off),
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             DependencyState.OUTDATED -> Triple(
-                                "Outdated",
+                                stringResource(R.string.modlist_outdated),
                                 AmberWarningBg,
                                 AmberWarningFg,
                             )
                             DependencyState.MISSING -> Triple(
-                                "Missing",
+                                stringResource(R.string.modlist_missing),
                                 MaterialTheme.colorScheme.errorContainer,
                                 MaterialTheme.colorScheme.onErrorContainer,
                             )
@@ -797,13 +797,13 @@ fun ModDetailBottomSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = dep.displayTitle + if (dep.optional) " (Optional)" else "",
+                                        text = dep.displayTitle + if (dep.optional) stringResource(R.string.modlist_optional) else "",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium,
                                     )
                                     val verNote = buildList {
-                                        if (dep.requiredVersion.isNotBlank()) add("Need >= ${dep.requiredVersion}")
-                                        if (dep.installedVersion != null) add("Have ${dep.installedVersion}")
+                                        if (dep.requiredVersion.isNotBlank()) add(stringResource(R.string.modlist_need, dep.requiredVersion.toString()))
+                                        if (dep.installedVersion != null) add(stringResource(R.string.modlist_have, dep.installedVersion.toString()))
                                     }.joinToString(" · ")
                                     if (verNote.isNotEmpty()) {
                                         Text(
@@ -822,7 +822,7 @@ fun ModDetailBottomSheet(
                                         enabled = !isDownloadingDependencies,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     ) {
-                                        Text("Download", fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.cloud_download), fontWeight = FontWeight.Bold)
                                     }
                                 } else {
                                     StatusBadgePill(text = badgeText, container = bg, content = fg)
@@ -841,9 +841,9 @@ fun ModDetailBottomSheet(
                         ) {
                             Text(
                                 if (missingReqIds.size == 1) {
-                                    "Download Missing Dependency (${missingReqIds.first()})"
+                                    stringResource(R.string.modlist_download_missing_dependency, missingReqIds.first())
                                 } else {
-                                    "Download All ${missingReqIds.size} Missing Dependencies"
+                                    stringResource(R.string.modlist_download_all_missing_dependencies, missingReqIds.size)
                                 },
                             )
                         }
@@ -853,7 +853,7 @@ fun ModDetailBottomSheet(
 
             if (mod.enabledDependents.isNotEmpty()) {
                 Text(
-                    text = "Required by enabled mods: ${mod.enabledDependents.joinToString(", ")}",
+                    text = stringResource(R.string.modlist_required_by_enabled_mods, mod.enabledDependents.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = SlateInfoFg,
                 )
@@ -883,9 +883,9 @@ fun ModDetailBottomSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (modConfigs.isNotEmpty()) {
-                                    "Mod Config (${modConfigs.size})"
+                                    stringResource(R.string.modlist_mod_config, modConfigs.size)
                                 } else {
-                                    "Mod Config"
+                                    stringResource(R.string.modlist_mod_config_2)
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
@@ -896,14 +896,14 @@ fun ModDetailBottomSheet(
                                     onClick = onBrowseAllConfigs,
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 ) {
-                                    Text("All ($allServerConfigsCount)", style = MaterialTheme.typography.labelSmall)
+                                    Text(stringResource(R.string.modlist_all, allServerConfigsCount), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
 
                         if (modConfigs.isEmpty()) {
                             Text(
-                                text = "No SaveData/ModConfigs/${mod.id}_*.json file yet. Start the server once with this mod enabled to generate its default config.",
+                                text = stringResource(R.string.modlist_no_savedata_modconfigs_json_file_yet, mod.id.toString()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -916,7 +916,7 @@ fun ModDetailBottomSheet(
                             ) {
                                 Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Edit ${single.displayName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.modlist_edit, single.displayName), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -948,7 +948,7 @@ fun ModDetailBottomSheet(
                                             }
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = "Edit config",
+                                                contentDescription = stringResource(R.string.modlist_edit_config),
                                                 modifier = Modifier.size(18.dp),
                                                 tint = MaterialTheme.colorScheme.primary,
                                             )
@@ -972,7 +972,7 @@ fun ModDetailBottomSheet(
                     enabled = mod.parseError == null,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(if (mod.enabled) "Disable Mod" else "Enable Mod")
+                    Text(if (mod.enabled) stringResource(R.string.modlist_disable_mod) else stringResource(R.string.modlist_enable_mod))
                 }
                 if (onDelete != null) {
                     OutlinedButton(
@@ -983,7 +983,7 @@ fun ModDetailBottomSheet(
                     ) {
                         Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete")
+                        Text(stringResource(R.string.files_action_delete))
                     }
                 }
             }
@@ -994,8 +994,8 @@ fun ModDetailBottomSheet(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("Delete ${mod.displayName}?") },
-            text = { Text("This permanently removes ${mod.fileName} from this server's Mods folder.") },
+            title = { Text(stringResource(R.string.modlist_delete, mod.displayName)) },
+            text = { Text(stringResource(R.string.modlist_this_permanently_removes_from_this_server, mod.fileName.toString())) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1004,12 +1004,12 @@ fun ModDetailBottomSheet(
                         onDismiss()
                     },
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.files_action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
@@ -1030,7 +1030,7 @@ fun ModPacksDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
-        title = { Text("Mod Packs") },
+        title = { Text(stringResource(R.string.mods_packs)) },
         text = {
             Column(
                 modifier = Modifier
@@ -1039,7 +1039,7 @@ fun ModPacksDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Save your current enabled mod selection ($enabledCount mod(s)) as a reusable preset.",
+                    text = stringResource(R.string.modlist_save_your_current_enabled_mod_selection, enabledCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1050,7 +1050,7 @@ fun ModPacksDialog(
                     OutlinedTextField(
                         value = newPackName,
                         onValueChange = { newPackName = it },
-                        label = { Text("Preset name") },
+                        label = { Text(stringResource(R.string.modlist_preset_name)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -1064,7 +1064,7 @@ fun ModPacksDialog(
                         enabled = newPackName.isNotBlank(),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.editor_save))
                     }
                 }
 
@@ -1090,18 +1090,18 @@ fun ModPacksDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${pack.modIds.size} mod(s)",
+                                        text = stringResource(R.string.modlist_mod_s, pack.modIds.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 TextButton(onClick = { onApplyPack(pack) }) {
-                                    Text("Apply")
+                                    Text(stringResource(R.string.modlist_apply))
                                 }
                                 IconButton(onClick = { onDeletePack(pack) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete pack",
+                                        contentDescription = stringResource(R.string.modlist_delete_pack),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1113,7 +1113,7 @@ fun ModPacksDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.files_close))
             }
         },
     )
