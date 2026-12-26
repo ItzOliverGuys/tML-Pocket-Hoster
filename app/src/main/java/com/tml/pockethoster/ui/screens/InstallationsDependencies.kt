@@ -47,6 +47,7 @@ import com.tml.pockethoster.install.EnqueueResult
 import com.tml.pockethoster.service.InstallationsController
 import java.text.DateFormat
 import java.util.Date
+import android.content.Context
 
 @Composable
 internal fun DependenciesHeader() {
@@ -251,10 +252,10 @@ internal fun DependencyInstallDialog(line: DependencyLine, onConfirm: () -> Unit
     )
 }
 
-internal fun dependencyEnqueueMessage(result: EnqueueResult, line: DependencyLine): String = when (result) {
-    is EnqueueResult.Enqueued -> "Installing ${line.title} in ${line.distroName}"
-    is EnqueueResult.AlreadyRunning -> "${line.distroName} already has an install in progress"
-    is EnqueueResult.AlreadyInstalled -> "${line.title} are already installed"
+internal fun dependencyEnqueueMessage(context: Context, result: EnqueueResult, line: DependencyLine): String = when (result) {
+    is EnqueueResult.Enqueued -> context.getString(R.string.deps_install_started, line.title, line.distroName)
+    is EnqueueResult.AlreadyRunning -> context.getString(R.string.deps_msg_already_running, line.distroName)
+    is EnqueueResult.AlreadyInstalled -> context.getString(R.string.deps_msg_already_installed, line.title)
     is EnqueueResult.NotInstallable -> result.reason
 }
 

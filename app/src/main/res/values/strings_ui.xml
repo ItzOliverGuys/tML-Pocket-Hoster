@@ -1,0 +1,600 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- CloudSyncScreen.kt -->
+    <string name="cloud_refreshing_shared_servers">Refreshing shared servers…</string>
+    <string name="cloud_could_not_load_shared_servers">Could not load shared servers</string>
+    <string name="cloud_completing_discord_sign_in">Completing Discord sign-in…</string>
+    <string name="cloud_signed_in_as">Signed in as @%1$s</string>
+    <string name="cloud_discord_sign_in_failed">Discord sign-in failed</string>
+    <string name="cloud_shared_servers">Shared Servers</string>
+    <string name="cloud_shared">\@%1$s \u0020· \u0020%2$s shared</string>
+    <string name="cloud_refresh">Refresh</string>
+    <string name="cloud_host_together">Host together</string>
+    <string name="cloud_share_worlds_and_mods_with_friends">Share worlds and mods with friends</string>
+    <string name="cloud_how_friend_hosting_works">How Friend Hosting Works</string>
+    <string name="cloud_share_a_server_to_get_an">Share a server to get an 8-character invite code for your friends.</string>
+    <string name="cloud_anyone_in_the_group_can_tap">Anyone in the group can tap Start when it\'s offline — the latest world &amp; mods download automatically.</string>
+    <string name="cloud_only_one_phone_hosts_at_a">Only one phone hosts at a time, and friends can copy the live IP right from the card.</string>
+    <string name="cloud_could_not_open_browser_for_discord">Could not open browser for Discord sign-in</string>
+    <string name="cloud_sign_in_with_discord">Sign in with Discord</string>
+    <string name="cloud_day_discord_account">%1$s+ day Discord account</string>
+    <string name="cloud_t_1_account_per_discord">1 account per Discord</string>
+    <string name="cloud_tmlp_server_member">\u0020· TMLP server member</string>
+    <string name="cloud_verified_via_discord_to_prevent_spam">Verified via Discord (%1$s%2$s) to prevent spam &amp; storage abuse.</string>
+    <string name="cloud_hide_sign_in_code">Hide Sign-In Code</string>
+    <string name="cloud_paste_sign_in_code">Paste Sign-In Code</string>
+    <string name="cloud_hide_password">Hide Password</string>
+    <string name="cloud_existing_password">Existing Password</string>
+    <string name="cloud_one_time_discord_sign_in_code">One-time Discord Sign-In Code</string>
+    <string name="cloud_invalid_or_expired_sign_in_code">Invalid or expired sign-in code</string>
+    <string name="cloud_complete_discord_sign_in">Complete Discord Sign-In</string>
+    <string name="cloud_sign_in">Sign In</string>
+    <string name="cloud_create_account">Create Account</string>
+    <string name="cloud_username_3_chars">Username (3+ chars)</string>
+    <string name="cloud_password_min_8_chars">Password (min 8 chars)</string>
+    <string name="cloud_creating_account">Creating account…</string>
+    <string name="cloud_signing_in">Signing in…</string>
+    <string name="cloud_authentication_failed">Authentication failed</string>
+    <string name="cloud_create_free_account">Create Free Account</string>
+    <string name="cloud_signing_out">Signing out…</string>
+    <string name="cloud_sign_out">Sign Out</string>
+    <string name="cloud_share_a_server">Share a Server</string>
+    <string name="cloud_join_with_code">Join with Code</string>
+    <string name="cloud_your_shared_servers">Your Shared Servers</string>
+    <string name="cloud_no_shared_servers_yet">No shared servers yet</string>
+    <string name="cloud_tap_share_a_server_to_turn">Tap \"Share a Server\" to turn one of your servers into a friend-hosted server, or tap \"Join with Code\" to join a friend\'s server.</string>
+    <string name="cloud_adding_to_my_servers">Adding \'%1$s\' to My Servers…</string>
+    <string name="cloud_sync_warning">Sync warning: %1$s</string>
+    <string name="cloud_no_cloud_world_uploaded_yet_start">No cloud world uploaded yet — start the server to create the first world</string>
+    <string name="cloud_added_to_your_servers_list">Added \'%1$s\' to your Servers list%2$s</string>
+    <string name="cloud_failed_to_create_local_server">Failed to create local server</string>
+    <string name="cloud_extending_cloud_backup">Extending cloud backup…</string>
+    <string name="cloud_backup_timer_reset_for_30_days">Backup timer reset for 30 days</string>
+    <string name="cloud_keep_alive_failed">Keep alive failed</string>
+    <string name="cloud_advanced_sync_server_url">Advanced: Sync Server URL</string>
+    <string name="cloud_using_default_free_sync_backend">Using default free sync backend</string>
+    <string name="cloud_custom_sync_server_url">Custom Sync Server URL</string>
+    <string name="cloud_saved_sync_url">Saved sync URL</string>
+    <string name="cloud_reset_to_default">Reset to default</string>
+    <string name="cloud_reset_default">Reset Default</string>
+    <string name="cloud_importing_server_folder">Importing server folder…</string>
+    <string name="cloud_invite_code">Invite code</string>
+    <string name="cloud_invite_code_copied">%1$s · Invite code %2$s copied!</string>
+    <string name="cloud_could_not_import_the_folder">Could not import the folder</string>
+    <string name="cloud_pick_which_server_to_share_with">Pick which server to share with friends:</string>
+    <string name="cloud_create_empty_shared_group_link_later">Create empty shared group (link later)</string>
+    <string name="cloud_all_your_local_servers_are_already">All your local servers are already shared (or none created yet). This will create a new shared group you can add or link anytime.</string>
+    <string name="cloud_shared_server_name">Shared Server Name</string>
+    <string name="cloud_choose_a_server_folder">Choose a server folder…</string>
+    <string name="cloud_terraria_or_tmodloader_is_detected_from">Terraria or tModLoader is detected from the folder. Everything in it is copied to the shared server, so friends don\'t re-download the world or mods.</string>
+    <string name="cloud_upload_world_files">Upload world files</string>
+    <string name="cloud_upload_mods_configs_friends_don_t">Upload mods &amp; configs (friends don\'t re-download them)</string>
+    <string name="cloud_sharing">Sharing \'%1$s\'…</string>
+    <string name="cloud_creating_shared_group">Creating shared group…</string>
+    <string name="cloud_created">Created \'%1$s\'</string>
+    <string name="cloud_failed_to_share_server">Failed to share server</string>
+    <string name="cloud_share_copy_code">Share &amp; Copy Code</string>
+    <string name="cloud_join_a_friend_s_server">Join a Friend\'s Server</string>
+    <string name="cloud_enter_the_8_character_invite_code">Enter the 8-character invite code your friend shared.</string>
+    <string name="cloud_invite_code_2">Invite Code</string>
+    <string name="cloud_add_to_my_servers_list_automatically">Add to My Servers list automatically</string>
+    <string name="cloud_joining_shared_server">Joining shared server…</string>
+    <string name="cloud_no_cloud_world_uploaded_yet_start_2">No cloud world uploaded yet — start the server to create it.</string>
+    <string name="cloud_added_to_your_servers_list_2">\u0020Added \'%1$s\' to your Servers list. %2$s</string>
+    <string name="cloud_joined">Joined \'%1$s\'!%2$s</string>
+    <string name="cloud_failed_to_join_group">Failed to join group</string>
+    <string name="cloud_join">Join</string>
+    <string name="cloud_link_local_server_to">Link Local Server to \'%1$s\'</string>
+    <string name="cloud_pick_an_existing_server_on_this">Pick an existing server on this phone to sync with \'%1$s\':</string>
+    <string name="cloud_linked_to">Linked \'%1$s\' to \'%2$s\'.</string>
+    <string name="cloud_new_invite_code">New invite code</string>
+    <string name="cloud_failed_to_rotate_invite">Failed to rotate invite</string>
+    <string name="cloud_removed">Removed @%1$s</string>
+    <string name="cloud_failed_to_remove_member">Failed to remove member</string>
+    <string name="cloud_delete">Delete \'%1$s\'?</string>
+    <string name="cloud_leave">Leave \'%1$s\'?</string>
+    <string name="cloud_deleting_removes_this_shared_group_and">Deleting removes this shared group and its cloud world backups for all friends. Your local server files stay safe on your phone.</string>
+    <string name="cloud_you_will_lose_access_to_this">You will lose access to this shared server. Your local copy stays on your phone.</string>
+    <string name="cloud_deleting_shared_group">Deleting shared group…</string>
+    <string name="cloud_leaving_group">Leaving group…</string>
+    <string name="cloud_deleted">Deleted \'%1$s\'.</string>
+    <string name="cloud_left">Left \'%1$s\'.</string>
+    <string name="cloud_action_failed">Action failed</string>
+    <string name="cloud_leave_2">Leave</string>
+    <string name="cloud_could_not_reach_sync_server">Could not reach sync server</string>
+    <string name="cloud_friend_access_sync">Friend Access &amp; Sync</string>
+    <string name="cloud_sign_in_to_share">Sign in to share \'%1$s\'</string>
+    <string name="cloud_create_a_free_account_so_your">Create a free account so your friends can start this server when you\'re offline — with automatic world &amp; mod sync.</string>
+    <string name="cloud_sign_in_create_account">Sign In / Create Account</string>
+    <string name="cloud_share_this_server_with_friends">Share This Server With Friends</string>
+    <string name="cloud_creates_a_shared_group_for_uploads">Creates a shared group for \'%1$s\', uploads your current world &amp; mods (if present), and gives you an invite code.</string>
+    <string name="cloud_share_now">Share Now</string>
+    <string name="cloud_join_code">Join Code</string>
+    <string name="cloud_or_link_to_an_existing_group">Or Link to an Existing Group</string>
+    <string name="cloud_code_cloud_world_v">Code %1$s · Cloud world v%2$s</string>
+    <string name="cloud_code_no_world_yet">Code %1$s · No world yet</string>
+    <string name="cloud_link">Link</string>
+    <string name="cloud_shared_group_active">Shared group active</string>
+    <string name="cloud_hosted">Hosted</string>
+    <string name="cloud_server_ip">Server IP</string>
+    <string name="cloud_this_server_is_running_right_now">This server is running right now — world progress syncs automatically while hosting and on stop. Stop the server to run manual sync actions.</string>
+    <string name="cloud_resetting_backup_timer">Resetting backup timer…</string>
+    <string name="cloud_cloud_backup_timer_reset_for_30">Cloud backup timer reset for 30 days.</string>
+    <string name="cloud_friends">Friends (%1$s)</string>
+    <string name="cloud_world_sync">World Sync</string>
+    <string name="cloud_no_world_yet_tap_start_on">No world yet — tap Start on Home to create and auto-upload the first world.</string>
+    <string name="cloud_local_world_ready_tap_upload_world">Local world ready · tap Upload World so friends can download it.</string>
+    <string name="cloud_cloud_has_v_this_phone_has">Cloud has v%1$s (%2$s) · This phone has v%3$s</string>
+    <string name="cloud_downloading_latest_cloud_world">Downloading latest cloud world…</string>
+    <string name="cloud_download_failed">Download failed</string>
+    <string name="cloud_download">Download</string>
+    <string name="cloud_uploading_local_world_to_cloud">Uploading local world to cloud…</string>
+    <string name="cloud_upload_failed">Upload failed</string>
+    <string name="cloud_upload_world">Upload World</string>
+    <string name="cloud_modpack_sync">Modpack Sync</string>
+    <string name="cloud_no_shared_modpack_yet_enable_your">No shared modpack yet. Enable your mods, then tap Upload Mods so friends can install them in 1 tap.</string>
+    <string name="cloud_group_modpack_rev">Group modpack rev %1$s</string>
+    <string name="cloud_group_uses_mod_s_missing_on">Group uses %1$s mod(s) · %2$s missing on this phone.</string>
+    <string name="cloud_all_group_mod_s_are_installed">All %1$s group mod(s) are installed and ready!</string>
+    <string name="cloud_install_missing">Install Missing</string>
+    <string name="cloud_sync_mods">Sync Mods</string>
+    <string name="cloud_syncing_installing_group_mods">Syncing &amp; installing group mods…</string>
+    <string name="cloud_mod_sync_failed">Mod sync failed</string>
+    <string name="cloud_uploading_modpack_to_group">Uploading modpack to group…</string>
+    <string name="cloud_push_mods_failed">Push mods failed</string>
+    <string name="cloud_upload_mods">Upload Mods</string>
+    <string name="cloud_auto_backup_while_hosting">Auto-Backup While Hosting</string>
+    <string name="cloud_periodically_saves_and_uploads_your_world">Periodically saves and uploads your world while playing. A final save also uploads automatically when you stop.</string>
+    <string name="cloud_stop_only">Stop only</string>
+    <string name="cloud_unlink_from">Unlink from \'%1$s\'</string>
+    <string name="cloud_join_link_with_code">Join &amp; Link with Code</string>
+    <string name="cloud_t_8_char_invite_code">8-char Invite Code</string>
+    <string name="cloud_joining_group">Joining group…</string>
+    <string name="cloud_joined_linked_to_tap_download_to">Joined &amp; linked to \'%1$s\'. Tap Download to pull the latest world.</string>
+    <string name="cloud_join_link">Join &amp; Link</string>
+    <string name="cloud_failed_to_generate_new_code">Failed to generate new code</string>
+    <string name="cloud_overwrite_cloud_world">Overwrite Cloud World?</string>
+    <string name="cloud_uploading_local_world">Uploading local world…</string>
+    <string name="cloud_overwrite_cloud">Overwrite Cloud</string>
+    <string name="cloud_this_group">this group</string>
+    <string name="cloud_unlink_server">Unlink Server?</string>
+    <string name="cloud_stops_syncing_with_your_local_world">Stops syncing \'%1$s\' with \'%2$s\'. Your local world and the cloud backup both stay intact.</string>
+    <string name="cloud_unlinked_from">Unlinked \'%1$s\' from \'%2$s\'.</string>
+    <string name="cloud_unlink">Unlink</string>
+    <string name="cloud_vanilla">Vanilla</string>
+    <string name="cloud_world_v">World v%1$s · %2$s</string>
+    <string name="cloud_no_world_uploaded_yet">No world uploaded yet</string>
+    <string name="cloud_on_this_phone">On this phone: %1$s</string>
+    <string name="cloud_sync_mods_2">Sync &amp; Mods</string>
+    <string name="cloud_add_to_my_servers">Add to My Servers</string>
+    <string name="cloud_share_invite_code">Share invite code</string>
+    <string name="cloud_friends_access">Friends &amp; Access</string>
+    <string name="cloud_friends_2">%1$s · Friends</string>
+    <string name="cloud_generate_new_invite_code">Generate New Invite Code</string>
+    <string name="cloud_members">Members (%1$s)</string>
+    <string name="cloud_loading_member_list">Loading member list…</string>
+    <string name="cloud_owner">OWNER</string>
+    <string name="cloud_delete_shared_group">Delete Shared Group</string>
+    <string name="cloud_leave_shared_group">Leave Shared Group</string>
+    <string name="cloud_starting_server_lan_only">Starting server / LAN only</string>
+    <string name="cloud_copy_ip">Copy IP</string>
+    <string name="cloud_keep_alive">Keep Alive</string>
+    <string name="cloud_join_my_shared_terraria_server_in">Join my shared Terraria server \'%1$s\' in tML Pocket Hoster!\nInvite code: %2$s</string>
+    <string name="cloud_share_invite_code_2">Share Invite Code</string>
+
+    <!-- MissingDependenciesDialog.kt -->
+    <string name="moddeps_download">Download %1$s</string>
+    <string name="moddeps_download_all_missing">Download All Missing (%1$s)</string>
+    <string name="moddeps_search">Search</string>
+
+    <!-- ModListComponents.kt -->
+    <string name="modlist_unreadable_tmod">Unreadable .tmod · %1$s</string>
+    <string name="modlist_plugin">Plugin</string>
+    <string name="modlist_legacy_tml">Legacy tML (%1$s)</string>
+    <string name="modlist_steam">Steam</string>
+    <string name="modlist_corrupt">Corrupt</string>
+    <string name="modlist_missing_dep_s">⚠ Missing %1$s dep(s)</string>
+    <string name="modlist_used_by">Used by %1$s</string>
+    <string name="modlist_both">Both</string>
+    <string name="modlist_client_only">Client-only</string>
+    <string name="modlist_nosync">NoSync</string>
+    <string name="modlist_of_mods_enabled">%1$s of %2$s mods enabled</string>
+    <string name="modlist_server_will_launch_vanilla_tmodloader_no">Server will launch vanilla tModLoader (no mods)</string>
+    <string name="modlist_active_payload_saved_to_enabled_json">Active payload: %1$s · saved to enabled.json</string>
+    <string name="modlist_client_only_mod_s_enabled_dedicated">%1$s client-only mod(s) enabled. Dedicated servers ignore or fail on client mods.</string>
+    <string name="modlist_fix">Fix</string>
+    <string name="modlist_enabled_mod_s_have_missing_or">%1$s enabled mod(s) have missing or outdated dependencies. Tap a mod to inspect.</string>
+    <string name="modlist_all">All (%1$s)</string>
+    <string name="modlist_server_safe">Server-Safe (%1$s)</string>
+    <string name="modlist_client_only_2">Client-Only (%1$s)</string>
+    <string name="modlist_issues">Issues (%1$s)</string>
+    <string name="modlist_failed_to_read_tmod_metadata">Failed to read .tmod metadata: %1$s</string>
+    <string name="modlist_author">Author</string>
+    <string name="modlist_tmodloader_build">tModLoader Build</string>
+    <string name="modlist_file_size">File Size</string>
+    <string name="modlist_description">Description</string>
+    <string name="modlist_enabled">Enabled</string>
+    <string name="modlist_installed_off">Installed (Off)</string>
+    <string name="modlist_outdated">Outdated</string>
+    <string name="modlist_missing">Missing</string>
+    <string name="modlist_optional">\u0020(Optional)</string>
+    <string name="modlist_need">Need &gt;= %1$s</string>
+    <string name="modlist_have">Have %1$s</string>
+    <string name="modlist_download_missing_dependency">Download Missing Dependency (%1$s)</string>
+    <string name="modlist_download_all_missing_dependencies">Download All %1$s Missing Dependencies</string>
+    <string name="modlist_mod_config">Mod Config (%1$s)</string>
+    <string name="modlist_mod_config_2">Mod Config</string>
+    <string name="modlist_no_savedata_modconfigs_json_file_yet">No SaveData/ModConfigs/%1$s_*.json file yet. Start the server once with this mod enabled to generate its default config.</string>
+    <string name="modlist_edit">Edit %1$s</string>
+    <string name="modlist_edit_config">Edit config</string>
+    <string name="modlist_disable_mod">Disable Mod</string>
+    <string name="modlist_enable_mod">Enable Mod</string>
+    <string name="modlist_delete">Delete %1$s?</string>
+    <string name="modlist_this_permanently_removes_from_this_server">This permanently removes %1$s from this server\'s Mods folder.</string>
+    <string name="modlist_save_your_current_enabled_mod_selection">Save your current enabled mod selection (%1$s mod(s)) as a reusable preset.</string>
+    <string name="modlist_preset_name">Preset name</string>
+    <string name="modlist_mod_s">%1$s mod(s)</string>
+    <string name="modlist_apply">Apply</string>
+    <string name="modlist_delete_pack">Delete pack</string>
+
+    <!-- PlayersActionSheet.kt -->
+    <string name="players_online_players">Online Players (%1$s/%2$s)</string>
+    <string name="players_refresh_player_list">Refresh player list</string>
+    <string name="players_player_s_online_tap_refresh_to">%1$s player(s) online. Tap Refresh to sync names from the server.</string>
+    <string name="players_no_players_connected_right_now">No players connected right now.</string>
+    <string name="players_message">Message %1$s</string>
+    <string name="players_kick">Kick %1$s</string>
+    <string name="players_ban">Ban %1$s</string>
+    <string name="players_broadcast_server_message_say">Broadcast server message (say)…</string>
+    <string name="players_send_broadcast">Send broadcast</string>
+    <string name="players_kick_2">Kick %1$s?</string>
+    <string name="players_disconnects_from_the_server_immediately_they">Disconnects %1$s from the server immediately. They can rejoin later.</string>
+    <string name="players_reason_optional">Reason (optional)</string>
+    <string name="players_kick_3">Kick</string>
+    <string name="players_ban_2">Ban %1$s?</string>
+    <string name="players_adds_to_banlist_txt_and_disconnects">Adds %1$s to banlist.txt and disconnects them from the server.</string>
+    <string name="players_ban_3">Ban</string>
+    <string name="players_message_2">Message @%1$s</string>
+    <string name="players_server_chat_message">Server chat message</string>
+
+    <!-- ServerCard.kt -->
+    <string name="card_friend">friend</string>
+    <string name="card_view_live_logs_and_send_commands">View live logs and send commands</string>
+    <string name="card_immediately_terminate_the_server_process">Immediately terminate the server process</string>
+
+    <!-- SteamWorkshopPanel.kt -->
+    <string name="workshop_failed_to_query_steam_workshop">Failed to query Steam Workshop</string>
+    <string name="workshop_create_a_server_first_to_install">Create a server first (+) to install Workshop worlds or resource packs.</string>
+    <string name="workshop_is_already_downloading">%1$s is already downloading.</string>
+    <string name="workshop_steam_workshop_tmodloader_1_4_4">Steam Workshop · tModLoader 1.4.4</string>
+    <string name="workshop_steam_plugin_server_content_store">Steam Plugin &amp; Server Content Store</string>
+    <string name="workshop_saves_to_shared_mod_library_toggle">Saves to Shared Mod Library · toggle ON per server</string>
+    <string name="workshop_installs_directly_into_anonymous_steam_session">Installs directly into \'%1$s\' (anonymous Steam session)</string>
+    <string name="workshop_browse_only_create_a_server_to">Browse only · create a server (+) to install worlds or packs</string>
+    <string name="workshop_import_local_plugin">Import local plugin</string>
+    <string name="workshop_steam_workshop_unavailable">Steam Workshop unavailable</string>
+    <string name="workshop_workshop_bridge_not_bundled">Workshop Bridge Not Bundled</string>
+    <string name="workshop_steam_workshop_runs_in_the_linux">Steam Workshop runs in the Linux environment. Install the required Linux components (Debian 13, .NET 8 and its dependencies) first; meanwhile add mods from .tmod files.</string>
+    <string name="workshop_this_apk_was_built_without_pockethoster">This APK was built without PocketHoster.Workshop.dll. Build via GitHub Actions or run dotnet publish on workshop-bridge/.</string>
+    <string name="workshop_search_steam_mods_or_paste_workshop">Search Steam mods or paste Workshop ID…</string>
+    <string name="workshop_search_plugins_utilities_worlds_or_id">Search plugins, utilities, worlds or ID…</string>
+    <string name="workshop_collection">Collection</string>
+    <string name="workshop_connecting_anonymously_to_steam_workshop">Connecting anonymously to Steam Workshop…</string>
+    <string name="workshop_steam_workshop_error">Steam Workshop Error</string>
+    <string name="workshop_no_steam_workshop_items_found_for">No Steam Workshop items found for this query.</string>
+    <string name="workshop_previous">Previous</string>
+    <string name="workshop_page_total">Page %1$s · %2$s total</string>
+    <string name="workshop_next">Next</string>
+    <string name="workshop_shared_library">Shared Library</string>
+    <string name="workshop_subs">%1$s subs</string>
+    <string name="workshop_dep_s">%1$s dep(s)</string>
+    <string name="workshop_need_server">Need Server</string>
+    <string name="workshop_id">ID %1$s</string>
+    <string name="workshop_by">By %1$s</string>
+    <string name="workshop_subscribers">%1$s subscribers</string>
+    <string name="workshop_likes">%1$s likes</string>
+    <string name="workshop_required_workshop_dependencies">Required Workshop Dependencies (%1$s)</string>
+    <string name="workshop_install_dependency_s">Install + %1$s Dependency(s)</string>
+    <string name="workshop_create_a_server_to_install">Create a server (+) to install</string>
+    <string name="workshop_reinstall_mod_only">Reinstall Mod Only</string>
+    <string name="workshop_install_mod_only">Install Mod Only</string>
+    <string name="workshop_reinstall_to">Reinstall to %1$s</string>
+    <string name="workshop_install_to">Install to %1$s</string>
+    <string name="workshop_failed_to_load_steam_workshop_collection">Failed to load Steam Workshop collection.</string>
+    <string name="workshop_import_steam_collection">Import Steam Collection</string>
+    <string name="workshop_paste_a_steam_workshop_collection_link">Paste a Steam Workshop Collection link or numeric ID to batch-download server-safe mods and dependencies.</string>
+    <string name="workshop_collection_url_or_id">Collection URL or ID…</string>
+    <string name="workshop_load">Load</string>
+    <string name="workshop_mod_s_found_selected">%1$s mod(s) found · %2$s selected</string>
+    <string name="workshop_server_safe_only">Server-Safe Only</string>
+    <string name="workshop_client_only">Client-Only</string>
+    <string name="workshop_preparing_mod_s">Preparing %1$s mod(s)…</string>
+    <string name="workshop_dependency_s">\u0020+ %1$s dependency(s)</string>
+    <string name="workshop_installed_collection_mod_s">Installed %1$s collection mod(s)%2$s.</string>
+    <string name="workshop_installed_failed">Installed %1$s%2$s (%3$s failed).</string>
+    <string name="workshop_install_selected">Install Selected (%1$s)</string>
+
+    <!-- MainScreen.kt -->
+    <string name="main_resume_or_cancel_in_installations_first">Resume or cancel %1$s in Installations first.</string>
+    <string name="main_checking_installed_components_try_start_again">Checking installed components. Try Start again in a moment.</string>
+    <string name="main_preparing_steam_workshop_download">Preparing Steam Workshop download…</string>
+
+    <!-- ConsoleScreen.kt -->
+    <string name="console_saved_log_read_only">Saved log · read only</string>
+    <string name="console_live_console">Live console</string>
+    <string name="console_console_saved">Console · %1$s saved</string>
+    <string name="console_console_offline">Console · Offline</string>
+    <string name="console_world_snapshot_saved">World snapshot saved (%1$s)</string>
+    <string name="console_world_file_not_created_yet">World file not created yet</string>
+    <string name="console_snapshot_failed">Snapshot failed: %1$s</string>
+    <string name="console_take_world_snapshot">Take world snapshot</string>
+    <string name="console_more_console_actions">More console actions</string>
+    <string name="console_console">%1$s Console</string>
+    <string name="console_console_log_copied">Console log copied</string>
+    <string name="console_delete_saved_session">Delete saved session</string>
+    <string name="console_public_ip_live">Public IP live: %1$s</string>
+    <string name="console_tunnel_error_tap_for_details">Tunnel error · Tap for details</string>
+    <string name="console_connecting_tunnel">Connecting tunnel (%1$s)…</string>
+    <string name="console_public_ip">Public IP: %1$s</string>
+    <string name="console_lan_ip">LAN IP: %1$s</string>
+    <string name="console_server_address">Server address</string>
+    <string name="console_live">● Live</string>
+    <string name="console_no_output_in_this_saved_log">No output in this saved log.</string>
+    <string name="console_waiting_for_server_output">Waiting for server output…</string>
+    <string name="console_another_server_is_running">Another server is running.</string>
+    <string name="console_start_the_server_to_see_output">Start the server to see output.</string>
+    <string name="console_select_live_to_send_commands">Select Live to send commands</string>
+    <string name="console_delete_saved_log">Delete saved log?</string>
+    <string name="console_this_removes_one_console_log_for">This removes one console log for %1$s. It cannot be undone.</string>
+    <string name="console_unable_to_connect_to_the_configured">Unable to connect to the configured Public IP relay.</string>
+    <string name="console_public_ip_tunnel_error">Public IP Tunnel Error</string>
+    <string name="console_your_server_is_still_reachable_on">Your server is still reachable on local Wi-Fi. Try switching relays or picking another remote port in Server Settings → Network.</string>
+    <string name="console_network_settings">Network Settings</string>
+    <string name="console_tunnel_error">Tunnel Error</string>
+    <string name="console_error_copied">Error copied</string>
+
+    <!-- CreateServerScreen.kt -->
+    <string name="create_generate_random_terraria_name">Generate random Terraria name</string>
+    <string name="create_mono_runtime_not_installed">Mono runtime not installed</string>
+    <string name="create_net_8_runtime_not_installed">.NET 8 runtime not installed</string>
+    <string name="create_and_everything_it_needs_installed">%1$s and everything it needs: installed</string>
+    <string name="create_couldn_t_start_setup_for">Couldn\'t start setup for %1$s</string>
+    <string name="create_install_interrupted">%1$s: install interrupted</string>
+    <string name="create_not_available">%1$s: not available</string>
+    <string name="create_install_failed">%1$s: install failed</string>
+    <string name="create_you_can_still_create_the_server">You can still create the server; it starts once this is installed.</string>
+    <string name="create_installing">Installing</string>
+    <string name="create_waiting">Waiting · %1$s</string>
+    <string name="create_queued">Queued · %1$s</string>
+    <string name="create_queued_2">Queued</string>
+    <string name="create_installing_2">Installing %1$s · %2$s%%</string>
+    <string name="create_installing_in_the_background_keep_going">Installing in the background. Keep going; the server can be created before it finishes.</string>
+    <string name="create_not_installed_yet">%1$s: not installed yet.\u0020</string>
+    <string name="create_will_install_when_you_continue">\u0020will install when you continue.</string>
+    <string name="create_is_installing_in_the_background_you">%1$s %2$s is installing in the background. You can keep going: the server is created with this version.</string>
+    <string name="create_show_less">Show less</string>
+    <string name="create_change_version">Change version</string>
+    <string name="create_generate_random_terraria_world_name">Generate random Terraria world name</string>
+    <string name="create_synced_with_server_name">Synced with server name</string>
+    <string name="create_link_to_server_name">Link to server name</string>
+    <string name="create_hide_advanced_settings">Hide advanced settings</string>
+    <string name="create_advanced_settings">Advanced settings</string>
+    <string name="create_start_from_home_when_setup_finishes">Start from Home when setup finishes. Check progress in Installations.</string>
+
+    <!-- FilesScreen.kt -->
+    <string name="files_of_folders">%1$s of %2$s folders</string>
+    <string name="files_t_1_server_folder">1 server folder</string>
+    <string name="files_server_folders">%1$s server folders</string>
+
+    <!-- FilesSheets.kt -->
+    <string name="files_storage_access_revoked">Storage access revoked</string>
+
+    <!-- InstallationsScreen.kt -->
+    <string name="inst_installed_active">%1$s installed \u0020· \u0020%2$s active</string>
+    <string name="inst_checking_packages">Checking packages…</string>
+    <string name="inst_quick_setup">Quick setup</string>
+    <string name="inst_app_storage">App storage › %1$s</string>
+    <string name="inst_verified">%1$s verified</string>
+    <string name="inst_preview">\u0020(preview)</string>
+    <string name="inst_installed">\u0020— installed</string>
+    <string name="inst_needs_free">needs ~%1$s free</string>
+    <string name="inst_terraria_server">Terraria server</string>
+    <string name="inst_tmodloader_server">tModLoader server</string>
+    <string name="inst_set_up">Set up</string>
+
+    <!-- LinuxSelfTestSheet.kt -->
+    <string name="selftest_pass">PASS</string>
+    <string name="selftest_fail">FAIL</string>
+    <string name="selftest_exit">\u0020(exit %1$s)</string>
+    <string name="selftest_linux_self_test_log">Linux self-test log</string>
+    <string name="selftest_tml_pocket_hoster_self_test">tML Pocket Hoster self-test: %1$s</string>
+
+    <!-- ModsScreen.kt -->
+    <string name="mods_added_mod_s_to_shared_library">Added %1$s mod(s) to Shared Library: %2$s</string>
+    <string name="mods_added_mod_s_failed">Added %1$s mod(s), %2$s failed (%3$s)</string>
+    <string name="mods_unable_to_open_selected_file">Unable to open selected file</string>
+    <string name="mods_added_plugin_to_shared_library">Added plugin %1$s to Shared Library</string>
+    <string name="mods_create_a_server_first_to_import">Create a server first (+) to import non-.tmod plugin files</string>
+    <string name="mods_imported_plugin_to_savedata_plugins">Imported plugin \'%1$s\' to %2$s/SaveData/Plugins/</string>
+    <string name="mods_plugin_import_failed">Plugin import failed: %1$s</string>
+    <string name="mods_create_a_tmodloader_server_first_to">Create a tModLoader server (+) first to toggle mods ON or OFF.</string>
+    <string name="mods_auto_enabled_dependencies">Auto-enabled dependencies</string>
+    <string name="mods_auto_disabled_dependents">Auto-disabled dependents</string>
+    <string name="mods_unable_to_toggle">Unable to toggle %1$s</string>
+    <string name="mods_install_the_required_linux_components_first">Install the required Linux components first to download dependencies from Steam Workshop.</string>
+    <string name="mods_resolving_dependency_s">Resolving %1$s dependency(s)…</string>
+    <string name="mods_shared_library">Shared library</string>
+    <string name="mods_more_mod_actions">More mod actions</string>
+    <string name="mods_checking_updates">Checking updates…</string>
+    <string name="mods_check_workshop_updates">Check Workshop Updates</string>
+    <string name="mods_all_steam_workshop_mods_are_up">All Steam Workshop mods are up to date.</string>
+    <string name="mods_mod_update_s_available_on_steam">%1$s mod update(s) available on Steam Workshop.</string>
+    <string name="mods_update_check_failed">Update check failed: %1$s</string>
+    <string name="mods_copy_active_mods_to_server">Copy active mods to server</string>
+    <string name="mods_enabled_server_safe_mod_s_for">Enabled %1$s server-safe mod(s) for %2$s.</string>
+    <string name="mods_disabled_all_mods_for">Disabled all mods for %1$s.</string>
+    <string name="mods_open_mods_folder">Open mods folder</string>
+    <string name="mods_enabled_in_library">%1$s enabled · %2$s in library</string>
+    <string name="mods_switch_server">Switch server</string>
+    <string name="mods_shared_mod_library_mod_s_create">Shared Mod Library (%1$s mod(s)). Create a tModLoader server to pick which mods it activates.</string>
+    <string name="mods_last_run_mod_s">Last run: %1$s mod(s)</string>
+    <string name="mods_restored_s_last_run_mod_s">Restored %1$s\'s last run (%2$s mod(s)).</string>
+    <string name="mods_restore">Restore</string>
+    <string name="mods_mod_update_s_available">%1$s mod update(s) available</string>
+    <string name="mods_updating_mod_s">Updating %1$s mod(s)…</string>
+    <string name="mods_updated_mod_s_in_shared_library">Updated %1$s mod(s) in Shared Library.</string>
+    <string name="mods_updated_failed">Updated %1$s, %2$s failed (%3$s)</string>
+    <string name="mods_update_all">Update All</string>
+    <string name="mods_download_from_steam_or_import_a">Download from Steam or import a .tmod file. Choose which mods run on each server.</string>
+    <string name="mods_steam_mods">Steam Mods</string>
+    <string name="mods_no_mods_match_your_current_search">No mods match your current search or filter.</string>
+    <string name="mods_deleted_from_shared_library">Deleted %1$s from Shared Library.</string>
+    <string name="mods_mod_configs">%1$s Mod Configs</string>
+    <string name="mods_no_config_files_exist_in_savedata">No config files exist in SaveData/ModConfigs yet. Start the server once with mods enabled.</string>
+    <string name="mods_saved_mod_pack_mod_s">Saved Mod Pack \'%1$s\' (%2$s mod(s)).</string>
+    <string name="mods_applied_with_warnings">Applied \'%1$s\' with warnings: %2$s</string>
+    <string name="mods_applied_mod_pack_mod_s">Applied Mod Pack \'%1$s\' (%2$s mod(s)).</string>
+    <string name="mods_copy_active_mods_to">Copy Active Mods to %1$s</string>
+    <string name="mods_all_servers_share_the_same_downloaded">All servers share the same downloaded mod library. Pick a server to copy its active ON/OFF selection into \'%1$s\'.</string>
+    <string name="mods_copied_active_mod_list_mod_s">Copied active mod list (%1$s mod(s)) from \'%2$s\' into \'%3$s\'.</string>
+    <string name="mods_copy_active_selection_from">Copy active selection from %1$s</string>
+    <string name="mods_unable_to_open_selected_document">Unable to open selected document</string>
+
+    <!-- ReadinessSection.kt -->
+    <string name="ready_detected">detected %1$s</string>
+
+    <!-- ServerDetailsScreen.kt -->
+    <string name="details_open_full_settings">Open Full Settings</string>
+    <string name="details_quick_edit_basics">Quick Edit Basics</string>
+    <string name="details_check_readiness_below_for_setup_and">Check Readiness below for setup and installation details.</string>
+
+    <!-- ServerEditGuard.kt -->
+    <string name="guard_discard_changes">Discard changes?</string>
+    <string name="guard_your_changes_to_this_server_have">Your changes to this server have not been saved.</string>
+
+    <!-- ServerSettingsScreen.kt -->
+    <string name="ss_advanced">Advanced</string>
+    <string name="ss_server_config">Server config</string>
+    <string name="ss_language_journey_powers_priority_and_more">Language, Journey powers, priority and more</string>
+    <string name="ss_t_1_custom_parameter">1 custom parameter</string>
+    <string name="ss_custom_parameters">%1$s custom parameters</string>
+    <string name="ss_friend_access_cloud_sync">Friend Access &amp; Cloud Sync</string>
+    <string name="ss_shared_hosting_sync">Shared Hosting &amp; Sync</string>
+    <string name="ss_backup_on_stop">backup on stop</string>
+    <string name="ss_auto_backup_m">auto-backup %1$sm</string>
+    <string name="ss_shared_as_v">Shared as \'%1$s\' · v%2$s · %3$s</string>
+    <string name="ss_share_this_server_with_friends">Share this server with friends</string>
+    <string name="ss_world_snapshots">World Snapshots (%1$s/%2$s)</string>
+    <string name="ss_rolling_wld_twld_backups_stored_safely">Rolling .wld / .twld backups stored safely outside the shared server folder.</string>
+    <string name="ss_saved_snapshot">Saved snapshot (%1$s).</string>
+    <string name="ss_no_world_file_found_yet_for">No world file found yet for \'%1$s\'. Start the server once to generate it.</string>
+    <string name="ss_take_snapshot_now">Take Snapshot Now</string>
+    <string name="ss_no_snapshots_yet_pre_start_snapshots">No snapshots yet. Pre-start snapshots are created automatically when enabled in Performance settings.</string>
+    <string name="ss_wld_twld">.wld + .twld</string>
+    <string name="ss_restore_snapshot">Restore snapshot</string>
+    <string name="ss_deleted_snapshot">Deleted snapshot (%1$s).</string>
+    <string name="ss_delete_snapshot">Delete snapshot</string>
+    <string name="ss_restore_world_snapshot">Restore World Snapshot?</string>
+    <string name="ss_restore_failed">Restore failed: %1$s</string>
+    <string name="ss_reliability_automation">Reliability &amp; Automation</string>
+    <string name="ss_auto_restart_on_crash_watchdog">Auto-restart on crash (Watchdog)</string>
+    <string name="ss_restarts_after_unexpected_crashes_max_3">Restarts after unexpected crashes (max 3 restarts per 10 min to prevent loops).</string>
+    <string name="ss_pre_start_world_snapshot">Pre-start world snapshot</string>
+    <string name="ss_saves_a_rolling_wld_twld_backup">Saves a rolling .wld/.twld backup before each server launch (keeps last 5).</string>
+    <string name="ss_clean_restart_after_first_worldgen">Clean restart after first WorldGen</string>
+    <string name="ss_when_generating_a_brand_new_world">When generating a brand-new world, saves and restarts cleanly right after generation to release peak WorldGen RAM.</string>
+    <string name="ss_anti_cheat">Anti-cheat</string>
+    <string name="ss_terraria_s_built_in_cheat_checks">Terraria\'s built-in cheat checks. Can kick players for \"Projectile spam\" with heavy mods like Fargo\'s Souls. Applies on next start.</string>
+    <string name="ss_periodic_auto_save">Periodic auto-save</string>
+    <string name="ss_sends_save_to_the_console_automatically">Sends \'save\' to the console automatically while running.</string>
+    <string name="ss_off">Off</string>
+    <string name="ss_could_not_save_your_changes_are">Could not save. Your changes are still here; try Save again.</string>
+    <string name="ss_testing">Testing %1$s (%2$s:%3$s)…</string>
+    <string name="ss_test_relay_connection">Test Relay Connection</string>
+    <string name="ss_relay_reachable_ms">Relay reachable: %1$s:%2$s (%3$s ms)</string>
+    <string name="ss_relay_unreachable">Relay unreachable (%1$s:%2$s): %3$s</string>
+
+    <!-- SettingsScreen.kt -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_hosting">Hosting</string>
+    <string name="settings_linux_runtimes_and_server_software">Linux, runtimes and server software</string>
+    <string name="settings_friend_access_and_world_sync">Friend access and world sync</string>
+    <string name="settings_community_about">Community &amp; About</string>
+    <string name="settings_theme_backdrop">Theme &amp; Backdrop</string>
+    <string name="settings_pixel">Pixel</string>
+    <string name="settings_rust_gles3">Rust GLES3</string>
+    <string name="settings_static">Static</string>
+    <string name="settings_visual_style">Visual Style</string>
+    <string name="settings_color_mode">Color Mode</string>
+    <string name="settings_accent">Accent</string>
+    <string name="settings_glass_transparency">Glass Transparency</string>
+    <string name="settings_liquid_flow_speed">Liquid Flow Speed</string>
+    <string name="settings_static_0">Static (0%)</string>
+
+    <!-- TextEditorScreen.kt -->
+    <string name="editor_utf_8_bom">UTF-8 BOM</string>
+    <string name="editor_utf_8">UTF-8</string>
+
+    <!-- CloudSyncScreen.kt (plurals, relative time) -->
+    <plurals name="cloud_shared_server_count">
+        <item quantity="one">%1$d shared server</item>
+        <item quantity="other">%1$d shared servers</item>
+    </plurals>
+    <plurals name="cloud_friends_have_access">
+        <item quantity="one">%1$d friend has access</item>
+        <item quantity="other">%1$d friends have access</item>
+    </plurals>
+    <string name="cloud_software_world">%1$s · World: %2$s</string>
+    <string name="cloud_up_to_date">Up to date · Cloud v%1$s (%2$s%3$s)</string>
+    <string name="cloud_time_suffix">\u0020· %1$s</string>
+    <string name="cloud_just_now">just now</string>
+    <string name="cloud_minutes_ago">%1$sm ago</string>
+    <string name="cloud_hours_ago">%1$sh ago</string>
+    <string name="cloud_days_ago">%1$sd ago</string>
+
+    <!-- ModListComponents.kt / ServerSettingsScreen.kt -->
+    <string name="modlist_required_by_enabled_mods">Required by enabled mods: %1$s</string>
+    <string name="ss_restored_files">Restored %1$s.</string>
+
+    <!-- SteamWorkshopPanel.kt (categories, sort) -->
+    <string name="workshop_cat_server_plugins">Server Plugins</string>
+    <string name="workshop_cat_server_side">Server-Side</string>
+    <string name="workshop_cat_libraries">Libraries</string>
+    <string name="workshop_cat_worlds">Workshop Worlds</string>
+    <string name="workshop_cat_resource_packs">Resource Packs</string>
+    <string name="workshop_sort_popular">Popular</string>
+    <string name="workshop_sort_most_subscribed">Most Subscribed</string>
+    <string name="workshop_sort_updated">Updated</string>
+    <string name="workshop_sort_top_rated">Top Rated</string>
+
+    <!-- ModsScreen.kt (tabs) -->
+    <string name="mods_tab_steam_plugins">Steam Plugins</string>
+
+    <!-- CreateServerScreen.kt (hints) -->
+    <string name="create_synced_with_world_name_hint">Synced with world name · Tap dice to roll a Terraria name</string>
+    <string name="create_world_name_linked_hint">Linked to server name (edits update both)</string>
+    <string name="create_world_name_independent_hint">Independent from server name</string>
+
+    <!-- TextEditorScreen.kt -->
+    <string name="editor_file_changed_on_disk">File changed on disk. Copy your edits before reopening the file.</string>
+
+    <!-- Installations (snackbar messages) -->
+    <string name="deps_msg_already_running">%1$s already has an install in progress</string>
+    <string name="deps_msg_already_installed">%1$s are already installed</string>
+    <string name="inst_msg_installing">Installing %1$s %2$s</string>
+    <string name="inst_msg_already_installed">%1$s %2$s is already installed</string>
+    <string name="inst_msg_removed">Removed %1$s %2$s</string>
+    <string name="inst_msg_not_installed">%1$s %2$s was not installed</string>
+    <string name="inst_msg_finish_running_first">Finish or cancel the running install first</string>
+    <string name="inst_msg_could_not_remove">Could not remove: %1$s</string>
+
+    <!-- Notification channels -->
+    <string name="notif_server_channel_name">Dedicated Server Hosting</string>
+    <string name="notif_server_channel_description">Keeps the dedicated server (Linux engine) running in the background.</string>
+    <string name="notif_install_channel_name">Downloads and installs</string>
+    <string name="notif_install_channel_description">One notification per running download or install: Linux components, runtimes, server software and Steam Workshop items</string>
+    <string name="cloud_the_cloud_currently_has_a_newer">The cloud currently has a newer world (v%1$s) than this phone last synced. If you upload now, your local world will replace v%2$s for everyone in the group.</string>
+    <string name="ss_replace_with_the_snapshot_from">Replace \'%1$s\' with the snapshot from %2$s (%3$s)? Make sure the server is stopped first so the restored world is not overwritten.</string>
+</resources>

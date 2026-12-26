@@ -857,7 +857,7 @@ private fun BasicInfoStep(
             IconButton(onClick = onRandomizeName) {
                 Icon(
                     imageVector = Icons.Outlined.Casino,
-                    contentDescription = "Generate random Terraria name",
+                    contentDescription = stringResource(R.string.create_generate_random_terraria_name),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -869,7 +869,7 @@ private fun BasicInfoStep(
             {
                 Text(
                     if (worldNameLinked) {
-                        "Synced with world name · Tap dice to roll a Terraria name"
+                        stringResource(R.string.create_synced_with_world_name_hint)
                     } else {
                         stringResource(R.string.name_length_hint, ServerConfigValidator.MAX_NAME_LENGTH)
                     },
@@ -897,8 +897,8 @@ private fun BasicInfoStep(
         }
         val runtimeHint = when {
             !installsLoaded || !runtimeMissing -> null
-            option == ServerSoftware.TERRARIA -> "Mono runtime not installed"
-            else -> ".NET 8 runtime not installed"
+            option == ServerSoftware.TERRARIA -> stringResource(R.string.create_mono_runtime_not_installed)
+            else -> stringResource(R.string.create_net_8_runtime_not_installed)
         }
         RequirementOptionCard(
             icon = option.icon(),
@@ -1063,7 +1063,7 @@ private fun SoftwareSetupCard(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "$softwareName and everything it needs: installed",
+                        text = stringResource(R.string.create_and_everything_it_needs_installed, softwareName),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -1080,10 +1080,10 @@ private fun SoftwareSetupCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when {
-                                    broken == null -> "Couldn't start setup for $softwareName"
-                                    broken.status == LinuxSetupStatus.PAUSED -> "${broken.title}: install interrupted"
-                                    broken.status == LinuxSetupStatus.UNAVAILABLE -> "${broken.title}: not available"
-                                    else -> "${broken.title}: install failed"
+                                    broken == null -> stringResource(R.string.create_couldn_t_start_setup_for, softwareName)
+                                    broken.status == LinuxSetupStatus.PAUSED -> stringResource(R.string.create_install_interrupted, broken.title)
+                                    broken.status == LinuxSetupStatus.UNAVAILABLE -> stringResource(R.string.create_not_available, broken.title)
+                                    else -> stringResource(R.string.create_install_failed, broken.title)
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
@@ -1097,39 +1097,39 @@ private fun SoftwareSetupCard(
                                 )
                             }
                             Text(
-                                text = "You can still create the server; it starts once this is installed.",
+                                text = stringResource(R.string.create_you_can_still_create_the_server),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (progress.retryable || sourceProblem != null) {
-                            TextButton(onClick = onRetry) { Text("Retry") }
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.installations_retry)) }
                         }
                     }
                 }
                 running != null || requested -> {
                     val status = when {
-                        running != null -> listOfNotNull(running.phase ?: "Installing", running.title).joinToString(" · ")
-                        next != null && next.status == LinuxSetupStatus.WAITING -> "Waiting · ${next.title}"
-                        next != null -> "Queued · ${next.title}"
-                        else -> "Queued"
+                        running != null -> listOfNotNull(running.phase ?: stringResource(R.string.create_installing), running.title).joinToString(" · ")
+                        next != null && next.status == LinuxSetupStatus.WAITING -> stringResource(R.string.create_waiting, next.title)
+                        next != null -> stringResource(R.string.create_queued, next.title)
+                        else -> stringResource(R.string.create_queued_2)
                     }
                     key(progress.software) {
                         DownloadProgressRow(
-                            title = "Installing $softwareName · ${progress.percent}%",
+                            title = stringResource(R.string.create_installing_2, softwareName, progress.percent),
                             status = status,
                             progress = progress.fraction.toFloat(),
                         )
                     }
                     Text(
-                        text = "Installing in the background. Keep going; the server can be created before it finishes.",
+                        text = stringResource(R.string.create_installing_in_the_background_keep_going),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 else -> Text(
-                    text = "$softwareName: not installed yet. " +
-                        progress.items.filter { !it.installed }.joinToString(", ") { it.title } + " will install when you continue.",
+                    text = stringResource(R.string.create_not_installed_yet, softwareName) +
+                        progress.items.filter { !it.installed }.joinToString(", ") { it.title } + stringResource(R.string.create_will_install_when_you_continue),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1184,7 +1184,7 @@ private fun VersionStep(
     }
     if (versions.isEmpty() && installingVersion != null) {
         Text(
-            text = "$softwareName $installingVersion is installing in the background. You can keep going: the server is created with this version.",
+            text = stringResource(R.string.create_is_installing_in_the_background_you, softwareName, installingVersion.toString()),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1266,7 +1266,7 @@ private fun VersionStep(
     }
     if (versions.size > 1) {
         TextButton(onClick = { showAll = !showAll }) {
-            Text(if (showAll) "Show less" else "Change version")
+            Text(if (showAll) stringResource(R.string.create_show_less) else stringResource(R.string.create_change_version))
         }
     }
 }
@@ -1357,7 +1357,7 @@ private fun WorldStep(
             IconButton(onClick = onRandomizeWorldName) {
                 Icon(
                     imageVector = Icons.Outlined.Casino,
-                    contentDescription = "Generate random Terraria world name",
+                    contentDescription = stringResource(R.string.create_generate_random_terraria_world_name),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -1369,9 +1369,9 @@ private fun WorldStep(
             {
                 Text(
                     if (worldNameLinked) {
-                        "Linked to server name (edits update both)"
+                        stringResource(R.string.create_world_name_linked_hint)
                     } else {
-                        "Independent from server name"
+                        stringResource(R.string.create_world_name_independent_hint)
                     },
                 )
             }
@@ -1390,7 +1390,7 @@ private fun WorldStep(
         },
         label = {
             Text(
-                if (worldNameLinked) "Synced with server name" else "Link to server name",
+                if (worldNameLinked) stringResource(R.string.create_synced_with_server_name) else stringResource(R.string.create_link_to_server_name),
             )
         },
     )
@@ -1399,7 +1399,7 @@ private fun WorldStep(
     val advancedHasIssue = seedIssue != null || maxPlayersIssue != null || portIssue != null
     val advancedOpen = showAdvanced || (showErrors && advancedHasIssue)
     TextButton(onClick = { showAdvanced = !showAdvanced }) {
-        Text(if (advancedOpen) "Hide advanced settings" else "Advanced settings")
+        Text(if (advancedOpen) stringResource(R.string.create_hide_advanced_settings) else stringResource(R.string.create_advanced_settings))
     }
     if (advancedOpen) {
         OutlinedTextField(
@@ -1724,7 +1724,7 @@ private fun CreationSuccessScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = if (server.software.hostable) "Start from Home when setup finishes. Check progress in Installations."
+                        text = if (server.software.hostable) stringResource(R.string.create_start_from_home_when_setup_finishes)
                             else stringResource(R.string.runtime_unavailable_profile_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

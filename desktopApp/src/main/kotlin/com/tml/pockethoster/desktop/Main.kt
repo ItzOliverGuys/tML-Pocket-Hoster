@@ -33,6 +33,9 @@ import com.tml.pockethoster.ui.res.ic_brand_logo
 import com.tml.pockethoster.ui.theme.AppThemeMode
 import javax.swing.SwingUtilities
 import org.jetbrains.compose.resources.painterResource
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.formatArgs
 
 fun main() {
     val paths = DesktopPaths.default().apply { ensureBaseDirs() }
@@ -80,9 +83,13 @@ fun main() {
 
         if (isTraySupported) {
             val activeLabel = if (serverActive) {
-                "tML Pocket Hoster — ${engineState.serverName ?: "Server"} (${engineState.runState.name.lowercase()})"
+                stringResource(
+                    Res.string.dmain_tray_tooltip_active,
+                    engineState.serverName ?: stringResource(Res.string.ss_page_server),
+                    engineState.runState.name.lowercase(),
+                )
             } else {
-                "tML Pocket Hoster (${paths.os.displayName})"
+                stringResource(Res.string.dmain_window_title, paths.os.displayName)
             }
             Tray(
                 icon = appIcon,
@@ -91,18 +98,18 @@ fun main() {
                 onAction = { windowVisible = true },
                 menu = {
                     Item(
-                        text = if (windowVisible) "Hide to Tray (Save RAM)" else "Show Window",
+                        text = if (windowVisible) stringResource(Res.string.dmain_hide_to_tray) else stringResource(Res.string.dmain_show_window),
                         onClick = { windowVisible = !windowVisible },
                     )
                     if (serverActive) {
                         Item(
-                            text = "Stop Server (${engineState.serverName ?: "Active"})",
+                            text = stringResource(Res.string.dmain_stop_server, engineState.serverName ?: stringResource(Res.string.dmain_active_fallback)),
                             onClick = { engine.stop() },
                         )
                     }
                     Separator()
                     Item(
-                        text = "Exit tML Pocket Hoster",
+                        text = stringResource(Res.string.dmain_exit),
                         onClick = {
                             workshop.shutdown()
                             engine.shutdown()
@@ -129,13 +136,16 @@ fun main() {
             }
         }
 
+        val trayNoticeTitle = stringResource(Res.string.app_name)
+        val trayNoticeMessage = stringResource(Res.string.dmain_tray_notice)
+        val serverFallback = stringResource(Res.string.ss_page_server)
         val handleClose: () -> Unit = {
             if (isTraySupported && serverActive) {
                 windowVisible = false
                 trayState.sendNotification(
                     Notification(
-                        title = "tML Pocket Hoster",
-                        message = "${engineState.serverName ?: "Server"} is running in the tray to save RAM. Double-click the tray icon to reopen.",
+                        title = trayNoticeTitle,
+                        message = trayNoticeMessage.formatArgs(engineState.serverName ?: serverFallback),
                         type = Notification.Type.Info,
                     ),
                 )
@@ -152,7 +162,7 @@ fun main() {
             state = windowState,
             undecorated = true,
             resizable = true,
-            title = "tML Pocket Hoster (${paths.os.displayName})",
+            title = stringResource(Res.string.dmain_window_title, paths.os.displayName),
             icon = appIcon,
             onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {

@@ -86,6 +86,9 @@ import java.awt.Toolkit
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.theme.displayLabel
 
 /** Edge or corner being dragged to resize an undecorated desktop window. */
 enum class WindowResizeEdge(val awtCursorType: Int) {
@@ -478,7 +481,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "tML Pocket Hoster",
+                            text = stringResource(Res.string.app_name),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = colors.onSurface,
@@ -493,7 +496,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
                     ) {
                         Text(
-                            text = "$osDisplayName · ${appearance.style.label}",
+                            text = "$osDisplayName · ${appearance.style.displayLabel()}",
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             fontSize = 10.sp,
                             lineHeight = 12.sp,
@@ -518,7 +521,11 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                             ) {
                                 Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
                                 Text(
-                                    text = "${engineState.serverName ?: "Server"} · ${if (isOnline) "Online" else engineState.runState.name.lowercase()}",
+                                    text = stringResource(
+                                        Res.string.ss_world_summary,
+                                        engineState.serverName ?: stringResource(Res.string.ss_page_server),
+                                        if (isOnline) stringResource(Res.string.card_menu_status_online) else engineState.runState.name.lowercase(),
+                                    ),
                                     fontSize = 10.sp,
                                     lineHeight = 12.sp,
                                     fontWeight = FontWeight.SemiBold,

@@ -100,6 +100,7 @@ import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -184,13 +185,13 @@ fun InstallationsScreen(
 
     fun installDependencies(line: DependencyLine) = startWithNotifications {
         InstallationsController.installDependencies(context, line.set.distro, line.set.id) { result ->
-            scope.launch { snackbar.showSnackbar(dependencyEnqueueMessage(result, line)) }
+            scope.launch { snackbar.showSnackbar(dependencyEnqueueMessage(context, result, line)) }
         }
     }
 
     fun install(artifact: RemoteArtifact) = startWithNotifications {
         InstallationsController.install(context, artifact) { result ->
-            scope.launch { snackbar.showSnackbar(enqueueMessage(result, artifact)) }
+            scope.launch { snackbar.showSnackbar(enqueueMessage(context, result, artifact)) }
         }
     }
 
@@ -223,7 +224,7 @@ fun InstallationsScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 ToolHeading(stringResource(R.string.installations_title), R.drawable.pixel_chest, Modifier.weight(1f),
-                    if (snapshot.loaded) "${snapshot.installed.size} installed  ·  ${snapshot.jobs.count { it.phase.active }} active" else "Checking packages…")
+                    if (snapshot.loaded) stringResource(R.string.inst_installed_active, snapshot.installed.size, snapshot.jobs.count { it.phase.active }) else stringResource(R.string.inst_checking_packages))
                 IconButton(onClick = {
                     InstallationsController.refresh(context)
                     InstallationsController.loadCatalog(force = true)
@@ -243,7 +244,7 @@ fun InstallationsScreen(
                 if (quickSetups != null) {
                     item(key = "header-quick-setup") {
                         UiSectionLabel(
-                            title = "Quick setup",
+                            title = stringResource(R.string.inst_quick_setup),
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
@@ -365,7 +366,7 @@ fun InstallationsScreen(
                 Text(
                     stringResource(
                         R.string.installations_remove_message,
-                        "App storage › ${installed.relativePath}",
+                        stringResource(R.string.inst_app_storage, installed.relativePath),
                         Bytes.format(installed.sizeBytes),
                     ),
                 )
@@ -374,7 +375,7 @@ fun InstallationsScreen(
                 TextButton(onClick = {
                     pendingRemove = null
                     InstallationsController.remove(context, installed.installKey) { result ->
-                        scope.launch { snackbar.showSnackbar(removeMessage(result, line, installed)) }
+                        scope.launch { snackbar.showSnackbar(removeMessage(context, result, line, installed)) }
                     }
                 }) { Text(stringResource(R.string.installations_remove)) }
             },
@@ -468,7 +469,7 @@ private fun LineCard(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = layout?.locationLabel(installed.component, installed.version) ?: "App storage › ${installed.relativePath}",
+                            text = layout?.locationLabel(installed.component, installed.version) ?: stringResource(R.string.inst_app_storage, installed.relativePath),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -586,7 +587,7 @@ private fun DetailsSheet(
             KeyValue(stringResource(R.string.installations_detail_installed_at), DateFormat.getDateTimeInstance().format(Date(installed.installedAtMillis)))
             KeyValue(
                 stringResource(R.string.installations_detail_integrity),
-                installed.checksum?.let { "${it.algorithm.label} verified" } ?: stringResource(R.string.installations_size_only),
+                installed.checksum?.let { stringResource(R.string.inst_verified, it.algorithm.label) } ?: stringResource(R.string.installations_size_only),
             )
             installed.requiredDotnet?.let { KeyValue(stringResource(R.string.installations_detail_required_dotnet), it) }
             if (installed.skippedSpecialFiles > 0) {
@@ -618,8 +619,8 @@ private fun DetailsSheet(
                     Text(
                         text = buildString {
                             append(artifact.version)
-                            if (artifact.prerelease) append(" (preview)")
-                            if (artifact.version in installedVersions) append(" — installed")
+                            if (artifact.prerelease) append(stringResource(R.string.inst_preview))
+                            if (artifact.version in installedVersions) append(stringResource(R.string.inst_installed))
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -627,8 +628,8 @@ private fun DetailsSheet(
                     Text(
                         text = listOfNotNull(
                             artifact.architecture,
-                            artifact.sizeBytes?.let { "Download ${Bytes.format(it)}" },
-                            CompatibilityChecker.requiredBytes(artifact)?.let { "needs ~${Bytes.format(it)} free" },
+                            artifact.sizeBytes?.let { stringResource(R.string.moddeps_download, Bytes.format(it)) },
+                            CompatibilityChecker.requiredBytes(artifact)?.let { stringResource(R.string.inst_needs_free, Bytes.format(it)) },
                             artifact.publishedAt?.take(10),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
@@ -703,18 +704,18 @@ private fun InfoSurface(modifier: Modifier = Modifier, content: @Composable () -
     )
 }
 
-private fun enqueueMessage(result: EnqueueResult, artifact: RemoteArtifact): String = when (result) {
-    is EnqueueResult.Enqueued -> "Installing ${artifact.component.displayName} ${artifact.version}"
-    is EnqueueResult.AlreadyRunning -> "${artifact.component.displayName} already has an install in progress"
-    is EnqueueResult.AlreadyInstalled -> "${artifact.component.displayName} ${artifact.version} is already installed"
+private fun enqueueMessage(context: Context, result: EnqueueResult, artifact: RemoteArtifact): String = when (result) {
+    is EnqueueResult.Enqueued -> context.getString(R.string.inst_msg_installing, artifact.component.displayName, artifact.version)
+    is EnqueueResult.AlreadyRunning -> context.getString(R.string.deps_msg_already_running, artifact.component.displayName)
+    is EnqueueResult.AlreadyInstalled -> context.getString(R.string.inst_msg_already_installed, artifact.component.displayName, artifact.version)
     is EnqueueResult.NotInstallable -> result.reason
 }
 
-private fun removeMessage(result: RemoveResult, line: InstallationLine, installed: InstalledComponent): String = when (result) {
-    RemoveResult.Removed -> "Removed ${line.title} ${installed.version}"
-    RemoveResult.NotInstalled -> "${line.title} ${installed.version} was not installed"
-    is RemoveResult.Busy -> "Finish or cancel the running install first"
-    is RemoveResult.Failed -> "Could not remove: ${result.reason}"
+private fun removeMessage(context: Context, result: RemoveResult, line: InstallationLine, installed: InstalledComponent): String = when (result) {
+    RemoveResult.Removed -> context.getString(R.string.inst_msg_removed, line.title, installed.version)
+    RemoveResult.NotInstalled -> context.getString(R.string.inst_msg_not_installed, line.title, installed.version)
+    is RemoveResult.Busy -> context.getString(R.string.inst_msg_finish_running_first)
+    is RemoveResult.Failed -> context.getString(R.string.inst_msg_could_not_remove, result.reason)
 }
 
 /** One server kind and everything it still needs, queued together with one tap. */
@@ -740,13 +741,13 @@ private fun QuickSetupCard(setup: QuickSetup, onSetUp: () -> Unit) {
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (progress.software == ServerSoftware.TERRARIA) "Terraria server" else "tModLoader server",
+                        text = if (progress.software == ServerSoftware.TERRARIA) stringResource(R.string.inst_terraria_server) else stringResource(R.string.inst_tmodloader_server),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = if (progress.allInstalled) "Installed" else remaining.joinToString(" · ") { it.title },
+                        text = if (progress.allInstalled) stringResource(R.string.installations_detail_installed_at) else remaining.joinToString(" · ") { it.title },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -758,7 +759,7 @@ private fun QuickSetupCard(setup: QuickSetup, onSetUp: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     !progress.allInstalled -> Button(onClick = onSetUp, enabled = progress.broken == null || progress.retryable) {
-                        Text(if (issue == null) "Set up" else "Retry")
+                        Text(if (issue == null) stringResource(R.string.inst_set_up) else stringResource(R.string.installations_retry))
                     }
                     else -> Icon(
                         imageVector = Icons.Outlined.CheckCircle,

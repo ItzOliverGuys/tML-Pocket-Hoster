@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.linux.ServerPlayerActions
 import com.tml.pockethoster.ui.theme.DangerRed
 import com.tml.pockethoster.ui.theme.UiTokens
+import androidx.compose.ui.res.stringResource
+import com.tml.pockethoster.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +95,7 @@ fun PlayersActionSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Online Players ($onlinePlayers/$maxPlayers)",
+                        text = stringResource(R.string.players_online_players, onlinePlayers, maxPlayers),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -109,7 +111,7 @@ fun PlayersActionSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh player list",
+                        contentDescription = stringResource(R.string.players_refresh_player_list),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -124,9 +126,9 @@ fun PlayersActionSheet(
                 ) {
                     Text(
                         text = if (onlinePlayers > 0) {
-                            "$onlinePlayers player(s) online. Tap Refresh to sync names from the server."
+                            stringResource(R.string.players_player_s_online_tap_refresh_to, onlinePlayers)
                         } else {
-                            "No players connected right now."
+                            stringResource(R.string.players_no_players_connected_right_now)
                         },
                         modifier = Modifier.padding(14.dp),
                         style = MaterialTheme.typography.bodySmall,
@@ -165,7 +167,7 @@ fun PlayersActionSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ChatBubbleOutline,
-                                        contentDescription = "Message $player",
+                                        contentDescription = stringResource(R.string.players_message, player.toString()),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
@@ -179,7 +181,7 @@ fun PlayersActionSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.PersonRemove,
-                                        contentDescription = "Kick $player",
+                                        contentDescription = stringResource(R.string.players_kick, player.toString()),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -190,7 +192,7 @@ fun PlayersActionSheet(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Block,
-                                        contentDescription = "Ban $player",
+                                        contentDescription = stringResource(R.string.players_ban, player.toString()),
                                         modifier = Modifier.size(18.dp),
                                         tint = DangerRed,
                                     )
@@ -221,7 +223,7 @@ fun PlayersActionSheet(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     placeholder = {
-                        Text("Broadcast server message (say)…", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.players_broadcast_server_message_say), style = MaterialTheme.typography.bodySmall)
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { sendBroadcast() }),
@@ -240,7 +242,7 @@ fun PlayersActionSheet(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Send broadcast",
+                            contentDescription = stringResource(R.string.players_send_broadcast),
                             modifier = Modifier.size(19.dp),
                             tint = if (broadcastText.isNotBlank()) {
                                 MaterialTheme.colorScheme.onPrimary
@@ -258,11 +260,11 @@ fun PlayersActionSheet(
         AlertDialog(
             onDismissRequest = { kickTarget = null },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("Kick $target?") },
+            title = { Text(stringResource(R.string.players_kick_2, target)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Disconnects $target from the server immediately. They can rejoin later.",
+                        text = stringResource(R.string.players_disconnects_from_the_server_immediately_they, target),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -270,7 +272,7 @@ fun PlayersActionSheet(
                         value = kickReason,
                         onValueChange = { kickReason = it },
                         singleLine = true,
-                        label = { Text("Reason (optional)") },
+                        label = { Text(stringResource(R.string.players_reason_optional)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -282,11 +284,11 @@ fun PlayersActionSheet(
                         kickTarget = null
                     },
                 ) {
-                    Text("Kick")
+                    Text(stringResource(R.string.players_kick_3))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { kickTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { kickTarget = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -295,10 +297,10 @@ fun PlayersActionSheet(
         AlertDialog(
             onDismissRequest = { banTarget = null },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("Ban $target?") },
+            title = { Text(stringResource(R.string.players_ban_2, target)) },
             text = {
                 Text(
-                    text = "Adds $target to banlist.txt and disconnects them from the server.",
+                    text = stringResource(R.string.players_adds_to_banlist_txt_and_disconnects, target),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -314,11 +316,11 @@ fun PlayersActionSheet(
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
-                    Text("Ban")
+                    Text(stringResource(R.string.players_ban_3))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { banTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { banTarget = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -327,13 +329,13 @@ fun PlayersActionSheet(
         AlertDialog(
             onDismissRequest = { messageTarget = null },
             containerColor = UiTokens.sheetContainerColor(),
-            title = { Text("Message @$target") },
+            title = { Text(stringResource(R.string.players_message_2, target)) },
             text = {
                 OutlinedTextField(
                     value = directMessage,
                     onValueChange = { directMessage = it },
                     singleLine = true,
-                    label = { Text("Server chat message") },
+                    label = { Text(stringResource(R.string.players_server_chat_message)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -345,11 +347,11 @@ fun PlayersActionSheet(
                     },
                     enabled = directMessage.isNotBlank(),
                 ) {
-                    Text("Send")
+                    Text(stringResource(R.string.console_send))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { messageTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { messageTarget = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

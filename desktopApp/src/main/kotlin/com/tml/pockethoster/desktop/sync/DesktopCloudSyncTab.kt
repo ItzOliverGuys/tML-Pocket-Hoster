@@ -86,6 +86,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import com.tml.pockethoster.ui.formatArgs
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -97,6 +101,9 @@ fun DesktopCloudSyncTab(
     onServersChanged: () -> Unit,
     coordinator: DesktopSyncCoordinator? = null,
 ) {
+    val strDsyncCopiedInviteCode = stringResource(Res.string.dsync_copied_invite_code)
+    val strDsyncUnlinked = stringResource(Res.string.dsync_unlinked)
+    val strIosLinkedTo = stringResource(Res.string.ios_linked_to)
     val wide = LocalIsWideLayout.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -157,26 +164,26 @@ fun DesktopCloudSyncTab(
             groups = emptyList()
             return@LaunchedEffect
         }
-        busyMessage = "Loading shared server groups…"
+        busyMessage = getString(Res.string.dsync_loading_shared_server_groups)
         val res = withContext(Dispatchers.IO) { runCatching { api.listGroups() } }
         busyMessage = null
         res.onSuccess { groups = it }
-            .onFailure { errorMessage = it.message ?: "Failed to load sync groups." }
+            .onFailure { errorMessage = it.message ?: getString(Res.string.dsync_failed_to_load_sync_groups) }
     }
 
     fun openMembers(group: SyncGroup) {
         scope.launch {
-            busyMessage = "Loading members of ${group.name}…"
+            busyMessage = getString(Res.string.ios_loading_members_of, group.name.toString())
             val res = withContext(Dispatchers.IO) { runCatching { api.getGroup(group.id) } }
             busyMessage = null
             res.onSuccess { membersGroup = it }
-                .onFailure { errorMessage = it.message ?: "Failed to load group details." }
+                .onFailure { errorMessage = it.message ?: getString(Res.string.ios_failed_to_load_group_details) }
         }
     }
 
     fun pullGroupIntoServer(group: SyncGroup, server: ServerConfig) {
         scope.launch {
-            busyMessage = "Downloading world & mods from ${group.name}…"
+            busyMessage = getString(Res.string.dsync_downloading_world_mods_from, group.name.toString())
             errorMessage = null
             statusMessage = null
             val res = withContext(Dispatchers.IO) {
@@ -210,8 +217,8 @@ fun DesktopCloudSyncTab(
                                 lastSyncedAtMillis = System.currentTimeMillis(),
                             ),
                         )
-                        if (dl.notModified) "Already up to date with ${group.name} (rev #${dl.revision})."
-                        else "Pulled rev #${dl.revision} (world + mods) from ${group.name} into ${server.name}."
+                        if (dl.notModified) getString(Res.string.dsync_already_up_to_date_with_rev, group.name.toString(), dl.revision.toString())
+                        else getString(Res.string.dsync_pulled_rev_world_mods_from_into, dl.revision.toString(), group.name.toString(), server.name.toString())
                     } finally {
                         tmpZip.delete()
                     }
@@ -223,14 +230,14 @@ fun DesktopCloudSyncTab(
                 refreshTick++
                 onServersChanged()
             }.onFailure {
-                errorMessage = it.message ?: "Pull failed."
+                errorMessage = it.message ?: getString(Res.string.ios_pull_failed)
             }
         }
     }
 
     fun pushServerToGroup(group: SyncGroup, server: ServerConfig) {
         scope.launch {
-            busyMessage = "Uploading ${server.name} (world + mods) to ${group.name}…"
+            busyMessage = getString(Res.string.dsync_uploading_world_mods_to, server.name.toString(), group.name.toString())
             errorMessage = null
             statusMessage = null
             val res = withContext(Dispatchers.IO) {
@@ -243,7 +250,7 @@ fun DesktopCloudSyncTab(
                             modConfigsDir = paths.modConfigsDir(server.id),
                             worldFileName = TerrariaServerConfigText.worldFileName(server),
                             outputZip = tmpZip,
-                        ) ?: throw IllegalStateException("No world file found yet for ${server.name}. Start the server once to create the world.")
+                        ) ?: throw IllegalStateException(getString(Res.string.dsync_no_world_file_found_yet_for, server.name.toString()))
                         val claim = api.claimHost(group.id, address = null)
                         try {
                             val upload = api.uploadWorld(
@@ -271,7 +278,7 @@ fun DesktopCloudSyncTab(
                                     lastSyncedAtMillis = System.currentTimeMillis(),
                                 ),
                             )
-                            "Uploaded ${server.name} to ${group.name} (rev #${upload.revision})."
+                            getString(Res.string.dsync_uploaded_to_rev, server.name.toString(), group.name.toString(), upload.revision.toString())
                         } finally {
                             runCatching { api.releaseHost(group.id, claim.leaseToken) }
                         }
@@ -286,7 +293,7 @@ fun DesktopCloudSyncTab(
                 refreshTick++
                 onServersChanged()
             }.onFailure {
-                errorMessage = it.message ?: "Push failed."
+                errorMessage = it.message ?: getString(Res.string.dsync_push_failed)
             }
         }
     }
@@ -299,9 +306,9 @@ fun DesktopCloudSyncTab(
         ) {
             item {
                 WorldBannerCard(
-                    title = "Shared Servers",
-                    detail = session?.let { "Signed in as @${it.user.username} · Auto-sync enabled on Start/Stop" }
-                        ?: "Sync worlds, ModConfigs, Workshop & custom .tmod files across PC and mobile",
+                    title = stringResource(Res.string.ios_shared_servers),
+                    detail = session?.let { stringResource(Res.string.dsync_signed_in_as_auto_sync_enabled, it.user.username.toString()) }
+                        ?: stringResource(Res.string.dsync_sync_worlds_modconfigs_workshop_custom_tmod),
                     cover = WorldCoverId.SKY,
                 )
             }
@@ -352,7 +359,7 @@ fun DesktopCloudSyncTab(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text("Sync Server URL") },
+                                label = { Text(stringResource(Res.string.ios_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -362,7 +369,7 @@ fun DesktopCloudSyncTab(
                                     onClick = {
                                         discordLoginJob?.cancel()
                                         discordLoginJob = scope.launch {
-                                            busyMessage = "Waiting for Discord sign-in in your browser…"
+                                            busyMessage = getString(Res.string.dsync_waiting_for_discord_sign_in_in)
                                             errorMessage = null
                                             statusMessage = null
                                             val res = withContext(Dispatchers.IO) {
@@ -380,12 +387,12 @@ fun DesktopCloudSyncTab(
                                                 session = it
                                                 manualLoginCode = ""
                                                 showManualCodeBox = false
-                                                statusMessage = "Signed in as @${it.user.username}."
+                                                statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
                                                 refreshTick++
                                                 onServersChanged()
                                             }.onFailure { err ->
                                                 if (err !is kotlinx.coroutines.CancellationException) {
-                                                    errorMessage = err.message ?: "Discord sign-in failed."
+                                                    errorMessage = err.message ?: getString(Res.string.ios_discord_sign_in_failed)
                                                     showManualCodeBox = true
                                                 }
                                             }
@@ -394,39 +401,39 @@ fun DesktopCloudSyncTab(
                                     enabled = busyMessage == null,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Sign in with Discord")
+                                    Text(stringResource(Res.string.ios_sign_in_with_discord))
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { showManualCodeBox = !showManualCodeBox }) {
-                                        Text(if (showManualCodeBox) "Hide Sign-In Code" else "Paste Sign-In Code")
+                                        Text(if (showManualCodeBox) stringResource(Res.string.ios_hide_sign_in_code) else stringResource(Res.string.ios_paste_sign_in_code))
                                     }
                                     if (authConfig.passwordLoginEnabled) {
                                         TextButton(onClick = {
                                             showPasswordLogin = !showPasswordLogin
                                             if (!authConfig.passwordRegisterEnabled) authRegisterMode = false
                                         }) {
-                                            Text(if (showPasswordLogin) "Hide Password" else "Existing Password")
+                                            Text(if (showPasswordLogin) stringResource(Res.string.ios_hide_password) else stringResource(Res.string.ios_existing_password))
                                         }
                                     }
                                     if (discordLoginJob?.isActive == true) {
                                         TextButton(onClick = {
                                             discordLoginJob?.cancel()
                                             busyMessage = null
-                                        }) { Text("Cancel") }
+                                        }) { Text(stringResource(Res.string.cancel)) }
                                     }
                                 }
                                 if (showManualCodeBox) {
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text("One-time Discord Sign-In Code") },
+                                        label = { Text(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     OutlinedButton(
                                         onClick = {
                                             scope.launch {
-                                                busyMessage = "Completing Discord sign-in…"
+                                                busyMessage = getString(Res.string.ios_completing_discord_sign_in)
                                                 errorMessage = null
                                                 val res = withContext(Dispatchers.IO) {
                                                     runCatching {
@@ -439,18 +446,18 @@ fun DesktopCloudSyncTab(
                                                     session = it
                                                     manualLoginCode = ""
                                                     showManualCodeBox = false
-                                                    statusMessage = "Signed in as @${it.user.username}."
+                                                    statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
                                                     refreshTick++
                                                     onServersChanged()
                                                 }.onFailure {
-                                                    errorMessage = it.message ?: "Invalid or expired sign-in code."
+                                                    errorMessage = it.message ?: getString(Res.string.ios_invalid_or_expired_sign_in_code)
                                                 }
                                             }
                                         },
                                         enabled = manualLoginCode.isNotBlank() && busyMessage == null,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Complete Discord Sign-In")
+                                        Text(stringResource(Res.string.ios_complete_discord_sign_in))
                                     }
                                 }
                             }
@@ -465,21 +472,21 @@ fun DesktopCloudSyncTab(
                                 }
                                 if (authConfig.passwordRegisterEnabled) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text("Sign In") })
-                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text("Create Account") })
+                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text(stringResource(Res.string.ios_sign_in)) })
+                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text(stringResource(Res.string.ios_create_account)) })
                                     }
                                 }
                                 OutlinedTextField(
                                     value = username,
                                     onValueChange = { username = it },
-                                    label = { Text("Username") },
+                                    label = { Text(stringResource(Res.string.ios_username)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 OutlinedTextField(
                                     value = password,
                                     onValueChange = { password = it },
-                                    label = { Text("Password") },
+                                    label = { Text(stringResource(Res.string.dsync_password)) },
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
                                     modifier = Modifier.fillMaxWidth(),
@@ -488,7 +495,7 @@ fun DesktopCloudSyncTab(
                                     onClick = {
                                         scope.launch {
                                             val register = authRegisterMode && authConfig.passwordRegisterEnabled
-                                            busyMessage = if (register) "Creating account…" else "Signing in…"
+                                            busyMessage = if (register) getString(Res.string.ios_creating_account) else getString(Res.string.ios_signing_in)
                                             errorMessage = null
                                             val res = withContext(Dispatchers.IO) {
                                                 runCatching {
@@ -501,18 +508,18 @@ fun DesktopCloudSyncTab(
                                             res.onSuccess {
                                                 session = it
                                                 password = ""
-                                                statusMessage = "Signed in as @${it.user.username}."
+                                                statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
                                                 refreshTick++
                                                 onServersChanged()
                                             }.onFailure {
-                                                errorMessage = it.message ?: "Authentication failed."
+                                                errorMessage = it.message ?: getString(Res.string.ios_authentication_failed)
                                             }
                                         }
                                     },
                                     enabled = username.isNotBlank() && password.length >= 6 && busyMessage == null,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) "Register & Sign In" else "Sign In")
+                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) stringResource(Res.string.dsync_register_sign_in) else stringResource(Res.string.ios_sign_in))
                                 }
                             }
                         }
@@ -528,17 +535,17 @@ fun DesktopCloudSyncTab(
                         Button(onClick = { showCreateGroup = true }) {
                             Icon(Icons.Outlined.GroupAdd, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("New Group")
+                            Text(stringResource(Res.string.ios_new_group))
                         }
                         OutlinedButton(onClick = { showJoinGroup = true }) {
                             Icon(Icons.Outlined.Link, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Join via Invite Code")
+                            Text(stringResource(Res.string.dsync_join_via_invite_code))
                         }
                         OutlinedButton(onClick = { refreshTick++ }) {
                             Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Refresh")
+                            Text(stringResource(Res.string.ios_refresh))
                         }
                         OutlinedButton(
                             onClick = {
@@ -546,19 +553,19 @@ fun DesktopCloudSyncTab(
                                     withContext(Dispatchers.IO) { runCatching { api.logout() } }
                                     session = null
                                     groups = emptyList()
-                                    statusMessage = "Signed out."
+                                    statusMessage = getString(Res.string.ios_signed_out)
                                     onServersChanged()
                                 }
                             },
                         ) {
                             Icon(Icons.Outlined.Logout, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Sign Out")
+                            Text(stringResource(Res.string.ios_sign_out))
                         }
                     }
                 }
 
-                item { PixelSectionLabel(title = "Your Sync Groups", trailing = groups.size.toString()) }
+                item { PixelSectionLabel(title = stringResource(Res.string.ios_your_sync_groups), trailing = groups.size.toString()) }
 
                 if (groups.isEmpty() && busyMessage == null) {
                     item {
@@ -568,7 +575,7 @@ fun DesktopCloudSyncTab(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Text(
-                                text = "No sync groups yet. Create a new group or join a friend's group using their invite code.",
+                                text = stringResource(Res.string.dsync_no_sync_groups_yet_create_a),
                                 modifier = Modifier.padding(16.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -592,8 +599,8 @@ fun DesktopCloudSyncTab(
                                     Column(Modifier.weight(1f)) {
                                         Text(group.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         Text(
-                                            text = "${group.software.uppercase()} · World rev #${group.world.revision} · Role: ${group.role}" +
-                                                if (group.host.active) " · Hosted by ${group.host.username ?: "member"}" else "",
+                                            text = stringResource(Res.string.dsync_world_rev_role, group.software.uppercase(), group.world.revision.toString(), group.role) +
+                                                if (group.host.active) stringResource(Res.string.dsync_hosted_by_suffix, group.host.username ?: stringResource(Res.string.dsync_member)) else "",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (group.host.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -604,11 +611,11 @@ fun DesktopCloudSyncTab(
                                             IconButton(
                                                 onClick = {
                                                     clipboard.setText(AnnotatedString(group.inviteCode))
-                                                    statusMessage = "Copied invite code ${group.inviteCode}"
+                                                    statusMessage = strDsyncCopiedInviteCode.formatArgs(group.inviteCode)
                                                 },
                                                 modifier = Modifier.size(26.dp),
                                             ) {
-                                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy invite code", modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.ios_copy_invite_code), modifier = Modifier.size(14.dp))
                                             }
                                         }
                                     }
@@ -631,19 +638,19 @@ fun DesktopCloudSyncTab(
                                                     scope.launch {
                                                         val res = withContext(Dispatchers.IO) { runCatching { api.keepAliveWorld(group.id) } }
                                                         res.onSuccess {
-                                                            statusMessage = "Extended cloud world retention for ${group.name}."
+                                                            statusMessage = getString(Res.string.dsync_extended_cloud_world_retention_for, group.name.toString())
                                                             refreshTick++
                                                         }.onFailure { errorMessage = it.message }
                                                     }
                                                 },
-                                            ) { Text("Keep Alive") }
+                                            ) { Text(stringResource(Res.string.ios_keep_alive)) }
                                         }
                                     }
                                 }
 
                                 if (linkedServer != null && activeLink != null) {
                                     Text(
-                                        text = "Linked to local server: ${linkedServer.name} (local rev #${activeLink.localWorldRevision})",
+                                        text = stringResource(Res.string.dsync_linked_to_local_server_local_rev, linkedServer.name.toString(), activeLink.localWorldRevision),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
@@ -661,7 +668,7 @@ fun DesktopCloudSyncTab(
                                                     refreshTick++
                                                     onServersChanged()
                                                 },
-                                                label = { Text(if (mins == 0) "On stop only" else "${mins}m") },
+                                                label = { Text(if (mins == 0) stringResource(Res.string.sset_sync_on_stop_only) else "${mins}m") },
                                             )
                                         }
                                     }
@@ -672,27 +679,27 @@ fun DesktopCloudSyncTab(
                                         Button(onClick = { pullGroupIntoServer(group, linkedServer) }, enabled = busyMessage == null) {
                                             Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Pull World & Mods")
+                                            Text(stringResource(Res.string.dsync_pull_world_mods))
                                         }
                                         OutlinedButton(onClick = { pushServerToGroup(group, linkedServer) }, enabled = busyMessage == null) {
                                             Icon(Icons.Outlined.CloudUpload, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Push World & Mods")
+                                            Text(stringResource(Res.string.dsync_push_world_mods))
                                         }
                                         OutlinedButton(
                                             onClick = {
                                                 store.removeLinkForServer(linkedServer.id)
-                                                statusMessage = "Unlinked ${linkedServer.name}."
+                                                statusMessage = strDsyncUnlinked.formatArgs(linkedServer.name.toString())
                                                 refreshTick++
                                                 onServersChanged()
                                             },
-                                        ) { Text("Unlink") }
+                                        ) { Text(stringResource(Res.string.dsync_unlink)) }
                                     }
                                 } else {
                                     OutlinedButton(onClick = { linkTargetGroup = group }, enabled = servers.isNotEmpty()) {
                                         Icon(Icons.Outlined.Link, null, Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(if (servers.isEmpty()) "Create a local server first" else "Link to a Local Server")
+                                        Text(if (servers.isEmpty()) stringResource(Res.string.dsync_create_a_local_server_first) else stringResource(Res.string.dsync_link_to_a_local_server))
                                     }
                                 }
 
@@ -706,17 +713,17 @@ fun DesktopCloudSyncTab(
                                     OutlinedButton(onClick = { openMembers(group) }) {
                                         Icon(Icons.Outlined.Groups, null, Modifier.size(16.dp))
                                         Spacer(Modifier.width(5.dp))
-                                        Text("Members")
+                                        Text(stringResource(Res.string.ios_members))
                                     }
                                     if (isOwner) {
                                         OutlinedButton(
                                             onClick = {
                                                 scope.launch {
-                                                    busyMessage = "Rotating invite code…"
+                                                    busyMessage = getString(Res.string.ios_rotating_invite_code)
                                                     val res = withContext(Dispatchers.IO) { runCatching { api.rotateInvite(group.id) } }
                                                     busyMessage = null
                                                     res.onSuccess { code ->
-                                                        statusMessage = "New invite code for ${group.name}: $code"
+                                                        statusMessage = getString(Res.string.dsync_new_invite_code_for, group.name.toString(), code)
                                                         refreshTick++
                                                     }.onFailure { errorMessage = it.message }
                                                 }
@@ -724,7 +731,7 @@ fun DesktopCloudSyncTab(
                                         ) {
                                             Icon(Icons.Outlined.VpnKey, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Rotate Invite")
+                                            Text(stringResource(Res.string.dsync_rotate_invite))
                                         }
                                         OutlinedButton(
                                             onClick = { confirmLeaveOrDelete = group to true },
@@ -732,7 +739,7 @@ fun DesktopCloudSyncTab(
                                         ) {
                                             Icon(Icons.Outlined.Delete, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Delete Group")
+                                            Text(stringResource(Res.string.dsync_delete_group))
                                         }
                                     } else {
                                         OutlinedButton(
@@ -741,7 +748,7 @@ fun DesktopCloudSyncTab(
                                         ) {
                                             Icon(Icons.Outlined.ExitToApp, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(5.dp))
-                                            Text("Leave Group")
+                                            Text(stringResource(Res.string.dsync_leave_group))
                                         }
                                     }
                                 }
@@ -759,13 +766,13 @@ fun DesktopCloudSyncTab(
         AlertDialog(
             onDismissRequest = { showCreateGroup = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Create Sync Group") },
+            title = { Text(stringResource(Res.string.ios_create_sync_group)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("Group Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text(stringResource(Res.string.ios_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = isTml, onClick = { isTml = true }, label = { Text("tModLoader") })
-                        FilterChip(selected = !isTml, onClick = { isTml = false }, label = { Text("Terraria") })
+                        FilterChip(selected = !isTml, onClick = { isTml = false }, label = { Text(stringResource(Res.string.card_software_terraria)) })
                     }
                 }
             },
@@ -774,21 +781,21 @@ fun DesktopCloudSyncTab(
                     onClick = {
                         showCreateGroup = false
                         scope.launch {
-                            busyMessage = "Creating group…"
+                            busyMessage = getString(Res.string.ios_creating_group)
                             val res = withContext(Dispatchers.IO) {
                                 runCatching { api.createGroup(groupName.trim(), if (isTml) "tmodloader" else "terraria", null) }
                             }
                             busyMessage = null
                             res.onSuccess {
-                                statusMessage = "Created group '${it.name}' (invite: ${it.inviteCode})."
+                                statusMessage = getString(Res.string.dsync_created_group_invite, it.name.toString(), it.inviteCode)
                                 refreshTick++
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     enabled = groupName.isNotBlank(),
-                ) { Text("Create") }
+                ) { Text(stringResource(Res.string.nav_create)) }
             },
-            dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -797,28 +804,28 @@ fun DesktopCloudSyncTab(
         AlertDialog(
             onDismissRequest = { showJoinGroup = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Join Sync Group") },
+            title = { Text(stringResource(Res.string.ios_join_sync_group)) },
             text = {
-                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Invite Code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text(stringResource(Res.string.dsync_invite_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showJoinGroup = false
                         scope.launch {
-                            busyMessage = "Joining group…"
+                            busyMessage = getString(Res.string.ios_joining_group)
                             val res = withContext(Dispatchers.IO) { runCatching { api.joinGroup(code.trim()) } }
                             busyMessage = null
                             res.onSuccess {
-                                statusMessage = "Joined '${it.name}'!"
+                                statusMessage = getString(Res.string.dsync_joined, it.name.toString())
                                 refreshTick++
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     enabled = code.isNotBlank(),
-                ) { Text("Join") }
+                ) { Text(stringResource(Res.string.ios_join)) }
             },
-            dismissButton = { TextButton(onClick = { showJoinGroup = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showJoinGroup = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -826,7 +833,7 @@ fun DesktopCloudSyncTab(
         AlertDialog(
             onDismissRequest = { linkTargetGroup = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Link '${group.name}' to a Server") },
+            title = { Text(stringResource(Res.string.dsync_link_to_a_server, group.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     servers.forEach { srv ->
@@ -834,7 +841,7 @@ fun DesktopCloudSyncTab(
                             onClick = {
                                 store.saveLink(ServerSyncLink(serverId = srv.id, groupId = group.id, groupName = group.name))
                                 linkTargetGroup = null
-                                statusMessage = "Linked ${srv.name} to ${group.name}."
+                                statusMessage = strIosLinkedTo.formatArgs(srv.name.toString(), group.name.toString())
                                 refreshTick++
                                 onServersChanged()
                             },
@@ -850,7 +857,7 @@ fun DesktopCloudSyncTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -859,11 +866,11 @@ fun DesktopCloudSyncTab(
         AlertDialog(
             onDismissRequest = { membersGroup = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Members · ${grp.name}") },
+            title = { Text(stringResource(Res.string.dsync_members, grp.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (grp.members.isEmpty()) {
-                        Text("No member details returned.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(Res.string.dsync_no_member_details_returned), style = MaterialTheme.typography.bodySmall)
                     } else {
                         grp.members.forEach { member ->
                             val canRemove = isOwner && member.id != session?.user?.id
@@ -878,13 +885,13 @@ fun DesktopCloudSyncTab(
                                             scope.launch {
                                                 val res = withContext(Dispatchers.IO) { runCatching { api.removeMember(grp.id, member.id) } }
                                                 res.onSuccess {
-                                                    statusMessage = "Removed @${member.username}."
+                                                    statusMessage = getString(Res.string.dsync_removed, member.username.toString())
                                                     openMembers(grp)
                                                 }.onFailure { errorMessage = it.message }
                                             }
                                         },
                                     ) {
-                                        Icon(Icons.Outlined.PersonRemove, contentDescription = "Remove member", tint = DangerRed)
+                                        Icon(Icons.Outlined.PersonRemove, contentDescription = stringResource(Res.string.ios_remove_member), tint = DangerRed)
                                     }
                                 }
                             }
@@ -892,7 +899,7 @@ fun DesktopCloudSyncTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -900,11 +907,11 @@ fun DesktopCloudSyncTab(
         AlertDialog(
             onDismissRequest = { confirmLeaveOrDelete = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text(if (isDelete) "Delete '${grp.name}'?" else "Leave '${grp.name}'?") },
+            title = { Text(if (isDelete) stringResource(Res.string.dsync_delete, grp.name.toString()) else stringResource(Res.string.dsync_leave, grp.name.toString())) },
             text = {
                 Text(
-                    if (isDelete) "This permanently deletes the cloud group and its stored world/mods for all members. Local worlds on your PC are kept."
-                    else "You will lose access to this shared group until invited again. Local worlds on your PC are kept.",
+                    if (isDelete) stringResource(Res.string.dsync_this_permanently_deletes_the_cloud_group)
+                    else stringResource(Res.string.dsync_you_will_lose_access_to_this),
                 )
             },
             confirmButton = {
@@ -912,7 +919,7 @@ fun DesktopCloudSyncTab(
                     onClick = {
                         confirmLeaveOrDelete = null
                         scope.launch {
-                            busyMessage = if (isDelete) "Deleting group…" else "Leaving group…"
+                            busyMessage = if (isDelete) getString(Res.string.ios_deleting_group) else getString(Res.string.ios_leaving_group)
                             val res = withContext(Dispatchers.IO) {
                                 runCatching {
                                     if (isDelete) api.deleteGroup(grp.id) else api.leaveGroup(grp.id)
@@ -921,16 +928,16 @@ fun DesktopCloudSyncTab(
                             }
                             busyMessage = null
                             res.onSuccess {
-                                statusMessage = if (isDelete) "Deleted ${grp.name}." else "Left ${grp.name}."
+                                statusMessage = if (isDelete) getString(Res.string.ios_deleted, grp.name.toString()) else getString(Res.string.ios_left, grp.name.toString())
                                 refreshTick++
                                 onServersChanged()
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                ) { Text(if (isDelete) "Delete" else "Leave") }
+                ) { Text(if (isDelete) stringResource(Res.string.files_action_delete) else stringResource(Res.string.ios_leave)) }
             },
-            dismissButton = { TextButton(onClick = { confirmLeaveOrDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmLeaveOrDelete = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -949,8 +956,11 @@ private fun openExternalBrowser(url: String) {
     ProcessBuilder(cmd).start()
 }
 
-private suspend fun awaitDesktopDiscordCallback(onOpenBrowser: (Int) -> Unit): String =
-    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+private suspend fun awaitDesktopDiscordCallback(onOpenBrowser: (Int) -> Unit): String {
+    val timeoutMessage = getString(Res.string.dsync_discord_timeout)
+    val successTitle = getString(Res.string.dsync_browser_signed_in_title)
+    val successBody = getString(Res.string.dsync_browser_signed_in_body)
+    return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
         val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).apply {
             soTimeout = 180_000
         }
@@ -978,7 +988,7 @@ private suspend fun awaitDesktopDiscordCallback(onOpenBrowser: (Int) -> Unit): S
 
                             val ok = path.startsWith("/callback") && code != null
                             val html = if (ok) {
-                                "<!doctype html><html><body style='font-family:sans-serif;background:#0d1016;color:#eef2f7;padding:40px;text-align:center'><h2>Signed in to tML Pocket Hoster!</h2><p>You can close this browser tab and return to the app.</p></body></html>"
+                                "<!doctype html><html><body style='font-family:sans-serif;background:#0d1016;color:#eef2f7;padding:40px;text-align:center'><h2>$successTitle</h2><p>$successBody</p></body></html>"
                             } else {
                                 "<!doctype html><html><body>Not found</body></html>"
                             }
@@ -1000,9 +1010,10 @@ private suspend fun awaitDesktopDiscordCallback(onOpenBrowser: (Int) -> Unit): S
                 }
             } catch (err: Throwable) {
                 if (cont.isActive) {
-                    cont.resumeWith(Result.failure(IllegalStateException("Discord sign-in timed out or failed (${err.message}). You can paste the code manually instead.")))
+                    cont.resumeWith(Result.failure(IllegalStateException(timeoutMessage.formatArgs(err.message))))
                 }
             }
         }, "discord-oauth-loopback").apply { isDaemon = true }
         worker.start()
     }
+}

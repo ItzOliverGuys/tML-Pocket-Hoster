@@ -75,6 +75,8 @@ import com.tml.pockethoster.ui.theme.AppThemeStyle
 import com.tml.pockethoster.ui.theme.GlassAccentPreset
 import com.tml.pockethoster.ui.theme.UiSectionLabel
 import com.tml.pockethoster.ui.theme.UiTokens
+import com.tml.pockethoster.ui.theme.displayLabel
+import com.tml.pockethoster.ui.theme.displayDescription
 
 @Composable
 fun SettingsScreen(
@@ -101,10 +103,10 @@ fun SettingsScreen(
                     IconButton(onClick = close) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                    ToolHeading("Appearance", R.drawable.pixel_leaf, Modifier.weight(1f))
+                    ToolHeading(stringResource(R.string.settings_appearance), R.drawable.pixel_leaf, Modifier.weight(1f))
                 }
             }
-            item { WorldBanner(appearance.style.label, "${appearance.mode.label}  ·  ${appearance.accent.label}", WorldCover.BLOSSOM) }
+            item { WorldBanner(appearance.style.displayLabel(), "${appearance.mode.displayLabel()}  ·  ${appearance.accent.displayLabel()}", WorldCover.BLOSSOM) }
             item { AppearanceCard(appearance, onAppearanceChange) }
         }
         return
@@ -134,18 +136,18 @@ fun SettingsScreen(
                 )
             }
 
-            item { UiSectionLabel(title = "Preferences") }
+            item { UiSectionLabel(title = stringResource(R.string.settings_preferences)) }
             item {
-                SettingsNavCard(R.drawable.pixel_leaf, "Appearance",
-                    "${appearance.style.label}  ·  ${appearance.mode.label}  ·  ${appearance.accent.label}") { showAppearance = true }
+                SettingsNavCard(R.drawable.pixel_leaf, stringResource(R.string.settings_appearance),
+                    "${appearance.style.displayLabel()}  ·  ${appearance.mode.displayLabel()}  ·  ${appearance.accent.displayLabel()}") { showAppearance = true }
             }
-            item { UiSectionLabel(title = "Hosting") }
+            item { UiSectionLabel(title = stringResource(R.string.settings_hosting)) }
 
             item {
                 SettingsNavCard(
                     icon = R.drawable.pixel_chest,
                     title = stringResource(R.string.installations_title),
-                    subtitle = "Linux, runtimes and server software",
+                    subtitle = stringResource(R.string.settings_linux_runtimes_and_server_software),
                     onClick = onOpenInstallations,
                 )
             }
@@ -153,15 +155,15 @@ fun SettingsScreen(
             item {
                 SettingsNavCard(
                     icon = R.drawable.pixel_cloud,
-                    title = "Shared Servers",
-                    subtitle = account?.let { "Signed in as @$it" } ?: "Friend access and world sync",
+                    title = stringResource(R.string.cloud_shared_servers),
+                    subtitle = account?.let { stringResource(R.string.cloud_signed_in_as, it) } ?: stringResource(R.string.settings_friend_access_and_world_sync),
                     onClick = onOpenCloudSync,
                 )
             }
 
             item { BackgroundAccessCard() }
 
-            item { UiSectionLabel(title = "Community & About") }
+            item { UiSectionLabel(title = stringResource(R.string.settings_community_about)) }
 
             item { CommunityAndSupportCard() }
 
@@ -197,7 +199,7 @@ private fun AppearanceCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Theme & Backdrop",
+                    text = stringResource(R.string.settings_theme_backdrop),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -208,9 +210,9 @@ private fun AppearanceCard(
                 ) {
                     Text(
                         text = when {
-                            appearance.style == AppThemeStyle.PIXEL -> "Pixel"
-                            RustBackdropBridge.isAvailable -> "Rust GLES3"
-                            else -> "Static"
+                            appearance.style == AppThemeStyle.PIXEL -> stringResource(R.string.settings_pixel)
+                            RustBackdropBridge.isAvailable -> stringResource(R.string.settings_rust_gles3)
+                            else -> stringResource(R.string.settings_static)
                         },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelSmall,
@@ -222,7 +224,7 @@ private fun AppearanceCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "Visual Style",
+                text = stringResource(R.string.settings_visual_style),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -232,12 +234,12 @@ private fun AppearanceCard(
                     FilterChip(
                         selected = appearance.style == style,
                         onClick = { onAppearanceChange(appearance.copy(style = style)) },
-                        label = { Text(style.label) },
+                        label = { Text(style.displayLabel()) },
                     )
                 }
             }
             Text(
-                text = appearance.style.description,
+                text = appearance.style.displayDescription(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,7 +260,7 @@ private fun AppearanceCard(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Color Mode",
+                text = stringResource(R.string.settings_color_mode),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -268,14 +270,14 @@ private fun AppearanceCard(
                     FilterChip(
                         selected = appearance.mode == mode,
                         onClick = { onAppearanceChange(appearance.copy(mode = mode)) },
-                        label = { Text(mode.label) },
+                        label = { Text(mode.displayLabel()) },
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Accent",
+                text = stringResource(R.string.settings_accent),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -314,7 +316,7 @@ private fun AppearanceCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = preset.label,
+                                text = preset.displayLabel(),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )
@@ -333,7 +335,7 @@ private fun AppearanceCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Glass Transparency",
+                        text = stringResource(R.string.settings_glass_transparency),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -357,12 +359,12 @@ private fun AppearanceCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Liquid Flow Speed",
+                            text = stringResource(R.string.settings_liquid_flow_speed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = if (appearance.flowSpeed == 0) "Static (0%)" else "${appearance.flowSpeed}%",
+                            text = if (appearance.flowSpeed == 0) stringResource(R.string.settings_static_0) else "${appearance.flowSpeed}%",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                         )

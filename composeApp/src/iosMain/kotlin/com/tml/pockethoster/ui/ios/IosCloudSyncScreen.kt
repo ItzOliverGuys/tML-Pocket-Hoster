@@ -81,6 +81,10 @@ import com.tml.pockethoster.ui.app.readableDialogContainerColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import com.tml.pockethoster.ui.formatArgs
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -96,6 +100,14 @@ fun IosCloudSyncScreen(
     pendingAuthCode: String? = null,
     onConsumeAuthCode: () -> Unit = {},
 ) {
+    val strIosCopied = stringResource(Res.string.ios_copied)
+    val strIosSavedSyncServerUrl = stringResource(Res.string.ios_saved_sync_server_url)
+    val strIosResetToDefaultSyncServer = stringResource(Res.string.ios_reset_to_default_sync_server)
+    val strIosCouldNotOpenSafariForDiscord = stringResource(Res.string.ios_could_not_open_safari_for_discord)
+    val strIosInviteCode = stringResource(Res.string.ios_invite_code)
+    val strIosServerIp = stringResource(Res.string.ios_server_ip)
+    val strIosLinkedTo = stringResource(Res.string.ios_linked_to)
+    val strIosUnlinkedServerFrom = stringResource(Res.string.ios_unlinked_server_from)
     val wide = LocalIsWideLayout.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -143,7 +155,7 @@ fun IosCloudSyncScreen(
     LaunchedEffect(pendingAuthCode) {
         val code = pendingAuthCode?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
         onConsumeAuthCode()
-        busyMessage = "Completing Discord sign-in…"
+        busyMessage = getString(Res.string.ios_completing_discord_sign_in)
         errorMessage = null
         statusMessage = null
         val res = withContext(Dispatchers.Default) {
@@ -154,11 +166,11 @@ fun IosCloudSyncScreen(
             session = signedIn
             manualLoginCode = ""
             showManualCodeBox = false
-            statusMessage = "Signed in as @${signedIn.user.username}."
+            statusMessage = getString(Res.string.ios_signed_in_as, signedIn.user.username.toString())
             refreshTick++
             onServersChanged()
         }.onFailure { err ->
-            errorMessage = err.message ?: "Discord sign-in failed."
+            errorMessage = err.message ?: getString(Res.string.ios_discord_sign_in_failed)
         }
     }
 
@@ -168,34 +180,34 @@ fun IosCloudSyncScreen(
             groups = emptyList()
             return@LaunchedEffect
         }
-        busyMessage = "Loading shared servers…"
+        busyMessage = getString(Res.string.ios_loading_shared_servers)
         val res = withContext(Dispatchers.Default) { runCatching { api.listGroups() } }
         busyMessage = null
         res.onSuccess { groups = it }
             .onFailure {
                 session = store.loadSession()
-                errorMessage = it.message ?: "Failed to load shared servers."
+                errorMessage = it.message ?: getString(Res.string.ios_failed_to_load_shared_servers)
             }
     }
 
     fun copyText(label: String, text: String) {
         clipboard.setText(AnnotatedString(text))
-        statusMessage = "Copied $label."
+        statusMessage = strIosCopied.formatArgs(label)
     }
 
     fun openMembers(group: SyncGroup) {
         scope.launch {
-            busyMessage = "Loading members of ${group.name}…"
+            busyMessage = getString(Res.string.ios_loading_members_of, group.name.toString())
             val res = withContext(Dispatchers.Default) { runCatching { api.getGroup(group.id) } }
             busyMessage = null
             res.onSuccess { membersGroup = it }
-                .onFailure { errorMessage = it.message ?: "Failed to load group details." }
+                .onFailure { errorMessage = it.message ?: getString(Res.string.ios_failed_to_load_group_details) }
         }
     }
 
     fun pullGroup(group: SyncGroup, server: ServerConfig) {
         scope.launch {
-            busyMessage = "Pulling world from ${group.name}…"
+            busyMessage = getString(Res.string.ios_pulling_world_from, group.name.toString())
             errorMessage = null
             statusMessage = null
             val res = withContext(Dispatchers.Default) {
@@ -206,13 +218,13 @@ fun IosCloudSyncScreen(
                 statusMessage = it
                 refreshTick++
                 onServersChanged()
-            }.onFailure { errorMessage = it.message ?: "Pull failed." }
+            }.onFailure { errorMessage = it.message ?: getString(Res.string.ios_pull_failed) }
         }
     }
 
     fun pushGroup(group: SyncGroup, server: ServerConfig) {
         scope.launch {
-            busyMessage = "Uploading ${server.name} to ${group.name}…"
+            busyMessage = getString(Res.string.ios_uploading_to, server.name.toString(), group.name.toString())
             errorMessage = null
             statusMessage = null
             val res = withContext(Dispatchers.Default) {
@@ -223,7 +235,7 @@ fun IosCloudSyncScreen(
                 statusMessage = it
                 refreshTick++
                 onServersChanged()
-            }.onFailure { errorMessage = it.message ?: "Upload failed." }
+            }.onFailure { errorMessage = it.message ?: getString(Res.string.ios_upload_failed) }
         }
     }
 
@@ -235,9 +247,9 @@ fun IosCloudSyncScreen(
         ) {
             item {
                 WorldBannerCard(
-                    title = "Shared Servers",
-                    detail = session?.let { "Signed in as @${it.user.username} · Auto-sync on Start/Stop" }
-                        ?: "Share one world across iPhone, Android & PC — one host at a time",
+                    title = stringResource(Res.string.ios_shared_servers),
+                    detail = session?.let { stringResource(Res.string.ios_signed_in_as_auto_sync_on, it.user.username.toString()) }
+                        ?: stringResource(Res.string.ios_share_one_world_across_iphone_android),
                     cover = WorldCoverId.SKY,
                 )
             }
@@ -292,7 +304,7 @@ fun IosCloudSyncScreen(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text("Sync Server URL") },
+                                label = { Text(stringResource(Res.string.ios_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -301,19 +313,19 @@ fun IosCloudSyncScreen(
                                     onClick = {
                                         serverUrl = store.setServerUrl(serverUrl)
                                         authConfigVersion++
-                                        statusMessage = "Saved sync server URL."
+                                        statusMessage = strIosSavedSyncServerUrl
                                     },
                                     enabled = busyMessage == null,
-                                ) { Text("Save URL") }
+                                ) { Text(stringResource(Res.string.ios_save_url)) }
                                 if (serverUrl != DEFAULT_SYNC_SERVER_URL) {
                                     TextButton(
                                         onClick = {
                                             serverUrl = store.setServerUrl(DEFAULT_SYNC_SERVER_URL)
                                             authConfigVersion++
-                                            statusMessage = "Reset to default sync server."
+                                            statusMessage = strIosResetToDefaultSyncServer
                                         },
                                         enabled = busyMessage == null,
-                                    ) { Text("Reset Default") }
+                                    ) { Text(stringResource(Res.string.ios_reset_default)) }
                                 }
                             }
 
@@ -328,35 +340,35 @@ fun IosCloudSyncScreen(
                                             uriHandler.openUri(url)
                                             showManualCodeBox = true
                                         }.onFailure {
-                                            errorMessage = "Could not open Safari for Discord sign-in."
+                                            errorMessage = strIosCouldNotOpenSafariForDiscord
                                         }
                                     },
                                     enabled = busyMessage == null,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Sign in with Discord")
+                                    Text(stringResource(Res.string.ios_sign_in_with_discord))
                                 }
                                 val ageNote = if (authConfig.minDiscordAccountAgeDays > 0) {
-                                    "${authConfig.minDiscordAccountAgeDays}+ day Discord account"
+                                    stringResource(Res.string.ios_day_discord_account, authConfig.minDiscordAccountAgeDays)
                                 } else {
-                                    "1 account per Discord"
+                                    stringResource(Res.string.ios_t_1_account_per_discord)
                                 }
-                                val guildNote = if (authConfig.requireGuild) " · TMLP server member" else ""
+                                val guildNote = if (authConfig.requireGuild) stringResource(Res.string.ios_tmlp_server_member) else ""
                                 Text(
-                                    "Verified via Discord ($ageNote$guildNote) to prevent spam & storage abuse.",
+                                    stringResource(Res.string.ios_verified_via_discord_to_prevent_spam, ageNote, guildNote),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { showManualCodeBox = !showManualCodeBox }) {
-                                        Text(if (showManualCodeBox) "Hide Sign-In Code" else "Paste Sign-In Code")
+                                        Text(if (showManualCodeBox) stringResource(Res.string.ios_hide_sign_in_code) else stringResource(Res.string.ios_paste_sign_in_code))
                                     }
                                     if (authConfig.passwordLoginEnabled) {
                                         TextButton(onClick = {
                                             showPasswordLogin = !showPasswordLogin
                                             if (!authConfig.passwordRegisterEnabled) authRegisterMode = false
                                         }) {
-                                            Text(if (showPasswordLogin) "Hide Password" else "Existing Password")
+                                            Text(if (showPasswordLogin) stringResource(Res.string.ios_hide_password) else stringResource(Res.string.ios_existing_password))
                                         }
                                     }
                                 }
@@ -365,14 +377,14 @@ fun IosCloudSyncScreen(
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text("One-time Discord Sign-In Code") },
+                                        label = { Text(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     OutlinedButton(
                                         onClick = {
                                             scope.launch {
-                                                busyMessage = "Completing Discord sign-in…"
+                                                busyMessage = getString(Res.string.ios_completing_discord_sign_in)
                                                 errorMessage = null
                                                 val res = withContext(Dispatchers.Default) {
                                                     runCatching {
@@ -385,18 +397,18 @@ fun IosCloudSyncScreen(
                                                     session = it
                                                     manualLoginCode = ""
                                                     showManualCodeBox = false
-                                                    statusMessage = "Signed in as @${it.user.username}."
+                                                    statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
                                                     refreshTick++
                                                     onServersChanged()
                                                 }.onFailure {
-                                                    errorMessage = it.message ?: "Invalid or expired sign-in code."
+                                                    errorMessage = it.message ?: getString(Res.string.ios_invalid_or_expired_sign_in_code)
                                                 }
                                             }
                                         },
                                         enabled = manualLoginCode.isNotBlank() && busyMessage == null,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Complete Discord Sign-In")
+                                        Text(stringResource(Res.string.ios_complete_discord_sign_in))
                                     }
                                 }
                             }
@@ -409,21 +421,21 @@ fun IosCloudSyncScreen(
                                 if (authConfig.discordEnabled) HorizontalDivider()
                                 if (authConfig.passwordRegisterEnabled) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text("Sign In") })
-                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text("Create Account") })
+                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text(stringResource(Res.string.ios_sign_in)) })
+                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text(stringResource(Res.string.ios_create_account)) })
                                     }
                                 }
                                 OutlinedTextField(
                                     value = username,
                                     onValueChange = { username = it },
-                                    label = { Text("Username") },
+                                    label = { Text(stringResource(Res.string.ios_username)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 OutlinedTextField(
                                     value = password,
                                     onValueChange = { password = it },
-                                    label = { Text("Password (min 8 chars)") },
+                                    label = { Text(stringResource(Res.string.ios_password_min_8_chars)) },
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
                                     modifier = Modifier.fillMaxWidth(),
@@ -432,7 +444,7 @@ fun IosCloudSyncScreen(
                                     onClick = {
                                         scope.launch {
                                             val register = authRegisterMode && authConfig.passwordRegisterEnabled
-                                            busyMessage = if (register) "Creating account…" else "Signing in…"
+                                            busyMessage = if (register) getString(Res.string.ios_creating_account) else getString(Res.string.ios_signing_in)
                                             errorMessage = null
                                             val res = withContext(Dispatchers.Default) {
                                                 runCatching {
@@ -445,18 +457,18 @@ fun IosCloudSyncScreen(
                                             res.onSuccess {
                                                 session = it
                                                 password = ""
-                                                statusMessage = "Signed in as @${it.user.username}."
+                                                statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
                                                 refreshTick++
                                                 onServersChanged()
                                             }.onFailure {
-                                                errorMessage = it.message ?: "Authentication failed."
+                                                errorMessage = it.message ?: getString(Res.string.ios_authentication_failed)
                                             }
                                         }
                                     },
                                     enabled = username.trim().length >= 3 && password.length >= 8 && busyMessage == null,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) "Create Free Account" else "Sign In")
+                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) stringResource(Res.string.ios_create_free_account) else stringResource(Res.string.ios_sign_in))
                                 }
                             }
                         }
@@ -472,17 +484,17 @@ fun IosCloudSyncScreen(
                         Button(onClick = { showCreateGroup = true }) {
                             Icon(Icons.Outlined.GroupAdd, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("New Group")
+                            Text(stringResource(Res.string.ios_new_group))
                         }
                         OutlinedButton(onClick = { showJoinGroup = true }) {
                             Icon(Icons.Outlined.Link, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Join Code")
+                            Text(stringResource(Res.string.ios_join_code))
                         }
                         OutlinedButton(onClick = { refreshTick++ }) {
                             Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Refresh")
+                            Text(stringResource(Res.string.ios_refresh))
                         }
                         OutlinedButton(
                             onClick = {
@@ -490,19 +502,19 @@ fun IosCloudSyncScreen(
                                     withContext(Dispatchers.Default) { runCatching { api.logout() } }
                                     session = null
                                     groups = emptyList()
-                                    statusMessage = "Signed out."
+                                    statusMessage = getString(Res.string.ios_signed_out)
                                     onServersChanged()
                                 }
                             },
                         ) {
                             Icon(Icons.AutoMirrored.Outlined.Logout, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Sign Out")
+                            Text(stringResource(Res.string.ios_sign_out))
                         }
                     }
                 }
 
-                item { PixelSectionLabel(title = "Your Sync Groups", trailing = groups.size.toString()) }
+                item { PixelSectionLabel(title = stringResource(Res.string.ios_your_sync_groups), trailing = groups.size.toString()) }
 
                 if (groups.isEmpty() && busyMessage == null) {
                     item {
@@ -512,7 +524,7 @@ fun IosCloudSyncScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Text(
-                                "No shared groups yet. Create a new group or join a friend's invite code, then link one of your local servers.",
+                                stringResource(Res.string.ios_no_shared_groups_yet_create_a),
                                 modifier = Modifier.padding(16.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -545,10 +557,10 @@ fun IosCloudSyncScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    val worldLabel = group.world.name ?: "No world yet"
+                                    val worldLabel = group.world.name ?: stringResource(Res.string.ios_no_world_yet)
                                     val sizeKb = group.world.sizeBytes / 1024L
                                     Text(
-                                        "$worldLabel · rev #${group.world.revision}" + if (sizeKb > 0) " (${sizeKb} KB)" else "",
+                                        stringResource(Res.string.ios_rev, worldLabel, group.world.revision.toString()) + if (sizeKb > 0) stringResource(Res.string.ios_kb, sizeKb) else "",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -568,10 +580,10 @@ fun IosCloudSyncScreen(
                                             fontWeight = FontWeight.Bold,
                                         )
                                         IconButton(
-                                            onClick = { copyText("invite code ${group.inviteCode}", group.inviteCode) },
+                                            onClick = { copyText(strIosInviteCode.formatArgs(group.inviteCode), group.inviteCode) },
                                             modifier = Modifier.size(26.dp),
                                         ) {
-                                            Icon(Icons.Outlined.ContentCopy, "Copy invite code", Modifier.size(15.dp))
+                                            Icon(Icons.Outlined.ContentCopy, stringResource(Res.string.ios_copy_invite_code), Modifier.size(15.dp))
                                         }
                                     }
                                 }
@@ -590,7 +602,7 @@ fun IosCloudSyncScreen(
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text(
-                                                "LIVE · Hosted by @${group.host.username ?: "member"}",
+                                                stringResource(Res.string.ios_live_hosted_by, group.host.username ?: stringResource(Res.string.dsync_member)),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
@@ -600,15 +612,15 @@ fun IosCloudSyncScreen(
                                             }
                                         }
                                         group.host.address?.let { addr ->
-                                            OutlinedButton(onClick = { copyText("server IP", addr) }) {
-                                                Text("Copy IP")
+                                            OutlinedButton(onClick = { copyText(strIosServerIp, addr) }) {
+                                                Text(stringResource(Res.string.ios_copy_ip))
                                             }
                                         }
                                     }
                                 }
                             } else {
                                 Text(
-                                    "Offline · Any member can start their linked server to host.",
+                                    stringResource(Res.string.ios_offline_any_member_can_start_their),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -635,18 +647,18 @@ fun IosCloudSyncScreen(
                                         TextButton(
                                             onClick = {
                                                 scope.launch {
-                                                    busyMessage = "Extending cloud backup…"
+                                                    busyMessage = getString(Res.string.ios_extending_cloud_backup)
                                                     val res = withContext(Dispatchers.Default) {
                                                         runCatching { api.keepAliveWorld(group.id) }
                                                     }
                                                     busyMessage = null
                                                     res.onSuccess {
-                                                        statusMessage = "Extended ${group.name} for another 30 days."
+                                                        statusMessage = getString(Res.string.ios_extended_for_another_30_days, group.name.toString())
                                                         refreshTick++
                                                     }.onFailure { errorMessage = it.message }
                                                 }
                                             },
-                                        ) { Text("Keep Alive") }
+                                        ) { Text(stringResource(Res.string.ios_keep_alive)) }
                                     }
                                 }
                             }
@@ -654,7 +666,7 @@ fun IosCloudSyncScreen(
                             // Linked server + auto-sync interval chips
                             if (linkedServer != null && link != null) {
                                 Text(
-                                    "Linked server: ${linkedServer.name}",
+                                    stringResource(Res.string.ios_linked_server, linkedServer.name.toString()),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -676,7 +688,7 @@ fun IosCloudSyncScreen(
                                                 links = store.loadAllLinks()
                                                 onServersChanged()
                                             },
-                                            label = { Text(if (mins == 0) "Stop only" else "${mins}m") },
+                                            label = { Text(if (mins == 0) stringResource(Res.string.ios_stop_only) else "${mins}m") },
                                         )
                                     }
                                 }
@@ -690,24 +702,24 @@ fun IosCloudSyncScreen(
                                 OutlinedButton(onClick = { linkTargetGroup = group }) {
                                     Icon(Icons.Outlined.Link, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(if (linkedServer == null) "Link Server" else "Change Server")
+                                    Text(if (linkedServer == null) stringResource(Res.string.ios_link_server) else stringResource(Res.string.ios_change_server))
                                 }
                                 if (linkedServer != null) {
                                     OutlinedButton(onClick = { pullGroup(group, linkedServer) }, enabled = busyMessage == null) {
                                         Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Pull World")
+                                        Text(stringResource(Res.string.ios_pull_world))
                                     }
                                     OutlinedButton(onClick = { pushGroup(group, linkedServer) }, enabled = busyMessage == null) {
                                         Icon(Icons.Outlined.CloudUpload, null, Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Push World")
+                                        Text(stringResource(Res.string.ios_push_world))
                                     }
                                 }
                                 OutlinedButton(onClick = { openMembers(group) }) {
                                     Icon(Icons.Outlined.Groups, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Members")
+                                    Text(stringResource(Res.string.ios_members))
                                 }
                                 TextButton(
                                     onClick = { confirmLeaveOrDelete = group to isOwner },
@@ -719,7 +731,7 @@ fun IosCloudSyncScreen(
                                         Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Text(if (isOwner) "Delete" else "Leave")
+                                    Text(if (isOwner) stringResource(Res.string.files_action_delete) else stringResource(Res.string.ios_leave))
                                 }
                             }
                         }
@@ -735,11 +747,11 @@ fun IosCloudSyncScreen(
         AlertDialog(
             onDismissRequest = { showCreateGroup = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Create Sync Group") },
+            title = { Text(stringResource(Res.string.ios_create_sync_group)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Group Name") }, singleLine = true)
-                    OutlinedTextField(value = worldName, onValueChange = { worldName = it }, label = { Text("World Name (optional)") }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(Res.string.ios_group_name)) }, singleLine = true)
+                    OutlinedTextField(value = worldName, onValueChange = { worldName = it }, label = { Text(stringResource(Res.string.ios_world_name_optional)) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -747,21 +759,21 @@ fun IosCloudSyncScreen(
                     onClick = {
                         showCreateGroup = false
                         scope.launch {
-                            busyMessage = "Creating group…"
+                            busyMessage = getString(Res.string.ios_creating_group)
                             val res = withContext(Dispatchers.Default) {
                                 runCatching { api.createGroup(name.trim(), software = "terraria", worldName = worldName.trim().ifEmpty { null }) }
                             }
                             busyMessage = null
                             res.onSuccess { grp ->
-                                copyText("invite code ${grp.inviteCode}", grp.inviteCode)
+                                copyText(getString(Res.string.ios_invite_code, grp.inviteCode), grp.inviteCode)
                                 refreshTick++
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     enabled = name.isNotBlank(),
-                ) { Text("Create") }
+                ) { Text(stringResource(Res.string.nav_create)) }
             },
-            dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -770,12 +782,12 @@ fun IosCloudSyncScreen(
         AlertDialog(
             onDismissRequest = { showJoinGroup = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Join Sync Group") },
+            title = { Text(stringResource(Res.string.ios_join_sync_group)) },
             text = {
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.uppercase() },
-                    label = { Text("8-Character Invite Code") },
+                    label = { Text(stringResource(Res.string.ios_t_8_character_invite_code)) },
                     singleLine = true,
                 )
             },
@@ -784,19 +796,19 @@ fun IosCloudSyncScreen(
                     onClick = {
                         showJoinGroup = false
                         scope.launch {
-                            busyMessage = "Joining group…"
+                            busyMessage = getString(Res.string.ios_joining_group)
                             val res = withContext(Dispatchers.Default) { runCatching { api.joinGroup(code.trim()) } }
                             busyMessage = null
                             res.onSuccess { grp ->
-                                statusMessage = "Joined ${grp.name}. Link a local server to start hosting!"
+                                statusMessage = getString(Res.string.ios_joined_link_a_local_server_to, grp.name.toString())
                                 refreshTick++
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     enabled = code.trim().length >= 6,
-                ) { Text("Join") }
+                ) { Text(stringResource(Res.string.ios_join)) }
             },
-            dismissButton = { TextButton(onClick = { showJoinGroup = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showJoinGroup = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -805,11 +817,11 @@ fun IosCloudSyncScreen(
         AlertDialog(
             onDismissRequest = { linkTargetGroup = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Link Server to ${grp.name}") },
+            title = { Text(stringResource(Res.string.ios_link_server_to, grp.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (servers.isEmpty()) {
-                        Text("Create a local server first on the Home tab, then link it here.")
+                        Text(stringResource(Res.string.ios_create_a_local_server_first_on))
                     } else {
                         servers.forEach { srv ->
                             val isCurrent = currentLink?.serverId == srv.id
@@ -826,13 +838,13 @@ fun IosCloudSyncScreen(
                                         ),
                                     )
                                     linkTargetGroup = null
-                                    statusMessage = "Linked ${srv.name} to ${grp.name}."
+                                    statusMessage = strIosLinkedTo.formatArgs(srv.name.toString(), grp.name.toString())
                                     refreshTick++
                                     onServersChanged()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(if (isCurrent) "${srv.name} (Linked)" else srv.name)
+                                Text(if (isCurrent) stringResource(Res.string.ios_linked, srv.name.toString()) else srv.name)
                             }
                         }
                     }
@@ -841,16 +853,16 @@ fun IosCloudSyncScreen(
                             onClick = {
                                 store.removeLinkForServer(currentLink.serverId)
                                 linkTargetGroup = null
-                                statusMessage = "Unlinked server from ${grp.name}."
+                                statusMessage = strIosUnlinkedServerFrom.formatArgs(grp.name.toString())
                                 refreshTick++
                                 onServersChanged()
                             },
                             colors = ButtonDefaults.textButtonColors(contentColor = DangerRed),
-                        ) { Text("Unlink Current Server") }
+                        ) { Text(stringResource(Res.string.ios_unlink_current_server)) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -859,13 +871,13 @@ fun IosCloudSyncScreen(
         AlertDialog(
             onDismissRequest = { membersGroup = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text("${grp.name} Members (${grp.members.size})") },
+            title = { Text(stringResource(Res.string.ios_members_2, grp.name.toString(), grp.members.size)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     grp.members.forEach { m ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                "@${m.username}" + if (m.role == "owner") " (Owner)" else "",
+                                "@${m.username}" + if (m.role == "owner") stringResource(Res.string.ios_owner) else "",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -873,7 +885,7 @@ fun IosCloudSyncScreen(
                                 IconButton(
                                     onClick = {
                                         scope.launch {
-                                            busyMessage = "Removing @${m.username}…"
+                                            busyMessage = getString(Res.string.ios_removing, m.username.toString())
                                             val res = withContext(Dispatchers.Default) {
                                                 runCatching { api.removeMember(grp.id, m.id); api.getGroup(grp.id) }
                                             }
@@ -883,7 +895,7 @@ fun IosCloudSyncScreen(
                                         }
                                     },
                                 ) {
-                                    Icon(Icons.Outlined.PersonRemove, "Remove member", tint = DangerRed)
+                                    Icon(Icons.Outlined.PersonRemove, stringResource(Res.string.ios_remove_member), tint = DangerRed)
                                 }
                             }
                         }
@@ -893,11 +905,11 @@ fun IosCloudSyncScreen(
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
-                                    busyMessage = "Rotating invite code…"
+                                    busyMessage = getString(Res.string.ios_rotating_invite_code)
                                     val res = withContext(Dispatchers.Default) { runCatching { api.rotateInvite(grp.id) } }
                                     busyMessage = null
                                     res.onSuccess { newCode ->
-                                        copyText("new invite code $newCode", newCode)
+                                        copyText(getString(Res.string.ios_new_invite_code, newCode), newCode)
                                         membersGroup = grp.copy(inviteCode = newCode)
                                         refreshTick++
                                     }.onFailure { errorMessage = it.message }
@@ -907,12 +919,12 @@ fun IosCloudSyncScreen(
                         ) {
                             Icon(Icons.Outlined.VpnKey, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Rotate Invite Code")
+                            Text(stringResource(Res.string.ios_rotate_invite_code))
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -920,11 +932,11 @@ fun IosCloudSyncScreen(
         AlertDialog(
             onDismissRequest = { confirmLeaveOrDelete = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text(if (isDelete) "Delete ${grp.name}?" else "Leave ${grp.name}?") },
+            title = { Text(if (isDelete) stringResource(Res.string.ftab_delete, grp.name.toString()) else stringResource(Res.string.ios_leave_2, grp.name.toString())) },
             text = {
                 Text(
-                    if (isDelete) "This permanently deletes the cloud group and its stored world for all members. Local worlds on your iPhone are kept."
-                    else "You will lose access to this shared group until invited again. Local worlds on your iPhone are kept.",
+                    if (isDelete) stringResource(Res.string.ios_this_permanently_deletes_the_cloud_group)
+                    else stringResource(Res.string.ios_you_will_lose_access_to_this),
                 )
             },
             confirmButton = {
@@ -932,7 +944,7 @@ fun IosCloudSyncScreen(
                     onClick = {
                         confirmLeaveOrDelete = null
                         scope.launch {
-                            busyMessage = if (isDelete) "Deleting group…" else "Leaving group…"
+                            busyMessage = if (isDelete) getString(Res.string.ios_deleting_group) else getString(Res.string.ios_leaving_group)
                             val res = withContext(Dispatchers.Default) {
                                 runCatching {
                                     if (isDelete) api.deleteGroup(grp.id) else api.leaveGroup(grp.id)
@@ -941,16 +953,16 @@ fun IosCloudSyncScreen(
                             }
                             busyMessage = null
                             res.onSuccess {
-                                statusMessage = if (isDelete) "Deleted ${grp.name}." else "Left ${grp.name}."
+                                statusMessage = if (isDelete) getString(Res.string.ios_deleted, grp.name.toString()) else getString(Res.string.ios_left, grp.name.toString())
                                 refreshTick++
                                 onServersChanged()
                             }.onFailure { errorMessage = it.message }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                ) { Text(if (isDelete) "Delete" else "Leave") }
+                ) { Text(if (isDelete) stringResource(Res.string.files_action_delete) else stringResource(Res.string.ios_leave)) }
             },
-            dismissButton = { TextButton(onClick = { confirmLeaveOrDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmLeaveOrDelete = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
