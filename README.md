@@ -1,25 +1,18 @@
 <div align="center">
 
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" height="96" alt="tML Pocket Hoster icon" />
+
 <h1>tML Pocket Hoster</h1>
 
-<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="80" height="80" alt="tML Pocket Hoster icon" />
+**Host Terraria and tModLoader servers from your phone or PC. No root, no setup by hand, Steam Workshop mods built in.**
 
-**Host Terraria and tModLoader servers on your Android phone. No root, no PC, Steam Workshop mods built in.**
-
-![Android 8+ · ARM64 · ARM32](https://img.shields.io/badge/Android-8%2B%20%7C%20ARM64%20%7C%20ARM32-278557?logo=android&logoColor=white)
-![.NET 8 · Mono](https://img.shields.io/badge/.NET%208-Mono-512BD4?logo=dotnet&logoColor=white)
-![Debian 13 via PRoot](https://img.shields.io/badge/Debian%2013-PRoot-A81D33?logo=debian&logoColor=white)
+![Android 8+](https://img.shields.io/badge/Android-8%2B-278557?logo=android&logoColor=white)
+![iOS 15+](https://img.shields.io/badge/iOS-15%2B-000000?logo=apple&logoColor=white)
+![Windows · Linux](https://img.shields.io/badge/PC-Windows%20%7C%20Linux-0078D4?logo=windows&logoColor=white)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-e56b24)](LICENSE)
-<br />
-[![Download Android APK](https://img.shields.io/badge/Download-APK-238636?logo=android&logoColor=white)](https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/android-build.yml)
 [![Discord members](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2F96U5MwkqQG%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&label=Discord&suffix=%20members&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/96U5MwkqQG)
-[![QQ group](https://img.shields.io/badge/QQ-Group-12b7f5?logo=qq&logoColor=white)](https://qm.qq.com/q/260HNI4rsU)
-[![Patreon](https://img.shields.io/badge/Patreon-Support-FF424D?logo=patreon&logoColor=white)](https://www.patreon.com/cw/tMLPocketLauncher)
-[![Afdian](https://img.shields.io/badge/Afdian-Support-946CE6)](https://ifdian.net/a/FireworkSky)
 
-A companion to [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-Launcher): play on one phone, host on another.
-
-[Quick start](#quick-start) · [Docs](docs/DEVELOPER_NOTES.md) · [Community](#community-and-contact) · [Support us](#support-us) · [Build](#build)
+A companion to [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-Launcher): play on one device, host on another.
 
 <img src="docs/Screenshot_20261226-140704.png" width="300" alt="tML Pocket Hoster home screen: an online Terraria server with its world cover, players, RAM, uptime and Public IP address" />
 
@@ -27,32 +20,34 @@ A companion to [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-L
 
 ## Features
 
-- **Pixel Worlds** — Every server gets an animated pixel-art world cover on Home, with live players, RAM and uptime at a glance.
-- **Servers** — Host vanilla Terraria or tModLoader dedicated servers, with a five-step Create wizard for world size, difficulty, seed, players and port.
-- **Mods** — Browse and download Steam Workshop mods, enable them per server, and fetch missing dependencies.
-- **Public IP** — Let friends join from anywhere through an frp tunnel. Without it, the app shows your Wi-Fi address for players on the same network.
+- **Pixel Worlds** — Every server gets an animated pixel-art world cover, with live players, RAM and uptime at a glance.
+- **Terraria and tModLoader** — Host vanilla or modded dedicated servers. A five-step Create wizard sets world size, difficulty, seed, players and port.
+- **Steam Workshop mods** — Browse and download mods, enable them per server, and fetch missing dependencies.
+- **Public IP** — Friends join from anywhere through a free frp relay. The tunnel client installs itself; without it, the app shows your local address for players on the same network.
 - **Console** — Live server output with start, stop, restart and commands.
-- **Files** — A file manager for every server: import, export, ZIP, rename, edit, and open server folders from the system file picker.
-- **Performance** — Per-server RAM allocation with a live memory bar, and hosting that keeps running with the screen off.
-- **One-tap setup** — The app installs Debian 13, Mono and .NET 8 for you. Nothing to configure by hand.
+- **Files** — A file manager for each server: import, export, ZIP, rename and edit.
+- **Performance** — Per-server RAM allocation and hosting that keeps running in the background.
+- **One-tap setup** — The app downloads the runtime and server files it needs. Nothing to configure by hand.
 
-## Quick start
+## Platforms
 
-You need **Android 8 or later** on an **ARM64 or ARM32** phone, some free storage for the Linux environment and server files, and an internet connection for the first setup.
+| Platform | How servers run | Status |
+| --- | --- | --- |
+| **Android 8+** (ARM64, ARM32) | Debian 13 in PRoot: tModLoader on .NET 8, Terraria on Mono | Main platform |
+| **iOS 15+** | In-app Mono runtime, tModLoader patched to run without JIT | Sideload only, experimental |
+| **Windows and Linux** | Native .NET 8 and Mono | Desktop port |
 
-1. [Download the APK](https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/android-build.yml) for your phone (`arm64-v8a` for most phones, `armeabi-v7a` for older ones) and install it.
-2. On first launch, let the app set up its Linux environment. This is a one-time download.
-3. Tap **Create (+)**, pick **Terraria** or **tModLoader**, and tap **Next**. The app installs the server files and the runtime it needs.
-4. Finish the wizard, add mods in **Mods**, then press **Start** on Home.
-5. Copy the address under the server (tap the copy icon) and send it to your friends.
+## Getting it
+
+Releases are coming soon. Until then, you can build the app yourself (see [Build](#build)).
 
 <details>
-<summary>Public IP, compatibility, and limits</summary>
+<summary>Compatibility and limits</summary>
 
-- **Public IP** needs an frp relay. Turn it on in **Server settings → Network**; the app installs the frp Tunnel Client for you the first time. Without it the server still starts and is reachable on your local network.
-- **Terraria** servers run the official `TerrariaServer.exe` from terraria.org with Debian's Mono. Only the managed server files are downloaded, on your phone.
-- **tModLoader** servers run on .NET 8 inside PRoot. Mod compatibility and performance depend on your device and how much RAM you give the server.
-- **ARM32** phones are supported with a separate APK; large modpacks may need more memory than a 32-bit process can use.
+- **Terraria** servers run the official dedicated server from terraria.org. Server files are downloaded on your device and never bundled with the app.
+- **tModLoader** mod compatibility and performance depend on your device and how much RAM you give the server.
+- **ARM32** phones may not have enough memory for large modpacks.
+- **iOS** can't be distributed through the App Store; it's installed by sideloading.
 - Android may stop background apps to save battery. Allow the app to run in the background for long sessions.
 
 </details>
@@ -61,11 +56,9 @@ You need **Android 8 or later** on an **ARM64 or ARM32** phone, some free storag
 
 [Discord](https://discord.gg/96U5MwkqQG) · [QQ group](https://qm.qq.com/q/260HNI4rsU) · [Issues](https://github.com/ItzOliverGuys/tML-Pocket-Hoster/issues)
 
-When reporting an issue, include your device, Android version, app version, server type and version, steps to reproduce, and the console output.
+When reporting an issue, include your device, OS version, app version, server type and version, steps to reproduce, and the console output.
 
 ## Support us
-
-If the app is useful to you, you can help keep it going:
 
 [Patreon](https://www.patreon.com/cw/tMLPocketLauncher) · [Afdian (爱发电)](https://ifdian.net/a/FireworkSky)
 
@@ -82,10 +75,11 @@ Thank you to the **tModLoader team** and everyone who contributes to the mod loa
 
 - JDK 17
 - Android SDK Platform 36 and the Android NDK
-- .NET SDK 8 (for the Workshop bridge and runtime check)
-- Rust with the `aarch64-linux-android` and `armv7-linux-androideabi` targets (for the UI renderer)
+- .NET SDK 8 (Workshop bridge and runtime check)
+- Rust with the `aarch64-linux-android` and `armv7-linux-androideabi` targets (UI renderer)
+- Xcode on macOS, for iOS
 
-The native parts (PRoot, `hide_android.so`, the Rust renderer and the .NET helpers) are built by the CI workflow, [`android-build.yml`](.github/workflows/android-build.yml). Follow its steps to build them locally, or download them from a CI run.
+The native parts (PRoot, `hide_android.so`, the Rust renderer, the .NET helpers and the iOS runtime) are built by the CI workflows in [`.github/workflows`](.github/workflows). Follow their steps to build them locally.
 
 ### Gradle
 
@@ -93,24 +87,24 @@ The native parts (PRoot, `hide_android.so`, the Rust renderer and the .NET helpe
 git clone https://github.com/ItzOliverGuys/tML-Pocket-Hoster.git
 cd tML-Pocket-Hoster
 
-./gradlew assembleDebug                              # universal debug APK
-./gradlew assembleDebug -PtargetAbi=arm64-v8a        # one ABI only
-./gradlew assembleDebug -PtargetAbi=armeabi-v7a
-./gradlew testDebugUnitTest                          # unit tests
-./gradlew connectedDebugAndroidTest                  # instrumented tests (device or emulator)
+./gradlew assembleDebug                              # Android, universal debug APK
+./gradlew assembleDebug -PtargetAbi=arm64-v8a        # Android, one ABI only
+./gradlew testDebugUnitTest                          # Android unit tests
+./gradlew :desktopApp:run                            # Windows / Linux
 ```
 
-CI builds every push to `main` and every pull request, and uploads `tML-Pocket-Hoster-arm64-v8a` and `tML-Pocket-Hoster-armeabi-v7a` APKs as artifacts.
+iOS is built from `iosApp/` with Xcode; see [`docs/ios-port.md`](docs/ios-port.md).
 
 ### Layout
 
 | Directory | Responsibility |
 | --- | --- |
-| `app/` | Kotlin Jetpack Compose app, server host service, installer, file provider |
-| `native/proot/` | PRoot and libtalloc build script, pinned sources and licenses |
-| `native/hide_android/` | `LD_PRELOAD` shim that lets tModLoader run under PRoot |
-| `native/hoster-ui-rs/` | Rust GLES3 background renderer |
-| `native/runtime-check/` | Small .NET program that checks the runtime works |
+| `app/` | Android app, server host service, installer, file provider |
+| `shared/` | Kotlin Multiplatform domain code shared by every platform |
+| `sharedUi/` | Compose Multiplatform screens and theme |
+| `composeApp/`, `iosApp/` | iOS app and its embedded runtime |
+| `desktopApp/` | Windows and Linux app |
+| `native/` | PRoot, the Android shim, the Rust renderer and native helpers |
 | `workshop-bridge/` | .NET Steam Workshop helper built on SteamKit2 |
 | `docs/` | Developer notes and screenshots |
 
