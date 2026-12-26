@@ -21,12 +21,13 @@ A companion to [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-L
 
 [Quick start](#quick-start) · [Docs](docs/DEVELOPER_NOTES.md) · [Community](#community-and-contact) · [Support us](#support-us) · [Build](#build)
 
-<img src="docs/screenshots/home.jpg" width="300" alt="tML Pocket Hoster home screen" />
+<img src="docs/Screenshot_20261226-140704.png" width="300" alt="tML Pocket Hoster home screen: an online Terraria server with its world cover, players, RAM, uptime and Public IP address" />
 
 </div>
 
 ## Features
 
+- **Pixel Worlds** — Every server gets an animated pixel-art world cover on Home, with live players, RAM and uptime at a glance.
 - **Servers** — Host vanilla Terraria or tModLoader dedicated servers, with a five-step Create wizard for world size, difficulty, seed, players and port.
 - **Mods** — Browse and download Steam Workshop mods, enable them per server, and fetch missing dependencies.
 - **Public IP** — Let friends join from anywhere through an frp tunnel. Without it, the app shows your Wi-Fi address for players on the same network.
@@ -43,12 +44,12 @@ You need **Android 8 or later** on an **ARM64 or ARM32** phone, some free storag
 2. On first launch, let the app set up its Linux environment. This is a one-time download.
 3. Tap **Create (+)**, pick **Terraria** or **tModLoader**, and tap **Next**. The app installs the server files and the runtime it needs.
 4. Finish the wizard, add mods in **Mods**, then press **Start** on Home.
-5. Copy the address from the **Connection** card and send it to your friends.
+5. Copy the address under the server (tap the copy icon) and send it to your friends.
 
 <details>
 <summary>Public IP, compatibility, and limits</summary>
 
-- **Public IP** needs an frp relay. Turn it on in **Server settings → Network** and install **frp Tunnel Client** in **Profile → Installations**. Without frpc the server still starts and is reachable on your local network.
+- **Public IP** needs an frp relay. Turn it on in **Server settings → Network**; the app installs the frp Tunnel Client for you the first time. Without it the server still starts and is reachable on your local network.
 - **Terraria** servers run the official `TerrariaServer.exe` from terraria.org with Debian's Mono. Only the managed server files are downloaded, on your phone.
 - **tModLoader** servers run on .NET 8 inside PRoot. Mod compatibility and performance depend on your device and how much RAM you give the server.
 - **ARM32** phones are supported with a separate APK; large modpacks may need more memory than a 32-bit process can use.
