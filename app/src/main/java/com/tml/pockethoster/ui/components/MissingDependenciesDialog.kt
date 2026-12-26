@@ -84,9 +84,9 @@ fun MissingDependenciesDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (downloadableNames.size == 1) {
-                                "Download ${downloadableNames.first()}"
+                                stringResource(R.string.moddeps_download, downloadableNames.first())
                             } else {
-                                "Download All Missing (${downloadableNames.size})"
+                                stringResource(R.string.moddeps_download_all_missing, downloadableNames.size)
                             },
                         )
                     }
@@ -171,11 +171,11 @@ private fun MissingDependencyRow(
             } else {
                 if (canDirectDownload) {
                     TextButton(onClick = onDownload, enabled = !busy) {
-                        Text("Download", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.cloud_download), fontWeight = FontWeight.Bold)
                     }
                 }
                 TextButton(onClick = onFindOnWorkshop, enabled = !busy) {
-                    Text("Search")
+                    Text(stringResource(R.string.moddeps_search))
                 }
             }
         }

@@ -496,7 +496,7 @@ private fun SettingsOverview(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        SettingsTopBar(title = "Server settings", onBack = onBack)
+        SettingsTopBar(title = stringResource(R.string.server_settings_title), onBack = onBack)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -541,7 +541,7 @@ private fun SettingsOverview(
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                UiSectionLabel(title = "Advanced")
+                UiSectionLabel(title = stringResource(R.string.ss_advanced))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -551,18 +551,18 @@ private fun SettingsOverview(
                     val customCount = server.customConfig.size
                     SettingsNavRow(
                         icon = R.drawable.pixel_book,
-                        title = "Server config",
+                        title = stringResource(R.string.ss_server_config),
                         summary = when (customCount) {
-                            0 -> "Language, Journey powers, priority and more"
-                            1 -> "1 custom parameter"
-                            else -> "$customCount custom parameters"
+                            0 -> stringResource(R.string.ss_language_journey_powers_priority_and_more)
+                            1 -> stringResource(R.string.ss_t_1_custom_parameter)
+                            else -> stringResource(R.string.ss_custom_parameters, customCount)
                         },
                         onClick = { onOpen(SettingsPage.SERVER_CONFIG) },
                     )
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                UiSectionLabel(title = "Friend Access & Cloud Sync")
+                UiSectionLabel(title = stringResource(R.string.ss_friend_access_cloud_sync))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -571,11 +571,11 @@ private fun SettingsOverview(
                 ) {
                     SettingsNavRow(
                         icon = R.drawable.pixel_cloud,
-                        title = "Shared Hosting & Sync",
+                        title = stringResource(R.string.ss_shared_hosting_sync),
                         summary = syncLink?.let {
-                            val interval = if (it.syncIntervalMinutes == 0) "backup on stop" else "auto-backup ${it.syncIntervalMinutes}m"
-                            "Shared as '${it.groupName}' · v${it.localWorldRevision} · $interval"
-                        } ?: "Share this server with friends",
+                            val interval = if (it.syncIntervalMinutes == 0) stringResource(R.string.ss_backup_on_stop) else stringResource(R.string.ss_auto_backup_m, it.syncIntervalMinutes)
+                            stringResource(R.string.ss_shared_as_v, it.groupName, it.localWorldRevision, interval)
+                        } ?: stringResource(R.string.ss_share_this_server_with_friends),
                         onClick = { onOpen(SettingsPage.CLOUD_SYNC) },
                     )
                 }
@@ -994,12 +994,12 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "World Snapshots (${snapshots.size}/${WorldSnapshotStore.MAX_SNAPSHOTS_PER_SERVER})",
+                        text = stringResource(R.string.ss_world_snapshots, snapshots.size, WorldSnapshotStore.MAX_SNAPSHOTS_PER_SERVER),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Rolling .wld / .twld backups stored safely outside the shared server folder.",
+                        text = stringResource(R.string.ss_rolling_wld_twld_backups_stored_safely),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1018,12 +1018,12 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                         statusMessage = res.fold(
                             onSuccess = { snap ->
                                 if (snap != null) {
-                                    "Saved snapshot (${MemoryAllocation.formatBytes(snap.sizeBytes)})."
+                                    context.getString(R.string.ss_saved_snapshot, MemoryAllocation.formatBytes(snap.sizeBytes))
                                 } else {
-                                    "No world file found yet for '$worldFileName'. Start the server once to generate it."
+                                    context.getString(R.string.ss_no_world_file_found_yet_for, worldFileName)
                                 }
                             },
-                            onFailure = { err -> "Snapshot failed: ${err.message}" },
+                            onFailure = { err -> context.getString(R.string.console_snapshot_failed, err.message) },
                         )
                         refreshTick++
                     }
@@ -1033,7 +1033,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
             ) {
                 Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (busy) "Working…" else "Take Snapshot Now")
+                Text(if (busy) stringResource(R.string.files_progress) else stringResource(R.string.ss_take_snapshot_now))
             }
 
             statusMessage?.let { msg ->
@@ -1046,7 +1046,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
 
             if (snapshots.isEmpty()) {
                 Text(
-                    text = "No snapshots yet. Pre-start snapshots are created automatically when enabled in Performance settings.",
+                    text = stringResource(R.string.ss_no_snapshots_yet_pre_start_snapshots),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1068,7 +1068,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                 )
-                                val extNote = if (snap.includesTwld) ".wld + .twld" else ".wld"
+                                val extNote = if (snap.includesTwld) stringResource(R.string.ss_wld_twld) else ".wld"
                                 Text(
                                     text = "${snap.worldFileName} · $extNote · ${MemoryAllocation.formatBytes(snap.sizeBytes)}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -1081,7 +1081,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Restore,
-                                    contentDescription = "Restore snapshot",
+                                    contentDescription = stringResource(R.string.ss_restore_snapshot),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
@@ -1091,7 +1091,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                                     scope.launch {
                                         withContext(Dispatchers.IO) { store.deleteSnapshot(snap.id) }
                                         busy = false
-                                        statusMessage = "Deleted snapshot (${snap.formatTimestamp()})."
+                                        statusMessage = context.getString(R.string.ss_deleted_snapshot, snap.formatTimestamp())
                                         refreshTick++
                                     }
                                 },
@@ -1099,7 +1099,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
-                                    contentDescription = "Delete snapshot",
+                                    contentDescription = stringResource(R.string.ss_delete_snapshot),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -1113,11 +1113,10 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
     restoreTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
-            title = { Text("Restore World Snapshot?") },
+            title = { Text(stringResource(R.string.ss_restore_world_snapshot)) },
             text = {
                 Text(
-                    "Replace '${target.worldFileName}' with the snapshot from ${target.formatTimestamp()} (${target.reason})? " +
-                        "Make sure the server is stopped first so the restored world is not overwritten.",
+                    stringResource(R.string.ss_replace_with_the_snapshot_from, target.worldFileName, target.formatTimestamp(), target.reason),
                 )
             },
             confirmButton = {
@@ -1131,13 +1130,13 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                             }
                             busy = false
                             statusMessage = res.fold(
-                                onSuccess = { files -> "Restored ${files.joinToString(", ")}." },
-                                onFailure = { err -> "Restore failed: ${err.message}" },
+                                onSuccess = { files -> context.getString(R.string.ss_restored_files, files.joinToString(", ")) },
+                                onFailure = { err -> context.getString(R.string.ss_restore_failed, err.message) },
                             )
                         }
                     },
                 ) {
-                    Text("Restore")
+                    Text(stringResource(R.string.mods_restore))
                 }
             },
             dismissButton = {
@@ -1373,7 +1372,7 @@ private fun PerformancePage(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Reliability & Automation",
+            text = stringResource(R.string.ss_reliability_automation),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -1388,41 +1387,41 @@ private fun PerformancePage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AutomationToggleRow(
-                    title = "Auto-restart on crash (Watchdog)",
-                    subtitle = "Restarts after unexpected crashes (max 3 restarts per 10 min to prevent loops).",
+                    title = stringResource(R.string.ss_auto_restart_on_crash_watchdog),
+                    subtitle = stringResource(R.string.ss_restarts_after_unexpected_crashes_max_3),
                     checked = autoRestartOnCrash,
                     enabled = !saver.saving,
                     onCheckedChange = { autoRestartOnCrash = it },
                 )
                 AutomationToggleRow(
-                    title = "Pre-start world snapshot",
-                    subtitle = "Saves a rolling .wld/.twld backup before each server launch (keeps last 5).",
+                    title = stringResource(R.string.ss_pre_start_world_snapshot),
+                    subtitle = stringResource(R.string.ss_saves_a_rolling_wld_twld_backup),
                     checked = autoSnapshotOnStart,
                     enabled = !saver.saving,
                     onCheckedChange = { autoSnapshotOnStart = it },
                 )
                 AutomationToggleRow(
-                    title = "Clean restart after first WorldGen",
-                    subtitle = "When generating a brand-new world, saves and restarts cleanly right after generation to release peak WorldGen RAM.",
+                    title = stringResource(R.string.ss_clean_restart_after_first_worldgen),
+                    subtitle = stringResource(R.string.ss_when_generating_a_brand_new_world),
                     checked = restartAfterWorldGen,
                     enabled = !saver.saving,
                     onCheckedChange = { restartAfterWorldGen = it },
                 )
                 AutomationToggleRow(
-                    title = "Anti-cheat",
-                    subtitle = "Terraria's built-in cheat checks. Can kick players for \"Projectile spam\" with heavy mods like Fargo's Souls. Applies on next start.",
+                    title = stringResource(R.string.ss_anti_cheat),
+                    subtitle = stringResource(R.string.ss_terraria_s_built_in_cheat_checks),
                     checked = antiCheat,
                     enabled = !saver.saving,
                     onCheckedChange = { antiCheat = it },
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Periodic auto-save",
+                        text = stringResource(R.string.ss_periodic_auto_save),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Sends 'save' to the console automatically while running.",
+                        text = stringResource(R.string.ss_sends_save_to_the_console_automatically),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1432,7 +1431,7 @@ private fun PerformancePage(
                                 selected = autoSaveMinutes == mins,
                                 onClick = { autoSaveMinutes = mins },
                                 enabled = !saver.saving,
-                                label = { Text(if (mins == 0) "Off" else "${mins}m") },
+                                label = { Text(if (mins == 0) stringResource(R.string.ss_off) else "${mins}m") },
                             )
                         }
                     }
@@ -1463,12 +1462,12 @@ private fun ServerConfigPage(
             .imePadding()
             .navigationBarsPadding(),
     ) {
-        SettingsTopBar(title = "Server config", onBack = onBack, backEnabled = !saver.saving)
+        SettingsTopBar(title = stringResource(R.string.ss_server_config), onBack = onBack, backEnabled = !saver.saving)
         ServerConfigEditor(
             server = server,
             serverRunning = isServerRunning,
             saving = saver.saving,
-            saveError = if (saver.failed) "Could not save. Your changes are still here; try Save again." else null,
+            saveError = if (saver.failed) stringResource(R.string.ss_could_not_save_your_changes_are) else null,
             onSave = { updated ->
                 saver.save {
                     repository.setServerConfigParameters(server.id, ServerConfigParameters.editorValues(updated))
@@ -1731,7 +1730,7 @@ private fun NetworkPage(
                         strokeWidth = 2.dp,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Testing ${FreeFrpRelay.LABEL} (${FreeFrpRelay.HOST}:${FreeFrpRelay.CONTROL_PORT})…")
+                    Text(stringResource(R.string.ss_testing, FreeFrpRelay.LABEL, FreeFrpRelay.HOST, FreeFrpRelay.CONTROL_PORT))
                 } else {
                     Icon(
                         imageVector = Icons.Outlined.Lan,
@@ -1739,7 +1738,7 @@ private fun NetworkPage(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Test Relay Connection")
+                    Text(stringResource(R.string.ss_test_relay_connection))
                 }
             }
 
@@ -1770,9 +1769,9 @@ private fun NetworkPage(
                         Text(
                             text = when (probe) {
                                 is RelayProbeResult.Reachable ->
-                                    "Relay reachable: ${probe.host}:${probe.port} (${probe.latencyMs} ms)"
+                                    stringResource(R.string.ss_relay_reachable_ms, probe.host, probe.port.toString(), probe.latencyMs)
                                 is RelayProbeResult.Unreachable ->
-                                    "Relay unreachable (${probe.host}:${probe.port}): ${probe.reason}"
+                                    stringResource(R.string.ss_relay_unreachable, probe.host, probe.port.toString(), probe.reason)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isOk) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
@@ -1808,7 +1807,7 @@ private fun NetworkPage(
                         IconButton(
                             onClick = {
                                 val cm = context.getSystemService(ClipboardManager::class.java)
-                                cm?.setPrimaryClip(ClipData.newPlainText("Public IP", previewEndpoint))
+                                cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.dashboard_public), previewEndpoint))
                                 Toast.makeText(
                                     context,
                                     context.getString(R.string.ss_public_ip_copied, previewEndpoint),

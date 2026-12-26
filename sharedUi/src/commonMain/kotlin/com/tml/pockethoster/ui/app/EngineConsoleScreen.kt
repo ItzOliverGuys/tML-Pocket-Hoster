@@ -114,6 +114,7 @@ internal fun EngineConsoleScreen(
     lines: List<ConsoleLine>,
     onBack: () -> Unit,
 ) {
+    val strEconsoleStartTheServerFirstBeforeSending = stringResource(Res.string.econsole_start_the_server_first_before_sending)
     val clipboard = LocalClipboardManager.current
     val pixel = LocalAppAppearance.current.style == AppThemeStyle.PIXEL
     val isThisServerActive = runStatus.activeServerId == server.id
@@ -188,7 +189,7 @@ internal fun EngineConsoleScreen(
                 state.lastMessage?.let(::appMessage)
             }
         } else {
-            appMessage("Start the server first before sending commands.")
+            appMessage(strEconsoleStartTheServerFirstBeforeSending)
         }
     }
 
@@ -223,21 +224,21 @@ internal fun EngineConsoleScreen(
                 PixelToolHeading(
                     title = server.name,
                     icon = Res.drawable.pixel_terminal,
-                    detail = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else "Stopped",
+                    detail = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else stringResource(Res.string.econsole_stopped),
                     modifier = Modifier.weight(1f),
                 )
             } else {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else "Stopped",
+                        text = if (isThisServerActive) (runStatus.statusDetail ?: runState.name) else stringResource(Res.string.econsole_stopped),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             IconButton(onClick = { state.detailsServerId = server.id }) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Server Settings", tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(Res.string.econsole_server_settings), tint = MaterialTheme.colorScheme.onSurface)
             }
         }
 
@@ -281,7 +282,7 @@ internal fun EngineConsoleScreen(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("Force stop")
+                    Text(stringResource(Res.string.force_stop))
                 }
             }
         }
@@ -312,7 +313,7 @@ internal fun EngineConsoleScreen(
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Public, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text(if (copiedNotice) "Copied $addr" else "Public IP: $addr", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
+                            Text(if (copiedNotice) stringResource(Res.string.ss_public_ip_copied, addr) else stringResource(Res.string.econsole_public_ip, addr), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
                             Icon(Icons.Outlined.ContentCopy, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -321,7 +322,7 @@ internal fun EngineConsoleScreen(
                     val ramText = if (runStatus.rssBytes > 0L) {
                         val cap = if (runStatus.memoryLimitMb > 0) " / ${memoryLabel(runStatus.memoryLimitMb)}" else ""
                         "${formatRamShort(runStatus.rssBytes)}$cap"
-                    } else "Measuring…"
+                    } else stringResource(Res.string.econsole_measuring)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -369,21 +370,21 @@ internal fun EngineConsoleScreen(
                     .clip(CircleShape)
                     .background(if (isThisServerBusy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant),
             )
-            Text("Live Terminal", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(Res.string.econsole_live_terminal), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.weight(1f))
             FilterChip(
                 selected = errorsOnly,
                 onClick = { errorsOnly = !errorsOnly },
-                label = { Text("Errors only", fontSize = 12.sp) },
+                label = { Text(stringResource(Res.string.econsole_errors_only), fontSize = 12.sp) },
             )
             IconButton(onClick = {
                 showSearch = !showSearch
                 if (!showSearch) filterQuery = ""
             }) {
-                Icon(if (showSearch) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = "Filter console", modifier = Modifier.size(19.dp))
+                Icon(if (showSearch) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = stringResource(Res.string.econsole_filter_console), modifier = Modifier.size(19.dp))
             }
             IconButton(onClick = { clearedCount = (lines + localLines).size }) {
-                Icon(Icons.Outlined.ClearAll, contentDescription = "Clear view", modifier = Modifier.size(19.dp))
+                Icon(Icons.Outlined.ClearAll, contentDescription = stringResource(Res.string.econsole_clear_view), modifier = Modifier.size(19.dp))
             }
             IconButton(
                 onClick = {
@@ -392,7 +393,7 @@ internal fun EngineConsoleScreen(
                     copiedNotice = true
                 },
             ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy console", modifier = Modifier.size(19.dp))
+                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.econsole_copy_console), modifier = Modifier.size(19.dp))
             }
         }
 
@@ -400,13 +401,13 @@ internal fun EngineConsoleScreen(
             OutlinedTextField(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
-                placeholder = { Text("Filter console lines (e.g. error, joined, Calamity)…") },
+                placeholder = { Text(stringResource(Res.string.econsole_filter_console_lines_e_g_error)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
                     if (filterQuery.isNotEmpty()) {
                         IconButton(onClick = { filterQuery = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear filter")
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.econsole_clear_filter))
                         }
                     }
                 },
@@ -423,7 +424,7 @@ internal fun EngineConsoleScreen(
             if (displayLines.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = if (filterQuery.isNotBlank() || errorsOnly) "No log lines match the active filter." else "Press Start to boot ${server.name} and stream live logs here.",
+                        text = if (filterQuery.isNotBlank() || errorsOnly) stringResource(Res.string.econsole_no_log_lines_match_the_active) else stringResource(Res.string.econsole_press_start_to_boot_and_stream, server.name.toString()),
                         color = ConsoleDim,
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
@@ -487,7 +488,7 @@ internal fun EngineConsoleScreen(
             OutlinedTextField(
                 value = commandText,
                 onValueChange = { commandText = it },
-                placeholder = { Text("Type command and press Enter (e.g. help, playing, save, dawn)…") },
+                placeholder = { Text(stringResource(Res.string.econsole_type_command_and_press_enter_e)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { submitCommand() }),
@@ -530,7 +531,7 @@ internal fun EngineConsoleScreen(
                 color = MaterialTheme.colorScheme.primary,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send command", tint = MaterialTheme.colorScheme.onPrimary)
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(Res.string.econsole_send_command), tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -552,18 +553,18 @@ internal fun InstallCard(state: AppState, version: String) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (version == TML_KEY) "tModLoader runtime required" else "Terraria $version required",
+                        text = if (version == TML_KEY) stringResource(Res.string.econsole_tmodloader_runtime_required) else stringResource(Res.string.econsole_terraria_required, version.toString()),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = progress?.file?.takeIf { it.isNotBlank() }?.let { "Downloading $it…" } ?: if (inProgress) "Downloading…" else "Download once and reuse across all servers.",
+                        text = progress?.file?.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.econsole_downloading, it) } ?: if (inProgress) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.econsole_download_once_and_reuse_across_all),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Button(onClick = { state.install(version) }, enabled = !inProgress) {
-                    Text(if (inProgress) "Installing…" else "Install")
+                    Text(if (inProgress) stringResource(Res.string.linux_setup_installing) else stringResource(Res.string.recommendation_install_confirm))
                 }
             }
             if (inProgress) {

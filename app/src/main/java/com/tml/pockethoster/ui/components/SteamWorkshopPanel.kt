@@ -99,6 +99,9 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import com.tml.pockethoster.R
+import androidx.annotation.StringRes
 
 enum class WorkshopBrowseMode {
     MODS,
@@ -106,26 +109,26 @@ enum class WorkshopBrowseMode {
 }
 
 enum class PluginSubCategory(
-    val label: String,
+    @StringRes val label: Int,
     val appId: Int,
     val categoryTag: String,
 ) {
-    SERVER_PLUGINS("Server Plugins", WorkshopBridgeClient.APP_TMODLOADER, "Utilities"),
-    SERVER_SIDE("Server-Side", WorkshopBridgeClient.APP_TMODLOADER, "Server"),
-    LIBRARIES("Libraries", WorkshopBridgeClient.APP_TMODLOADER, "Library"),
-    WORLDS("Workshop Worlds", WorkshopBridgeClient.APP_TERRARIA, "@terraria-worlds"),
-    RESOURCE_PACKS("Resource Packs", WorkshopBridgeClient.APP_TERRARIA, "@terraria-packs"),
+    SERVER_PLUGINS(R.string.workshop_cat_server_plugins, WorkshopBridgeClient.APP_TMODLOADER, "Utilities"),
+    SERVER_SIDE(R.string.workshop_cat_server_side, WorkshopBridgeClient.APP_TMODLOADER, "Server"),
+    LIBRARIES(R.string.workshop_cat_libraries, WorkshopBridgeClient.APP_TMODLOADER, "Library"),
+    WORLDS(R.string.workshop_cat_worlds, WorkshopBridgeClient.APP_TERRARIA, "@terraria-worlds"),
+    RESOURCE_PACKS(R.string.workshop_cat_resource_packs, WorkshopBridgeClient.APP_TERRARIA, "@terraria-packs"),
 }
 
 private val SteamBlueAccent = Color(0xFF66C0F4)
 private val SteamBadgeBg = Color(0xFF17283A)
 
 private val SortOptions = listOf(
-    "popular" to "Popular",
-    "subscriptions" to "Most Subscribed",
-    "updated" to "Updated",
-    "highestRated" to "Top Rated",
-    "newest" to "Newest",
+    "popular" to R.string.workshop_sort_popular,
+    "subscriptions" to R.string.workshop_sort_most_subscribed,
+    "updated" to R.string.workshop_sort_updated,
+    "highestRated" to R.string.workshop_sort_top_rated,
+    "newest" to R.string.files_sort_newest,
 )
 
 @Composable
@@ -265,7 +268,7 @@ fun SteamWorkshopPanel(
             }
         }.onFailure { err ->
             if (items.isEmpty()) {
-                errorMessage = err.message ?: "Failed to query Steam Workshop"
+                errorMessage = err.message ?: context.getString(R.string.workshop_failed_to_query_steam_workshop)
             }
         }
     }
@@ -273,7 +276,7 @@ fun SteamWorkshopPanel(
     fun startDownload(item: WorkshopItemSummary, includeDependencies: Boolean) {
         val requiresServer = item.appId == WorkshopBridgeClient.APP_TERRARIA
         if (requiresServer && server == null) {
-            downloadStatus = "Create a server first (+) to install Workshop worlds or resource packs."
+            downloadStatus = context.getString(R.string.workshop_create_a_server_first_to_install)
             return
         }
         val depIds = if (includeDependencies && item.appId == WorkshopBridgeClient.APP_TMODLOADER) {
@@ -296,7 +299,7 @@ fun SteamWorkshopPanel(
                 dependencyIds = depIds,
             ),
         )
-        if (!started) downloadStatus = "${item.title.ifBlank { item.id }} is already downloading."
+        if (!started) downloadStatus = context.getString(R.string.workshop_is_already_downloading, item.title.ifBlank { item.id })
     }
 
     Column(
@@ -324,9 +327,9 @@ fun SteamWorkshopPanel(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (mode == WorkshopBrowseMode.MODS) {
-                            "Steam Workshop · tModLoader 1.4.4"
+                            stringResource(R.string.workshop_steam_workshop_tmodloader_1_4_4)
                         } else {
-                            "Steam Plugin & Server Content Store"
+                            stringResource(R.string.workshop_steam_plugin_server_content_store)
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -334,9 +337,9 @@ fun SteamWorkshopPanel(
                     )
                     Text(
                         text = when {
-                            activeAppId == WorkshopBridgeClient.APP_TMODLOADER -> "Saves to Shared Mod Library · toggle ON per server"
-                            server != null -> "Installs directly into '${server.name}' (anonymous Steam session)"
-                            else -> "Browse only · create a server (+) to install worlds or packs"
+                            activeAppId == WorkshopBridgeClient.APP_TMODLOADER -> stringResource(R.string.workshop_saves_to_shared_mod_library_toggle)
+                            server != null -> stringResource(R.string.workshop_installs_directly_into_anonymous_steam_session, server.name.toString())
+                            else -> stringResource(R.string.workshop_browse_only_create_a_server_to)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = SteamBlueAccent,
@@ -348,7 +351,7 @@ fun SteamWorkshopPanel(
                     IconButton(onClick = onImportLocalPlugin) {
                         Icon(
                             imageVector = Icons.Outlined.UploadFile,
-                            contentDescription = "Import local plugin",
+                            contentDescription = stringResource(R.string.workshop_import_local_plugin),
                             tint = SteamBlueAccent,
                         )
                     }
@@ -370,7 +373,7 @@ fun SteamWorkshopPanel(
                             pluginCategory = sub
                             page = 1
                         },
-                        label = { Text(sub.label) },
+                        label = { Text(stringResource(sub.label)) },
                     )
                 }
             }
@@ -389,18 +392,18 @@ fun SteamWorkshopPanel(
                 ) {
                     Text(
                         text = if (!linuxReady) {
-                            "Steam Workshop unavailable"
+                            stringResource(R.string.workshop_steam_workshop_unavailable)
                         } else {
-                            "Workshop Bridge Not Bundled"
+                            stringResource(R.string.workshop_workshop_bridge_not_bundled)
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = if (!linuxReady) {
-                            "Steam Workshop runs in the Linux environment. Install the required Linux components (Debian 13, .NET 8 and its dependencies) first; meanwhile add mods from .tmod files."
+                            stringResource(R.string.workshop_steam_workshop_runs_in_the_linux)
                         } else {
-                            "This APK was built without PocketHoster.Workshop.dll. Build via GitHub Actions or run dotnet publish on workshop-bridge/."
+                            stringResource(R.string.workshop_this_apk_was_built_without_pockethoster)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -428,7 +431,7 @@ fun SteamWorkshopPanel(
                                 page = 1
                             },
                         ) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear")
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.console_clear))
                         }
                     }
                     IconButton(
@@ -438,16 +441,16 @@ fun SteamWorkshopPanel(
                             reloadNonce++
                         },
                     ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Search")
+                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.moddeps_search))
                     }
                 }
             },
             placeholder = {
                 Text(
                     text = if (mode == WorkshopBrowseMode.MODS) {
-                        "Search Steam mods or paste Workshop ID…"
+                        stringResource(R.string.workshop_search_steam_mods_or_paste_workshop)
                     } else {
-                        "Search plugins, utilities, worlds or ID…"
+                        stringResource(R.string.workshop_search_plugins_utilities_worlds_or_id)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -480,7 +483,7 @@ fun SteamWorkshopPanel(
                             modifier = Modifier.size(16.dp),
                         )
                     },
-                    label = { Text("Collection") },
+                    label = { Text(stringResource(R.string.workshop_collection)) },
                 )
             }
             SortOptions.forEach { (key, label) ->
@@ -490,7 +493,7 @@ fun SteamWorkshopPanel(
                         selectedSort = key
                         page = 1
                     },
-                    label = { Text(label) },
+                    label = { Text(stringResource(label)) },
                 )
             }
         }
@@ -543,7 +546,7 @@ fun SteamWorkshopPanel(
                         CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Connecting anonymously to Steam Workshop…",
+                            text = stringResource(R.string.workshop_connecting_anonymously_to_steam_workshop),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -564,7 +567,7 @@ fun SteamWorkshopPanel(
                             Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Steam Workshop Error",
+                                text = stringResource(R.string.workshop_steam_workshop_error),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
@@ -576,7 +579,7 @@ fun SteamWorkshopPanel(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         OutlinedButton(onClick = { reloadNonce++ }) {
-                            Text("Retry")
+                            Text(stringResource(R.string.installations_retry))
                         }
                     }
                 }
@@ -588,7 +591,7 @@ fun SteamWorkshopPanel(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Text(
-                        text = "No Steam Workshop items found for this query.",
+                        text = stringResource(R.string.workshop_no_steam_workshop_items_found_for),
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -652,10 +655,10 @@ fun SteamWorkshopPanel(
                                 onClick = { if (page > 1) page -= 1 },
                                 enabled = page > 1 && !isLoading,
                             ) {
-                                Text("Previous")
+                                Text(stringResource(R.string.workshop_previous))
                             }
                             Text(
-                                text = "Page $page · ${formatCompactCount(totalResults)} total",
+                                text = stringResource(R.string.workshop_page_total, page, formatCompactCount(totalResults)),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -663,7 +666,7 @@ fun SteamWorkshopPanel(
                                 onClick = { page += 1 },
                                 enabled = items.size >= 15 && !isLoading,
                             ) {
-                                Text("Next")
+                                Text(stringResource(R.string.workshop_next))
                             }
                         }
                     }
@@ -679,7 +682,7 @@ fun SteamWorkshopPanel(
             (activeDetail.internalName.isNotBlank() &&
                 activeDetail.internalName.lowercase(Locale.US) in installedModIdsLower)
         val detailTargetLabel = if (activeDetail.appId == WorkshopBridgeClient.APP_TMODLOADER) {
-            "Shared Library"
+            stringResource(R.string.workshop_shared_library)
         } else {
             server?.name
         }
@@ -765,7 +768,7 @@ private fun WorkshopItemCard(
                     )
                     val metaLine = buildList {
                         if (item.author.isNotBlank()) add(item.author)
-                        if (item.subscriptions > 0) add("${formatCompactCount(item.subscriptions)} subs")
+                        if (item.subscriptions > 0) add(stringResource(R.string.workshop_subs, formatCompactCount(item.subscriptions)))
                         if (item.fileSizeBytes > 0) add(formatModBytes(item.fileSizeBytes))
                     }.joinToString(" · ")
                     if (metaLine.isNotEmpty()) {
@@ -826,7 +829,7 @@ private fun WorkshopItemCard(
                     }
                     if (item.dependencyIds.isNotEmpty()) {
                         StatusBadgePill(
-                            text = "${item.dependencyIds.size} dep(s)",
+                            text = stringResource(R.string.workshop_dep_s, item.dependencyIds.size),
                             container = MaterialTheme.colorScheme.surfaceVariant,
                             content = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -843,7 +846,7 @@ private fun WorkshopItemCard(
                     ) {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Installed")
+                        Text(stringResource(R.string.installations_detail_installed_at))
                     }
                 } else {
                     Button(
@@ -853,7 +856,7 @@ private fun WorkshopItemCard(
                     ) {
                         Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text(if (canInstall) "Install" else "Need Server")
+                        Text(if (canInstall) stringResource(R.string.recommendation_install_confirm) else stringResource(R.string.workshop_need_server))
                     }
                 }
             }
@@ -915,27 +918,27 @@ private fun WorkshopDetailSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     StatusBadgePill(
-                        text = "ID ${item.id}",
+                        text = stringResource(R.string.workshop_id, item.id.toString()),
                         container = SteamBadgeBg,
                         content = SteamBlueAccent,
                     )
                     if (item.author.isNotBlank()) {
                         StatusBadgePill(
-                            text = "By ${item.author}",
+                            text = stringResource(R.string.workshop_by, item.author),
                             container = MaterialTheme.colorScheme.surfaceVariant,
                             content = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (item.subscriptions > 0) {
                         StatusBadgePill(
-                            text = "${formatCompactCount(item.subscriptions)} subscribers",
+                            text = stringResource(R.string.workshop_subscribers, formatCompactCount(item.subscriptions)),
                             container = MaterialTheme.colorScheme.surfaceVariant,
                             content = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (item.votesUp > 0) {
                         StatusBadgePill(
-                            text = "${formatCompactCount(item.votesUp)} likes",
+                            text = stringResource(R.string.workshop_likes, formatCompactCount(item.votesUp)),
                             container = MaterialTheme.colorScheme.surfaceVariant,
                             content = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -955,7 +958,7 @@ private fun WorkshopDetailSheet(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "Required Workshop Dependencies (${item.dependencyIds.size})",
+                                text = stringResource(R.string.workshop_required_workshop_dependencies, item.dependencyIds.size),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -971,7 +974,7 @@ private fun WorkshopDetailSheet(
 
                 if (cleanFull.isNotBlank()) {
                     Text(
-                        text = "Description",
+                        text = stringResource(R.string.modlist_description),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1002,9 +1005,9 @@ private fun WorkshopDetailSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             if (targetLabel != null) {
-                                "Install + ${item.dependencyIds.size} Dependency(s)"
+                                stringResource(R.string.workshop_install_dependency_s, item.dependencyIds.size)
                             } else {
-                                "Create a server (+) to install"
+                                stringResource(R.string.workshop_create_a_server_to_install)
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1016,7 +1019,7 @@ private fun WorkshopDetailSheet(
                         shape = RoundedCornerShape(UiTokens.InnerRadius),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (isInstalled) "Reinstall Mod Only" else "Install Mod Only")
+                        Text(if (isInstalled) stringResource(R.string.workshop_reinstall_mod_only) else stringResource(R.string.workshop_install_mod_only))
                     }
                 } else {
                     Button(
@@ -1029,9 +1032,9 @@ private fun WorkshopDetailSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             when {
-                                targetLabel == null -> "Create a server (+) to install"
-                                isInstalled -> "Reinstall to $targetLabel"
-                                else -> "Install to $targetLabel"
+                                targetLabel == null -> stringResource(R.string.workshop_create_a_server_to_install)
+                                isInstalled -> stringResource(R.string.workshop_reinstall_to, targetLabel.toString())
+                                else -> stringResource(R.string.workshop_install_to, targetLabel.toString())
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1084,7 +1087,7 @@ private fun WorkshopCollectionImportSheet(
                 preview = loaded
                 selectedIds = loaded.entries.filter { it.selectedByDefault }.map { it.summary.id }.toSet()
             }.onFailure { err ->
-                errorText = err.message ?: "Failed to load Steam Workshop collection."
+                errorText = err.message ?: context.getString(R.string.workshop_failed_to_load_steam_workshop_collection)
             }
         }
     }
@@ -1104,12 +1107,12 @@ private fun WorkshopCollectionImportSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Import Steam Collection",
+                text = stringResource(R.string.workshop_import_steam_collection),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Paste a Steam Workshop Collection link or numeric ID to batch-download server-safe mods and dependencies.",
+                text = stringResource(R.string.workshop_paste_a_steam_workshop_collection_link),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1130,7 +1133,7 @@ private fun WorkshopCollectionImportSheet(
                     enabled = !loading && !installing,
                     shape = RoundedCornerShape(UiTokens.InnerRadius),
                     placeholder = {
-                        Text("Collection URL or ID…", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.workshop_collection_url_or_id), style = MaterialTheme.typography.bodySmall)
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { loadCollection() }),
@@ -1140,7 +1143,7 @@ private fun WorkshopCollectionImportSheet(
                     enabled = inputText.isNotBlank() && !loading && !installing,
                     shape = RoundedCornerShape(UiTokens.InnerRadius),
                 ) {
-                    Text(if (loading) "…" else "Load")
+                    Text(if (loading) "…" else stringResource(R.string.workshop_load))
                 }
             }
 
@@ -1188,7 +1191,7 @@ private fun WorkshopCollectionImportSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "${col.entries.size} mod(s) found · ${selectedIds.size} selected",
+                        text = stringResource(R.string.workshop_mod_s_found_selected, col.entries.size, selectedIds.size),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1199,7 +1202,7 @@ private fun WorkshopCollectionImportSheet(
                         },
                         enabled = !installing,
                     ) {
-                        Text("Server-Safe Only", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.workshop_server_safe_only), style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -1251,8 +1254,8 @@ private fun WorkshopCollectionImportSheet(
                                     )
                                     val metaBits = buildList {
                                         if (entry.summary.modSide.isNotBlank()) add(entry.summary.modSide)
-                                        if (entry.alreadyInstalled) add("Installed")
-                                        if (entry.isClientOnly) add("Client-Only")
+                                        if (entry.alreadyInstalled) add(stringResource(R.string.installations_detail_installed_at))
+                                        if (entry.isClientOnly) add(stringResource(R.string.workshop_client_only))
                                         if (entry.summary.fileSizeBytes > 0L) add(formatModBytes(entry.summary.fileSizeBytes))
                                     }.joinToString(" · ")
                                     if (metaBits.isNotEmpty()) {
@@ -1275,7 +1278,7 @@ private fun WorkshopCollectionImportSheet(
                         if (installing || selectedItems.isEmpty()) return@Button
                         installing = true
                         errorText = null
-                        progressText = "Preparing ${selectedItems.size} mod(s)…"
+                        progressText = context.getString(R.string.workshop_preparing_mod_s, selectedItems.size)
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
                                 WorkshopCollectionImporter.installSelectedItems(
@@ -1288,11 +1291,11 @@ private fun WorkshopCollectionImportSheet(
                             }
                             installing = false
                             progressText = null
-                            val depNote = if (res.dependenciesInstalled > 0) " + ${res.dependenciesInstalled} dependency(s)" else ""
+                            val depNote = if (res.dependenciesInstalled > 0) context.getString(R.string.workshop_dependency_s, res.dependenciesInstalled) else ""
                             val summary = if (res.failed.isEmpty()) {
-                                "Installed ${res.installedCount} collection mod(s)$depNote."
+                                context.getString(R.string.workshop_installed_collection_mod_s, res.installedCount, depNote)
                             } else {
-                                "Installed ${res.installedCount}$depNote (${res.failed.size} failed)."
+                                context.getString(R.string.workshop_installed_failed, res.installedCount, depNote, res.failed.size)
                             }
                             onImported(summary)
                         }
@@ -1303,7 +1306,7 @@ private fun WorkshopCollectionImportSheet(
                 ) {
                     Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Install Selected (${selectedItems.size})")
+                    Text(stringResource(R.string.workshop_install_selected, selectedItems.size))
                 }
             }
         }

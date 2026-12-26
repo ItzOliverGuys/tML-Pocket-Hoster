@@ -93,6 +93,7 @@ import com.tml.pockethoster.ui.theme.LocalAppAppearance
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.stringResource
+import com.tml.pockethoster.ui.formatArgs
 
 private val DangerRed = Color(0xFFE5484D)
 
@@ -154,7 +155,7 @@ internal fun FilesTab(state: AppState) {
                                         state.platform.openInSystemExplorer(server.id, emptyList())?.let { state.filesMessage = it }
                                     },
                                 ) {
-                                    Icon(Icons.Outlined.FolderOpen, contentDescription = "Open Folder", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(Res.string.ftab_open_folder), tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -167,6 +168,9 @@ internal fun FilesTab(state: AppState) {
 
 @Composable
 private fun ServerFolder(state: AppState, server: ServerConfig) {
+    val strFtabCreated = stringResource(Res.string.ftab_created)
+    val strFtabDeletedItemS = stringResource(Res.string.ftab_deleted_item_s)
+    val strFtabExtracted = stringResource(Res.string.ftab_extracted)
     val wide = LocalIsWideLayout.current
     val ops = state.platform.fileOperationsSupported
     val path = state.filesPath
@@ -193,9 +197,9 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
 
     if (showNewFolder) {
         NameDialog(
-            title = "New folder",
+            title = stringResource(Res.string.files_add_new_folder),
             initial = "",
-            confirm = "Create",
+            confirm = stringResource(Res.string.nav_create),
             onDismiss = { showNewFolder = false },
             onConfirm = { name ->
                 showNewFolder = false
@@ -207,9 +211,9 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
     }
     if (showNewFile) {
         NameDialog(
-            title = "New text file",
+            title = stringResource(Res.string.files_add_new_text),
             initial = "notes.txt",
-            confirm = "Create",
+            confirm = stringResource(Res.string.nav_create),
             onDismiss = { showNewFile = false },
             onConfirm = { name ->
                 showNewFile = false
@@ -221,14 +225,14 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
     }
     if (showZipDialog) {
         NameDialog(
-            title = "Zip ${selectedNames.size} selected item(s)",
+            title = stringResource(Res.string.ftab_zip_selected_item_s, selectedNames.size),
             initial = "archive.zip",
-            confirm = "Create ZIP",
+            confirm = stringResource(Res.string.ftab_create_zip),
             onDismiss = { showZipDialog = false },
             onConfirm = { archiveName ->
                 showZipDialog = false
                 val err = state.platform.createZipArchive(server.id, path, selectedNames.toList(), archiveName)
-                state.filesMessage = err ?: "Created $archiveName"
+                state.filesMessage = err ?: strFtabCreated.formatArgs(archiveName)
                 if (err == null) {
                     selectedNames = emptySet()
                     multiSelect = false
@@ -239,9 +243,9 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
     }
     renameTarget?.let { entry ->
         NameDialog(
-            title = "Rename ${entry.name}",
+            title = stringResource(Res.string.ftab_rename, entry.name.toString()),
             initial = entry.name,
-            confirm = "Rename",
+            confirm = stringResource(Res.string.files_action_rename),
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
                 renameTarget = null
@@ -255,8 +259,8 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Delete ${entry.name}?") },
-            text = { Text(if (entry.isDirectory) "This deletes the folder and everything inside it." else "This permanently deletes ${entry.name}.") },
+            title = { Text(stringResource(Res.string.ftab_delete, entry.name.toString())) },
+            text = { Text(if (entry.isDirectory) stringResource(Res.string.ftab_this_deletes_the_folder_and_everything) else stringResource(Res.string.ftab_this_permanently_deletes, entry.name.toString())) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -266,17 +270,17 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                         if (err == null) state.filesRevision++
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                ) { Text("Delete") }
+                ) { Text(stringResource(Res.string.files_action_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     if (confirmBatchDelete) {
         AlertDialog(
             onDismissRequest = { confirmBatchDelete = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Delete ${selectedNames.size} selected item(s)?") },
-            text = { Text("Selected files and folders will be permanently deleted.") },
+            title = { Text(stringResource(Res.string.ftab_delete_selected_item_s, selectedNames.size)) },
+            text = { Text(stringResource(Res.string.ftab_selected_files_and_folders_will_be)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -286,15 +290,15 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                             val err = state.platform.deleteItem(server.id, path + n)
                             if (err != null && firstErr == null) firstErr = err
                         }
-                        state.filesMessage = firstErr ?: "Deleted ${selectedNames.size} item(s)."
+                        state.filesMessage = firstErr ?: strFtabDeletedItemS.formatArgs(selectedNames.size)
                         selectedNames = emptySet()
                         multiSelect = false
                         state.filesRevision++
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White),
-                ) { Text("Delete all") }
+                ) { Text(stringResource(Res.string.ftab_delete_all)) }
             },
-            dismissButton = { TextButton(onClick = { confirmBatchDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmBatchDelete = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
@@ -325,7 +329,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                     )
                 }
                 IconButton(onClick = { compactView = !compactView }) {
-                    Icon(if (compactView) Icons.Outlined.ViewAgenda else Icons.Outlined.ViewList, contentDescription = "Toggle compact view")
+                    Icon(if (compactView) Icons.Outlined.ViewAgenda else Icons.Outlined.ViewList, contentDescription = stringResource(Res.string.ftab_toggle_compact_view))
                 }
                 if (ops) {
                     IconButton(
@@ -336,7 +340,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                     ) {
                         Icon(
                             if (multiSelect) Icons.Outlined.Close else Icons.Outlined.CheckBox,
-                            contentDescription = "Toggle multi-select",
+                            contentDescription = stringResource(Res.string.ftab_toggle_multi_select),
                             tint = if (multiSelect) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -347,12 +351,12 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search files in this folder…") },
+                placeholder = { Text(stringResource(Res.string.ftab_search_files_in_this_folder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.files_search_clear), modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -366,22 +370,22 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (multiSelect) {
-                    FileActionChip(Icons.Outlined.SelectAll, if (selectedNames.size == entries.size && entries.isNotEmpty()) "Deselect all" else "Select all") {
+                    FileActionChip(Icons.Outlined.SelectAll, if (selectedNames.size == entries.size && entries.isNotEmpty()) stringResource(Res.string.ftab_deselect_all) else stringResource(Res.string.files_select_all)) {
                         selectedNames = if (selectedNames.size == entries.size) emptySet() else entries.map { it.name }.toSet()
                     }
                     if (state.platform.zipSupported && selectedNames.isNotEmpty()) {
-                        FileActionChip(Icons.Outlined.FolderZip, "Zip (${selectedNames.size})") { showZipDialog = true }
+                        FileActionChip(Icons.Outlined.FolderZip, stringResource(Res.string.ftab_zip, selectedNames.size)) { showZipDialog = true }
                     }
                     if (selectedNames.isNotEmpty()) {
-                        FileActionChip(Icons.Outlined.Delete, "Delete (${selectedNames.size})") { confirmBatchDelete = true }
+                        FileActionChip(Icons.Outlined.Delete, stringResource(Res.string.ftab_delete_2, selectedNames.size)) { confirmBatchDelete = true }
                     }
                 } else {
                     if (ops) {
-                        FileActionChip(Icons.Outlined.CreateNewFolder, "New folder") { showNewFolder = true }
-                        FileActionChip(Icons.Outlined.NoteAdd, "New file") { showNewFile = true }
+                        FileActionChip(Icons.Outlined.CreateNewFolder, stringResource(Res.string.files_add_new_folder)) { showNewFolder = true }
+                        FileActionChip(Icons.Outlined.NoteAdd, stringResource(Res.string.ftab_new_file)) { showNewFile = true }
                     }
                     if (state.platform.importExportSupported) {
-                        FileActionChip(Icons.Outlined.UploadFile, "Import") {
+                        FileActionChip(Icons.Outlined.UploadFile, stringResource(Res.string.files_import_title)) {
                             state.platform.importInto(server.id, path) { err ->
                                 state.onMain {
                                     state.filesMessage = err
@@ -391,7 +395,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                         }
                     }
                     if (state.platform.openInSystemExplorerSupported) {
-                        FileActionChip(Icons.Outlined.FolderOpen, "Open Folder") {
+                        FileActionChip(Icons.Outlined.FolderOpen, stringResource(Res.string.ftab_open_folder)) {
                             state.platform.openInSystemExplorer(server.id, path)?.let { state.filesMessage = it }
                         }
                     }
@@ -405,8 +409,8 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
             if (entries.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.Folder,
-                    title = if (searchQuery.isNotBlank()) "No matching files" else "Empty folder",
-                    description = if (searchQuery.isNotBlank()) "Try a different search query." else "Create a file or import one from your PC.",
+                    title = if (searchQuery.isNotBlank()) stringResource(Res.string.ftab_no_matching_files) else stringResource(Res.string.files_empty_title),
+                    description = if (searchQuery.isNotBlank()) stringResource(Res.string.ftab_try_a_different_search_query) else stringResource(Res.string.ftab_create_a_file_or_import_one),
                 )
             } else {
                 LazyColumn(
@@ -436,7 +440,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                             },
                             onExtract = {
                                 val err = state.platform.extractZipArchive(server.id, path + entry.name)
-                                state.filesMessage = err ?: "Extracted ${entry.name}"
+                                state.filesMessage = err ?: strFtabExtracted.formatArgs(entry.name.toString())
                                 if (err == null) state.filesRevision++
                             },
                             onExport = {
@@ -514,7 +518,7 @@ private fun FileRow(
                 )
                 if (!compact) {
                     val sub = when {
-                        entry.isDirectory -> "${entry.childCount ?: 0} items"
+                        entry.isDirectory -> stringResource(Res.string.ftab_items, entry.childCount ?: 0)
                         entry.sizeBytes != null -> formatFileSize(entry.sizeBytes)
                         else -> ""
                     }
@@ -526,20 +530,20 @@ private fun FileRow(
             if (!multiSelect) {
                 if (canExtract) {
                     IconButton(onClick = onExtract) {
-                        Icon(Icons.Outlined.Unarchive, contentDescription = "Extract ZIP", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Outlined.Unarchive, contentDescription = stringResource(Res.string.ftab_extract_zip), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (canExport && !entry.isDirectory) {
                     IconButton(onClick = onExport) {
-                        Icon(Icons.Outlined.Download, contentDescription = "Export", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Download, contentDescription = stringResource(Res.string.files_action_export), modifier = Modifier.size(18.dp))
                     }
                 }
                 if (ops) {
                     IconButton(onClick = onRename) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Rename", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(Res.string.files_action_rename), modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp), tint = DangerRed)
+                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(Res.string.files_action_delete), modifier = Modifier.size(18.dp), tint = DangerRed)
                     }
                 }
             }
@@ -577,13 +581,15 @@ private fun NameDialog(
         confirmButton = {
             Button(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
 /** Rich config/text editor with Syntax Highlighting, Undo/Redo history, and Find & Replace. */
 @Composable
 internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () -> Unit) {
+    val strFtabSaved = stringResource(Res.string.ftab_saved)
+    val strFtabReplacedOccurrenceS = stringResource(Res.string.ftab_replaced_occurrence_s)
     val appearance = LocalAppAppearance.current
     val dark = when (appearance.mode) {
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -659,18 +665,18 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                     onClick = { history.undo()?.let { text = it } },
                     enabled = history.canUndo,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo")
+                    Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = stringResource(Res.string.editor_undo))
                 }
                 IconButton(
                     onClick = { history.redo()?.let { text = it } },
                     enabled = history.canRedo,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = "Redo")
+                    Icon(Icons.AutoMirrored.Outlined.Redo, contentDescription = stringResource(Res.string.editor_redo))
                 }
                 IconButton(onClick = { showFindReplace = !showFindReplace }) {
                     Icon(
                         Icons.Outlined.FindReplace,
-                        contentDescription = "Find and Replace",
+                        contentDescription = stringResource(Res.string.ftab_find_and_replace),
                         tint = if (showFindReplace) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -679,7 +685,7 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                         val err = state.platform.writeTextFile(file.serverId, file.path, text)
                         if (err == null) {
                             savedText = text
-                            saveMessage = "Saved ${file.fileName}"
+                            saveMessage = strFtabSaved.formatArgs(file.fileName.toString())
                             state.filesRevision++
                         } else {
                             saveMessage = err
@@ -690,7 +696,7 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                 ) {
                     Icon(Icons.Outlined.Save, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Save")
+                    Text(stringResource(Res.string.editor_save))
                 }
             }
         }
@@ -706,14 +712,14 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                         OutlinedTextField(
                             value = findQuery,
                             onValueChange = { findQuery = it },
-                            placeholder = { Text("Find…") },
+                            placeholder = { Text(stringResource(Res.string.ftab_find)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
                             value = replaceText,
                             onValueChange = { replaceText = it },
-                            placeholder = { Text("Replace with…") },
+                            placeholder = { Text(stringResource(Res.string.ftab_replace_with)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -723,11 +729,11 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                                     val updated = text.replace(findQuery, replaceText, ignoreCase = true)
                                     history.record(updated, Clock.System.now().toEpochMilliseconds())
                                     text = updated
-                                    saveMessage = "Replaced $matchCount occurrence(s)."
+                                    saveMessage = strFtabReplacedOccurrenceS.formatArgs(matchCount)
                                 }
                             },
                             enabled = findQuery.isNotEmpty() && matchCount > 0,
-                        ) { Text("Replace all ($matchCount)") }
+                        ) { Text(stringResource(Res.string.ftab_replace_all, matchCount)) }
                     }
                 }
             }
@@ -761,8 +767,8 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                     )
                 }
             }
-            is TextFileResult.TooLarge -> NoteCard(Icons.Outlined.Description, "File is too large for the built-in editor (${mb(loaded.sizeBytes)}). Use Open Folder to edit it externally.")
-            TextFileResult.NotText -> NoteCard(Icons.Outlined.Description, "Binary file cannot be edited as text.")
+            is TextFileResult.TooLarge -> NoteCard(Icons.Outlined.Description, stringResource(Res.string.ftab_file_is_too_large_for_the, mb(loaded.sizeBytes)))
+            TextFileResult.NotText -> NoteCard(Icons.Outlined.Description, stringResource(Res.string.ftab_binary_file_cannot_be_edited_as))
             is TextFileResult.Failed -> NoteCard(Icons.Outlined.Description, loaded.reason)
         }
     }

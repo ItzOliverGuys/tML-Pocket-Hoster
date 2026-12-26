@@ -272,7 +272,7 @@ internal fun TextEditorScreen(
                     // Another editor or a server can change the same config through the document provider.
                     val disk = files.readText(path) as? TextFileRead.Loaded
                     check(disk != null && disk.text == expected && disk.format == current.format) {
-                        "File changed on disk. Copy your edits before reopening the file."
+                        context.getString(R.string.editor_file_changed_on_disk)
                     }
                     files.writeText(path, text, current.format)
                 }
@@ -769,7 +769,7 @@ private fun EditorInfoRow(
         }
         val parts = listOf(
             stringResource(R.string.editor_lines, lineCount),
-            if (format.hasBom) "UTF-8 BOM" else "UTF-8",
+            if (format.hasBom) stringResource(R.string.editor_utf_8_bom) else stringResource(R.string.editor_utf_8),
             if (format.lineEnding == LineEnding.CrLf) "CRLF" else "LF",
         )
         Text(
@@ -982,7 +982,7 @@ private fun ViewerArea(
         measurer.measure("0000000000", codeStyle).size.width / 10f
     }
     val density = LocalDensity.current
-    val gutterDigits = lineStarts.size.toString().length.coerceAtLeast(2)
+    val gutterDigits = lineStarts.size.length.coerceAtLeast(2)
     val gutterWidth = with(density) { (charWidthPx * gutterDigits).toDp() } + 14.dp
     val matchColor = colors.primary.copy(alpha = 0.28f)
     val currentColor = colors.primary.copy(alpha = 0.62f)

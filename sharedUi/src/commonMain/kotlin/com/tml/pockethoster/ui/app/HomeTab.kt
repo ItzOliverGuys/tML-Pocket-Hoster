@@ -115,14 +115,15 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 
 private val StatusAmber = Color(0xFFEAB308)
 private val DangerRed = Color(0xFFE5484D)
 
-private enum class DesktopWorldSort(val label: String) {
-    RECENT("Recent"),
-    NAME("Name"),
-    TYPE("Type"),
+private enum class DesktopWorldSort(val label: StringResource) {
+    RECENT(Res.string.sort_recent),
+    NAME(Res.string.files_new_name_label),
+    TYPE(Res.string.files_details_type),
 }
 
 private fun orderedDesktopServers(
@@ -303,7 +304,7 @@ private fun MobileBrandBar(pixel: Boolean, motion: Boolean, onShared: (() -> Uni
             ) {
                 Icon(Icons.Outlined.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Shared", color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.dashboard_shared), color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -317,7 +318,7 @@ private fun OtherServersBar(count: Int, order: DesktopWorldSort, onChange: (Desk
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Other servers",
+            text = stringResource(Res.string.other_servers),
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -337,12 +338,12 @@ private fun OtherServersBar(count: Int, order: DesktopWorldSort, onChange: (Desk
             TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(order.label)
+                Text(stringResource(order.label))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DesktopWorldSort.entries.forEach { value ->
                     DropdownMenuItem(
-                        text = { Text(value.label) },
+                        text = { Text(stringResource(value.label)) },
                         onClick = {
                             open = false
                             onChange(value)
@@ -390,7 +391,7 @@ private fun FeaturedServerHeroCard(
         else -> colors.onSurfaceVariant
     }
     val statusLabel = when {
-        friendHost != null -> "Hosted by $friendHost"
+        friendHost != null -> stringResource(Res.string.htab_hosted_by, friendHost)
         runState == ServerRunState.ERROR -> stringResource(Res.string.status_error)
         installing -> stringResource(Res.string.platform_installing_plain)
         else -> stringResource(status.label())
@@ -455,7 +456,7 @@ private fun FeaturedServerHeroCard(
             val softwareBase = if (server.software == ServerSoftware.TMODLOADER) {
                 "tModLoader"
             } else {
-                listOfNotNull("Terraria", server.version).joinToString(" ")
+                listOfNotNull(stringResource(Res.string.card_software_terraria), server.version).joinToString(" ")
             }
             val softwareLabel = if (enabledModCount != null) {
                 "$softwareBase  ·  $enabledModCount ${if (enabledModCount == 1) "mod" else "mods"}"
@@ -562,7 +563,7 @@ private fun FeaturedServerHeroCard(
                                 .background(Color(0xCF121632), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.MoreHoriz, contentDescription = "More actions", tint = Color.White)
+                            Icon(Icons.Outlined.MoreHoriz, contentDescription = stringResource(Res.string.htab_more_actions), tint = Color.White)
                         }
                     }
                 }
@@ -595,7 +596,7 @@ private fun FeaturedServerHeroCard(
                         PixelIcon(Res.drawable.pixel_cloud, Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            text = "Shared · ${syncBadge.groupName}",
+                            text = stringResource(Res.string.htab_shared, syncBadge.groupName),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.primary,
@@ -629,7 +630,7 @@ private fun FeaturedServerHeroCard(
                     if (controls.showStart) {
                         DashActionButton(
                             icon = Icons.Filled.PlayArrow,
-                            title = "Start server",
+                            title = stringResource(Res.string.dashboard_start),
                             modifier = Modifier.weight(1f),
                             enabled = startEnabled && !installing && friendHost == null,
                             background = colors.primary,
@@ -685,7 +686,7 @@ private fun FeaturedServerHeroCard(
                         if (controls.showForceStop && !controls.showStopRestart) {
                             DashActionButton(
                                 icon = Icons.Outlined.WarningAmber,
-                                title = "Force stop",
+                                title = stringResource(Res.string.force_stop),
                                 modifier = Modifier.weight(1.1f),
                                 enabled = state.platform.forceStopSupported,
                                 background = colors.error.copy(alpha = 0.14f),
@@ -732,13 +733,13 @@ private fun HeroMetricsRow(
                 uptimeSecs < 3600 -> "${uptimeSecs / 60}m ${uptimeSecs % 60}s"
                 else -> "${uptimeSecs / 3600}h ${(uptimeSecs % 3600) / 60}m"
             }
-            MetricItem(Res.drawable.pixel_players, "Players", "${activeRun.onlinePlayers} / ${server.world.maxPlayers}") {
+            MetricItem(Res.drawable.pixel_players, stringResource(Res.string.dashboard_players), "${activeRun.onlinePlayers} / ${server.world.maxPlayers}") {
                 showRoster = true
             }
             MetricDivider()
-            MetricItem(Res.drawable.pixel_ram, "Memory", if (activeRun.rssBytes > 0L) formatRamShort(activeRun.rssBytes) else "—")
+            MetricItem(Res.drawable.pixel_ram, stringResource(Res.string.step_memory_title), if (activeRun.rssBytes > 0L) formatRamShort(activeRun.rssBytes) else "—")
             MetricDivider()
-            MetricItem(Res.drawable.pixel_time, "Uptime", uptime)
+            MetricItem(Res.drawable.pixel_time, stringResource(Res.string.dashboard_uptime), uptime)
             if (showRoster) {
                 PlayersModerationDialog(
                     serverName = server.name,
@@ -751,15 +752,15 @@ private fun HeroMetricsRow(
             }
         } else {
             val worldLabel = when (server.world.worldSize) {
-                WorldSize.SMALL -> "Small"
-                WorldSize.MEDIUM -> "Medium"
-                WorldSize.LARGE -> "Large"
+                WorldSize.SMALL -> stringResource(Res.string.world_size_small)
+                WorldSize.MEDIUM -> stringResource(Res.string.world_size_medium)
+                WorldSize.LARGE -> stringResource(Res.string.world_size_large)
             }
-            MetricItem(Res.drawable.pixel_players, "Players", server.world.maxPlayers.toString())
+            MetricItem(Res.drawable.pixel_players, stringResource(Res.string.dashboard_players), server.world.maxPlayers.toString())
             MetricDivider()
-            MetricItem(Res.drawable.pixel_ram, "RAM limit", server.memoryLimitMb?.let { memoryLabel(it) } ?: "Auto")
+            MetricItem(Res.drawable.pixel_ram, stringResource(Res.string.dashboard_limits), server.memoryLimitMb?.let { memoryLabel(it) } ?: stringResource(Res.string.dashboard_auto))
             MetricDivider()
-            MetricItem(Res.drawable.pixel_leaf, "World", worldLabel)
+            MetricItem(Res.drawable.pixel_leaf, stringResource(Res.string.settings_section_world), worldLabel)
         }
     }
 }
@@ -844,7 +845,7 @@ private fun AddressBar(address: String, isPublic: Boolean) {
                 tint = colors.primary,
             )
             Text(
-                text = if (copied) "Copied $address" else address,
+                text = if (copied) stringResource(Res.string.ss_public_ip_copied, address.toString()) else address,
                 modifier = Modifier.weight(1f),
                 fontSize = 13.sp,
                 lineHeight = 17.sp,
@@ -855,13 +856,13 @@ private fun AddressBar(address: String, isPublic: Boolean) {
             )
             Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
                 Text(
-                    text = if (isPublic) "Public IP" else "LAN",
+                    text = if (isPublic) stringResource(Res.string.public_ip_details_label) else stringResource(Res.string.dashboard_lan),
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
-            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy address", modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.ss_public_ip_copy), modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -955,7 +956,7 @@ private fun CompactServerRowCard(
 
     val syncBadge = state.syncBadges[server.id]
     val friendHost = syncBadge?.hostedByOtherUsername?.takeIf { status == ServerCardStatus.OFFLINE }
-    val softwareShort = if (server.software == ServerSoftware.TMODLOADER) "tModLoader" else "Terraria"
+    val softwareShort = if (server.software == ServerSoftware.TMODLOADER) "tModLoader" else stringResource(Res.string.card_software_terraria)
     val startAllowed = startEnabled && !installing && controls.showStart && friendHost == null
 
     Surface(
@@ -992,7 +993,7 @@ private fun CompactServerRowCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${friendHost?.let { "Hosted by $it" } ?: stringResource(status.label())} · $softwareShort" + (syncBadge?.let { " · ${it.groupName}" } ?: ""),
+                            text = "${friendHost?.let { stringResource(Res.string.dashboard_hosted_by, it) } ?: stringResource(status.label())} · $softwareShort" + (syncBadge?.let { " · ${it.groupName}" } ?: ""),
                             color = colors.onSurfaceVariant,
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -1023,13 +1024,13 @@ private fun CompactServerRowCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = "Start ${server.name}",
+                            contentDescription = stringResource(Res.string.htab_start, server.name.toString()),
                             tint = colors.primary.copy(alpha = if (startAllowed) 1f else 0.32f),
                         )
                     }
                 }
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "More actions", tint = colors.onSurfaceVariant)
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(Res.string.htab_more_actions), tint = colors.onSurfaceVariant)
                 }
             }
         }
@@ -1093,7 +1094,7 @@ private fun NoServersHint(pixel: Boolean, motion: Boolean, onCreate: () -> Unit)
         Button(onClick = onCreate, shape = RoundedCornerShape(13.dp), modifier = Modifier.height(46.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(Modifier.width(6.dp))
-            Text("Create First Server", fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.htab_create_first_server), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1154,8 +1155,8 @@ private fun ServerMenuDialog(
                         Icon(Icons.Outlined.Image, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("World Cover", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text("Choose from 12 illustrated biome covers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.htab_world_cover), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(stringResource(Res.string.htab_choose_from_12_illustrated_biome_covers), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

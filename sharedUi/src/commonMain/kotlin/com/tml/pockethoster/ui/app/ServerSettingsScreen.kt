@@ -148,14 +148,17 @@ private fun SettingsRow.page(): SettingsPage = when (this) {
     SettingsRow.NETWORK -> SettingsPage.NETWORK
 }
 
-private fun SettingsRow.title(): String = when (this) {
-    SettingsRow.GAMEPLAY -> "Gameplay"
-    SettingsRow.WORLD -> "World"
-    SettingsRow.MODS -> "Mods"
-    SettingsRow.SOFTWARE -> "Software"
-    SettingsRow.PERFORMANCE -> "Performance"
-    SettingsRow.NETWORK -> "Network"
-}
+@Composable
+private fun SettingsRow.title(): String = stringResource(
+    when (this) {
+        SettingsRow.GAMEPLAY -> Res.string.ss_row_gameplay
+        SettingsRow.WORLD -> Res.string.settings_section_world
+        SettingsRow.MODS -> Res.string.nav_mods
+        SettingsRow.SOFTWARE -> Res.string.review_software
+        SettingsRow.PERFORMANCE -> Res.string.ss_row_performance
+        SettingsRow.NETWORK -> Res.string.settings_section_network
+    },
+)
 
 private fun SettingsRow.icon(): ImageVector = when (this) {
     SettingsRow.GAMEPLAY -> Icons.Outlined.SportsEsports
@@ -166,9 +169,10 @@ private fun SettingsRow.icon(): ImageVector = when (this) {
     SettingsRow.NETWORK -> Icons.Outlined.Lan
 }
 
+@Composable
 private fun SettingsGroup.title(): String = when (this) {
-    SettingsGroup.GAME -> "GAME"
-    SettingsGroup.SERVER -> "SERVER"
+    SettingsGroup.GAME -> stringResource(Res.string.ss_group_game)
+    SettingsGroup.SERVER -> stringResource(Res.string.ss_group_server)
 }
 
 private val ModsPath = listOf(ServerStorageLayout.SAVE_DATA_DIR_NAME, ServerStorageLayout.MODS_DIR_NAME)
@@ -197,6 +201,7 @@ private fun ServerSettingsPages(
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
+    val strSsetCouldNotSaveYourChangesAre = stringResource(Res.string.sset_could_not_save_your_changes_are)
     var page by remember(server.id) { mutableStateOf<SettingsPage?>(null) }
     val running = runState != ServerRunState.STOPPED && runState != ServerRunState.ERROR
     val back = { page = null }
@@ -223,7 +228,7 @@ private fun ServerSettingsPages(
         SettingsPage.PERFORMANCE -> PerformancePage(server, state, ::save, back, modifier)
         SettingsPage.NETWORK -> NetworkPage(server, state, ::save, back, modifier)
         SettingsPage.SERVER_CONFIG -> Column(modifier = modifier) {
-            SettingsTopBar("Server config", back)
+            SettingsTopBar(stringResource(Res.string.sset_server_config), back)
             var saveError by remember(server.id) { mutableStateOf<String?>(null) }
             ServerConfigEditor(
                 server = server,
@@ -231,7 +236,7 @@ private fun ServerSettingsPages(
                 saving = false,
                 saveError = saveError,
                 onSave = { updated ->
-                    saveError = if (state.updateServer(updated)) null else "Could not save. Your changes are still here; try Save again."
+                    saveError = if (state.updateServer(updated)) null else strSsetCouldNotSaveYourChangesAre
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -251,7 +256,7 @@ private fun SettingsOverview(
     val counts = remember(server, state.filesRevision) { modCounts(state, server) }
     val stopped = runState == ServerRunState.STOPPED || runState == ServerRunState.ERROR
     Column(modifier = modifier) {
-        SettingsTopBar("Server settings", onClose)
+        SettingsTopBar(stringResource(Res.string.server_settings_title), onClose)
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -268,12 +273,16 @@ private fun SettingsOverview(
             }
             val syncBadge = state.syncBadges[server.id]
             if (syncBadge != null) {
-                SettingsSectionCard("CLOUD SYNC") {
+                SettingsSectionCard(stringResource(Res.string.sset_cloud_sync)) {
                     SettingsNavRow(
                         icon = Icons.Outlined.Public,
-                        title = "Shared · ${syncBadge.groupName}",
-                        summary = syncBadge.hostedByOtherUsername?.let { "Currently hosted by $it" }
-                            ?: "Auto-sync interval: ${if (syncBadge.syncIntervalMinutes == 0) "On stop only" else "Every ${syncBadge.syncIntervalMinutes} min"}",
+                        title = stringResource(Res.string.htab_shared, syncBadge.groupName),
+                        summary = syncBadge.hostedByOtherUsername?.let { stringResource(Res.string.sset_currently_hosted_by, it) }
+                            ?: stringResource(
+                                Res.string.sset_auto_sync_interval,
+                                if (syncBadge.syncIntervalMinutes == 0) stringResource(Res.string.sset_sync_on_stop_only)
+                                else stringResource(Res.string.sset_sync_every_min, syncBadge.syncIntervalMinutes),
+                            ),
                     ) {
                         onClose()
                         state.showCloudSync = true
@@ -288,15 +297,15 @@ private fun SettingsOverview(
                     }
                 }
             }
-            SettingsSectionCard("ADVANCED") {
+            SettingsSectionCard(stringResource(Res.string.sset_advanced)) {
                 val custom = server.customConfig.size
                 SettingsNavRow(
                     Icons.Outlined.Description,
-                    "Server config (serverconfig.txt)",
+                    stringResource(Res.string.otab_server_config_serverconfig_txt),
                     when (custom) {
-                        0 -> "Language, Journey powers, priority and more"
-                        1 -> "1 custom parameter"
-                        else -> "$custom custom parameters"
+                        0 -> stringResource(Res.string.sset_language_journey_powers_priority_and_more)
+                        1 -> stringResource(Res.string.sset_t_1_custom_parameter)
+                        else -> stringResource(Res.string.sset_custom_parameters, custom)
                     },
                 ) { onOpen(SettingsPage.SERVER_CONFIG) }
             }
@@ -327,15 +336,19 @@ private fun SettingsOverview(
 private fun rowSummary(row: SettingsRow, server: ServerConfig, counts: Pair<Int, Int>): String = when (row) {
     SettingsRow.GAMEPLAY -> stringResource(server.world.difficulty.label())
     SettingsRow.WORLD -> stringResource(server.world.worldSize.label()) + " · " +
-        if (server.world.seed.isBlank()) "random seed" else "seed ${server.world.seed}"
-    SettingsRow.MODS -> "${counts.first} installed · ${counts.second} enabled"
+        if (server.world.seed.isBlank()) stringResource(Res.string.sset_summary_random_seed) else stringResource(Res.string.sset_summary_seed, server.world.seed)
+    SettingsRow.MODS -> stringResource(Res.string.sset_installed_enabled, counts.first, counts.second)
     SettingsRow.SOFTWARE -> softwareLabel(server)
-    SettingsRow.PERFORMANCE -> "RAM ${ramLabel(server)}" +
-        if (server.automation.autoRestartOnCrash) " · watchdog on" else ""
+    SettingsRow.PERFORMANCE -> if (server.automation.autoRestartOnCrash) {
+        stringResource(Res.string.sset_summary_ram_watchdog, ramLabel(server))
+    } else {
+        stringResource(Res.string.sset_summary_ram, ramLabel(server))
+    }
     SettingsRow.NETWORK -> {
-        val pw = if (server.password.isEmpty()) "no password" else "password on"
+        val pw = if (server.password.isEmpty()) stringResource(Res.string.sset_summary_no_password) else stringResource(Res.string.sset_summary_password_on)
         val endpoint = server.publicIp.takeIf { it.enabled }?.publicEndpoint(server.world.port)
-        if (endpoint != null) "Public $endpoint · $pw" else "Port ${server.world.port} · ${server.world.maxPlayers} players · $pw"
+        if (endpoint != null) stringResource(Res.string.sset_summary_public, endpoint, pw)
+        else stringResource(Res.string.sset_summary_port, server.world.port, server.world.maxPlayers, pw)
     }
 }
 
@@ -358,15 +371,15 @@ private fun ServerHeaderCard(server: ServerConfig, onClick: () -> Unit) {
                     Text(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(softwareLabel(server), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Rename", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.files_action_rename), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                HeaderStat("VERSION", if (server.software == ServerSoftware.TMODLOADER) "Latest" else server.version ?: "—", Modifier.weight(1f))
+                HeaderStat(stringResource(Res.string.ss_stat_version), if (server.software == ServerSoftware.TMODLOADER) stringResource(Res.string.platform_latest_version) else server.version ?: "—", Modifier.weight(1f))
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 HeaderStat("RAM", ramLabel(server), Modifier.weight(1f))
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                HeaderStat("MAX PLAYERS", server.world.maxPlayers.toString(), Modifier.weight(1f))
+                HeaderStat(stringResource(Res.string.ss_stat_max_players), server.world.maxPlayers.toString(), Modifier.weight(1f))
             }
         }
     }
@@ -466,7 +479,7 @@ private fun SettingsSubPage(
                     Row(modifier = Modifier.padding(14.dp)) {
                         Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                         Spacer(Modifier.width(10.dp))
-                        Text("Could not save. Your changes are still here; try Save again.", color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(stringResource(Res.string.sset_could_not_save_your_changes_are), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }
@@ -483,7 +496,7 @@ private fun SettingsSubPage(
 
 @Composable
 private fun NextStartHint() {
-    Text("Changes apply the next time the server starts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(Res.string.ss_applies_next_start), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -516,7 +529,7 @@ private fun NamePage(server: ServerConfig, save: (ServerConfig) -> Boolean, onBa
     var showErrors by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val issue = ServerConfigValidator.validateName(name)
-    SettingsSubPage("Server", onBack, failed, onSave = {
+    SettingsSubPage(stringResource(Res.string.ss_page_server), onBack, failed, onSave = {
         if (issue != null) showErrors = true else failed = !save(server.copy(name = name.trim()))
     }, modifier) {
         OutlinedTextField(
@@ -527,7 +540,7 @@ private fun NamePage(server: ServerConfig, save: (ServerConfig) -> Boolean, onBa
             isError = showErrors && issue != null,
             supportingText = {
                 if (showErrors && issue != null) FieldError(issueMessage(issue))
-                else Text("Up to ${ServerConfigValidator.MAX_NAME_LENGTH} characters.")
+                else Text(stringResource(Res.string.sset_up_to_characters, ServerConfigValidator.MAX_NAME_LENGTH))
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -539,7 +552,7 @@ private fun GameplayPage(server: ServerConfig, state: AppState, running: Boolean
     var difficulty by remember(server.id) { mutableStateOf(server.world.difficulty) }
     var failed by remember { mutableStateOf(false) }
     SettingsSubPage(
-        "Gameplay",
+        stringResource(Res.string.ss_row_gameplay),
         onBack,
         failed,
         onSave = { failed = !save(server.copy(world = server.world.copy(difficulty = difficulty))) },
@@ -549,7 +562,7 @@ private fun GameplayPage(server: ServerConfig, state: AppState, running: Boolean
         PageHeading(stringResource(Res.string.difficulty_label))
         ChoiceGroup(WorldDifficulty.entries, difficulty, { stringResource(it.label()) }) { difficulty = it }
         Text(
-            "Difficulty is set when the world is generated; an existing world keeps its own.",
+            stringResource(Res.string.sset_difficulty_is_set_when_the_world),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -560,6 +573,9 @@ private fun GameplayPage(server: ServerConfig, state: AppState, running: Boolean
 /** World backups: back up now, restore (server stopped) and delete; pre-start backups are listed too. */
 @Composable
 private fun WorldSnapshotsSection(server: ServerConfig, state: AppState, running: Boolean) {
+    val strSsetBackupSaved = stringResource(Res.string.sset_backup_saved)
+    val strSsetBackupDeleted = stringResource(Res.string.sset_backup_deleted)
+    val strSsetWorldRestored = stringResource(Res.string.sset_world_restored)
     var tick by remember { mutableIntStateOf(0) }
     val snapshots = remember(server, tick, state.filesRevision) { state.platform.listWorldSnapshots(server) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -578,9 +594,9 @@ private fun WorldSnapshotsSection(server: ServerConfig, state: AppState, running
                 Icon(Icons.Outlined.Backup, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    PageHeading("World backups")
+                    PageHeading(stringResource(Res.string.sset_world_backups))
                     Text(
-                        "Copies of this world's files. Pre-start backups keep the newest $AUTO_SNAPSHOTS_KEPT. Shown in Files under WorldBackups.",
+                        stringResource(Res.string.sset_copies_of_this_world_s_files, AUTO_SNAPSHOTS_KEPT),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -589,44 +605,49 @@ private fun WorldSnapshotsSection(server: ServerConfig, state: AppState, running
             OutlinedButton(
                 onClick = {
                     if (running) state.send("save")
-                    message = state.platform.createWorldSnapshot(server, automatic = false) ?: "Backup saved."
+                    message = state.platform.createWorldSnapshot(server, automatic = false) ?: strSsetBackupSaved
                     tick++
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.Backup, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Back up world now")
+                Text(stringResource(Res.string.sset_back_up_world_now))
             }
             if (running) {
                 Text(
-                    "The server is running: it saves first, but the newest minute may be missing. Restore needs the server stopped.",
+                    stringResource(Res.string.sset_the_server_is_running_it_saves),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             if (snapshots.isEmpty()) {
-                Text("No backups yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.sset_no_backups_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             snapshots.forEach { snap ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(ago(now - snap.createdAtMs), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "${if (snap.automatic) "Pre-start" else "Manual"} · ${sizeLabel(snap.sizeBytes)} · ${snap.fileCount} file(s)",
+                            stringResource(
+                                Res.string.sset_backup_line,
+                                if (snap.automatic) stringResource(Res.string.sset_backup_pre_start) else stringResource(Res.string.sset_backup_manual),
+                                sizeLabel(snap.sizeBytes),
+                                snap.fileCount,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = { restoreTarget = snap }, enabled = !running) {
-                        Icon(Icons.Outlined.Restore, contentDescription = "Restore")
+                        Icon(Icons.Outlined.Restore, contentDescription = stringResource(Res.string.sset_restore))
                     }
                     IconButton(onClick = {
-                        message = state.platform.deleteWorldSnapshot(server, snap.id) ?: "Backup deleted."
+                        message = state.platform.deleteWorldSnapshot(server, snap.id) ?: strSsetBackupDeleted
                         tick++
                     }) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = DangerRed)
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(Res.string.files_action_delete), tint = DangerRed)
                     }
                 }
             }
@@ -636,14 +657,14 @@ private fun WorldSnapshotsSection(server: ServerConfig, state: AppState, running
     restoreTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
-            title = { Text("Restore this backup?") },
-            text = { Text("The world from ${ago(now - target.createdAtMs)} replaces the current one. The current world is backed up first, so you can undo this.") },
+            title = { Text(stringResource(Res.string.sset_restore_this_backup)) },
+            text = { Text(stringResource(Res.string.sset_the_world_from_replaces_the_current, ago(now - target.createdAtMs))) },
             confirmButton = {
                 Button(onClick = {
-                    message = state.platform.restoreWorldSnapshot(server, target.id) ?: "World restored."
+                    message = state.platform.restoreWorldSnapshot(server, target.id) ?: strSsetWorldRestored
                     restoreTarget = null
                     tick++
-                }) { Text("Restore") }
+                }) { Text(stringResource(Res.string.sset_restore)) }
             },
             dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text(stringResource(Res.string.cancel)) } },
         )
@@ -652,13 +673,14 @@ private fun WorldSnapshotsSection(server: ServerConfig, state: AppState, running
 
 private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
+@Composable
 private fun ago(ms: Long): String {
     val min = (ms / 60_000).coerceAtLeast(0)
     return when {
-        min < 1 -> "Just now"
-        min < 60 -> "$min min ago"
-        min < 24 * 60 -> "${min / 60} h ${min % 60} min ago"
-        else -> "${min / (24 * 60)} day(s) ago"
+        min < 1 -> stringResource(Res.string.sset_ago_just_now)
+        min < 60 -> stringResource(Res.string.sset_ago_min, min)
+        min < 24 * 60 -> stringResource(Res.string.sset_ago_hours_min, min / 60, min % 60)
+        else -> stringResource(Res.string.sset_ago_days, min / (24 * 60))
     }
 }
 
@@ -671,7 +693,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
     var failed by remember { mutableStateOf(false) }
     val nameIssue = ServerConfigValidator.validateWorldName(worldName)
     val seedIssue = ServerConfigValidator.validateSeed(seed)
-    SettingsSubPage("World", onBack, failed, onSave = {
+    SettingsSubPage(stringResource(Res.string.settings_section_world), onBack, failed, onSave = {
         if (nameIssue != null || seedIssue != null) {
             showErrors = true
         } else {
@@ -686,7 +708,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
             isError = showErrors && nameIssue != null,
             supportingText = {
                 if (showErrors && nameIssue != null) FieldError(issueMessage(nameIssue))
-                else Text("A new name starts a new world; the old world file stays in Files.")
+                else Text(stringResource(Res.string.sset_a_new_name_starts_a_new))
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -700,7 +722,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
             isError = showErrors && seedIssue != null,
             supportingText = {
                 if (showErrors && seedIssue != null) FieldError(issueMessage(seedIssue))
-                else Text("Empty for a random seed. Size and seed only apply when a world is generated.")
+                else Text(stringResource(Res.string.sset_empty_for_a_random_seed_size))
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -711,24 +733,22 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
 @Composable
 private fun ModsPage(server: ServerConfig, state: AppState, onOpenFiles: () -> Unit, onBack: () -> Unit, modifier: Modifier) {
     val counts = remember(server, state.filesRevision) { modCounts(state, server) }
-    SettingsSubPage("Mods", onBack, saveFailed = false, onSave = null, modifier = modifier) {
+    SettingsSubPage(stringResource(Res.string.nav_mods), onBack, saveFailed = false, onSave = null, modifier = modifier) {
         Text(
-            "${counts.first} installed · ${counts.second} enabled",
+            stringResource(Res.string.sset_installed_enabled, counts.first, counts.second),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
         Text(
-            "Mods are .tmod files in this server's Mods folder, and enabled.json lists the enabled ones. Add them with Files " +
-                "(Import) or the Files app. On iPhone tModLoader runs without JIT: mods that need IL edits or native detours " +
-                "are skipped, and the console lists them.",
+            stringResource(Res.string.sset_mods_are_tmod_files_in_this),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(onClick = onOpenFiles, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Folder, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Open the Mods folder")
+            Text(stringResource(Res.string.sset_open_the_mods_folder))
         }
     }
 }
@@ -736,32 +756,32 @@ private fun ModsPage(server: ServerConfig, state: AppState, onOpenFiles: () -> U
 @Composable
 private fun SoftwarePage(server: ServerConfig, state: AppState, onBack: () -> Unit, modifier: Modifier) {
     val isTml = server.software == ServerSoftware.TMODLOADER
-    SettingsSubPage("Software", onBack, saveFailed = false, onSave = null, modifier = modifier) {
-        ReadOnlyRow(Icons.Outlined.Extension, stringResource(Res.string.software_section), if (isTml) "tModLoader" else "Terraria (vanilla)", stringResource(Res.string.software_read_only_hint))
+    SettingsSubPage(stringResource(Res.string.review_software), onBack, saveFailed = false, onSave = null, modifier = modifier) {
+        ReadOnlyRow(Icons.Outlined.Extension, stringResource(Res.string.software_section), if (isTml) "tModLoader" else stringResource(Res.string.sset_terraria_vanilla), stringResource(Res.string.software_read_only_hint))
         ReadOnlyRow(
             Icons.Outlined.Info,
             stringResource(Res.string.version_setting_label),
-            if (isTml) "Latest installed tModLoader" else server.version ?: stringResource(Res.string.version_not_selected),
+            if (isTml) stringResource(Res.string.sset_latest_installed_tmodloader) else server.version ?: stringResource(Res.string.version_not_selected),
             stringResource(Res.string.version_read_only_hint),
         )
         val installed = state.isInstalled(installKey(server))
         ReadOnlyRow(
             if (installed) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
-            "Installed",
-            if (installed) "Yes" else "Not yet",
-            if (installed) "Reinstall from Settings › Installations." else "Install it from Settings › Installations before starting.",
+            stringResource(Res.string.installations_detail_installed_at),
+            if (installed) stringResource(Res.string.sset_yes) else stringResource(Res.string.sset_not_yet),
+            if (installed) stringResource(Res.string.sset_reinstall_from_settings_installations) else stringResource(Res.string.sset_install_it_from_settings_installations_before),
         )
         ReadOnlyRow(
             Icons.Outlined.Memory,
-            "Runtime",
-            if (isTml) (if (state.platform.singleSessionTml) ".NET ${ServerSettingsLayout.dotnetMajor(server.dotnetRuntime)} on Mono, no JIT" else "Native .NET 8 (Adaptive GC)") else (if (state.platform.singleSessionTml) "Mono, inside the app" else "Native dedicated binary"),
-            "Runs inside the app on ${state.platform.displayName}; nothing else to install.",
+            stringResource(Res.string.recommendation_runtime),
+            if (isTml) (if (state.platform.singleSessionTml) stringResource(Res.string.sset_net_on_mono_no_jit, ServerSettingsLayout.dotnetMajor(server.dotnetRuntime)) else stringResource(Res.string.sset_native_net_8_adaptive_gc)) else (if (state.platform.singleSessionTml) stringResource(Res.string.sset_mono_inside_the_app) else stringResource(Res.string.sset_native_dedicated_binary)),
+            stringResource(Res.string.sset_runs_inside_the_app_on_nothing, state.platform.displayName),
         )
         val singleSession = isTml && state.platform.singleSessionTml
-        ReadOnlyRow(Icons.Outlined.Terminal, "Started", if (singleSession) "Once per app session" else "Any number of times", if (singleSession) "To start tModLoader again, close the app fully and reopen it." else "Runs in its own native OS process.")
+        ReadOnlyRow(Icons.Outlined.Terminal, stringResource(Res.string.sset_started), if (singleSession) stringResource(Res.string.sset_once_per_app_session) else stringResource(Res.string.sset_any_number_of_times), if (singleSession) stringResource(Res.string.sset_to_start_tmodloader_again_close_the) else stringResource(Res.string.sset_runs_in_its_own_native_os))
         if (!installed) {
             OutlinedButton(onClick = { installKey(server)?.let { state.install(it) } }, enabled = installKey(server) !in state.installing, modifier = Modifier.fillMaxWidth()) {
-                Text(if (installKey(server) in state.installing) "Installing…" else "Install now")
+                Text(if (installKey(server) in state.installing) stringResource(Res.string.linux_setup_installing) else stringResource(Res.string.sset_install_now))
             }
         }
     }
@@ -793,7 +813,7 @@ private fun PerformancePage(server: ServerConfig, state: AppState, save: (Server
     var antiCheat by remember(server.id) { mutableStateOf(server.automation.antiCheat) }
     var autoSave by remember(server.id) { mutableStateOf(ServerAutomationConfig.normalizeAutoSaveMinutes(server.automation.autoSaveIntervalMinutes)) }
     var failed by remember { mutableStateOf(false) }
-    SettingsSubPage("Performance", onBack, failed, onSave = {
+    SettingsSubPage(stringResource(Res.string.ss_row_performance), onBack, failed, onSave = {
         failed = !save(
             server.copy(
                 memoryLimitMb = if (state.platform.memoryAllocationSupported) snapMemory(memory, state.platform.maxMemoryMb) else server.memoryLimitMb,
@@ -808,36 +828,36 @@ private fun PerformancePage(server: ServerConfig, state: AppState, save: (Server
         )
     }, modifier) {
         if (state.platform.memoryAllocationSupported) {
-            PageHeading("RAM allocation")
+            PageHeading(stringResource(Res.string.ram_allocation_title))
             MemorySlider(value = memory, onChange = { memory = it }, maxMemoryMb = state.platform.maxMemoryMb, singleSessionTml = state.platform.singleSessionTml)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
-        PageHeading("Reliability & Automation")
+        PageHeading(stringResource(Res.string.sset_reliability_automation))
         ToggleRow(
-            "Auto-restart on crash (Watchdog)",
-            if (singleSession) "Restarts after unexpected crashes (max 3 per 10 min). On iPhone tModLoader starts once per app session, so a crash needs the app reopened." else "Restarts after unexpected crashes (max 3 restarts per 10 min to prevent loops).",
+            stringResource(Res.string.sset_auto_restart_on_crash_watchdog),
+            if (singleSession) stringResource(Res.string.sset_restarts_after_unexpected_crashes_max_3) else stringResource(Res.string.sset_restarts_after_unexpected_crashes_max_3_2),
             autoRestart,
         ) { autoRestart = it }
         if (state.platform.worldSnapshotsSupported) {
-            ToggleRow("Pre-start world backup", "Backs up the world files before each start (keeps the newest $AUTO_SNAPSHOTS_KEPT).", autoSnapshot) { autoSnapshot = it }
+            ToggleRow(stringResource(Res.string.sset_pre_start_world_backup), stringResource(Res.string.sset_backs_up_the_world_files_before, AUTO_SNAPSHOTS_KEPT), autoSnapshot) { autoSnapshot = it }
         }
         ToggleRow(
-            "Clean restart after first WorldGen",
-            if (singleSession) "Not available for tModLoader on iPhone: it can start only once per app session." else "When a brand-new world is generated, saves and restarts once right after generation to release its peak RAM.",
+            stringResource(Res.string.sset_clean_restart_after_first_worldgen),
+            if (singleSession) stringResource(Res.string.sset_not_available_for_tmodloader_on_iphone) else stringResource(Res.string.sset_when_a_brand_new_world_is),
             worldGenRestart && !singleSession,
             enabled = !singleSession,
         ) { worldGenRestart = it }
         ToggleRow(
-            "Anti-cheat",
-            "Terraria's built-in cheat checks. Can kick players for \"Projectile spam\" with heavy mods like Fargo's Souls.",
+            stringResource(Res.string.otab_anti_cheat),
+            stringResource(Res.string.sset_terraria_s_built_in_cheat_checks),
             antiCheat,
         ) { antiCheat = it }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Periodic auto-save", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text("Sends save to the console automatically while running.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.sset_periodic_auto_save), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(Res.string.sset_sends_save_to_the_console_automatically), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ServerAutomationConfig.AUTO_SAVE_OPTIONS.forEach { mins ->
-                    FilterChip(selected = autoSave == mins, onClick = { autoSave = mins }, label = { Text(if (mins == 0) "Off" else "${mins}m") })
+                    FilterChip(selected = autoSave == mins, onClick = { autoSave = mins }, label = { Text(if (mins == 0) stringResource(Res.string.sset_off) else "${mins}m") })
                 }
             }
         }
@@ -884,7 +904,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
     val range = UnifiedPort.allowedRange(draftPublicIp)
     val endpoint = if (publicIpEnabled && port != null && portIssue == null) draftPublicIp.publicEndpoint(port) else null
 
-    SettingsSubPage("Network", onBack, failed, onSave = {
+    SettingsSubPage(stringResource(Res.string.settings_section_network), onBack, failed, onSave = {
         if (maxPlayers == null || port == null || maxPlayersIssue != null || portIssue != null || passwordIssue != null || motdIssue != null) {
             showErrors = true
         } else {
@@ -902,10 +922,10 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
             Icon(Icons.Outlined.Public, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                PageHeading("Public IP")
+                PageHeading(stringResource(Res.string.public_ip_details_label))
                 Text(
-                    if (publicIpAvailable) "Friends on other networks join through the ${FreeFrpRelay.LABEL} relay."
-                    else "Not available in this build (the relay client is missing).",
+                    if (publicIpAvailable) stringResource(Res.string.sset_friends_on_other_networks_join_through, FreeFrpRelay.LABEL)
+                    else stringResource(Res.string.sset_not_available_in_this_build_the),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -925,7 +945,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         }
         if (publicIpEnabled) {
             Text(
-                "Relay: ${FreeFrpRelay.LABEL} (${FreeFrpRelay.HOST}:${FreeFrpRelay.CONTROL_PORT}). The relay client runs inside the app.",
+                stringResource(Res.string.sset_relay_the_relay_client_runs_inside, FreeFrpRelay.LABEL, FreeFrpRelay.HOST, FreeFrpRelay.CONTROL_PORT),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -939,7 +959,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
             trailingIcon = if (publicIpEnabled) {
                 {
                     IconButton(onClick = { portText = PublicIpPorts.pickNonRoundPort(FreeFrpRelay.PORT_RANGE).toString(); showErrors = false }) {
-                        Icon(Icons.Outlined.Casino, contentDescription = "Random port")
+                        Icon(Icons.Outlined.Casino, contentDescription = stringResource(Res.string.sset_random_port))
                     }
                 }
             } else null,
@@ -947,10 +967,10 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
             supportingText = {
                 when {
                     showErrors && portIssue == ValidationIssue.FRP_PORT_OUTSIDE_RELAY_RANGE ->
-                        FieldError("With Public IP on, use a port from ${range.first} to ${range.last}.")
+                        FieldError(stringResource(Res.string.sset_with_public_ip_on_use_a, range.first, range.last.toString()))
                     showErrors && portIssue != null -> FieldError(issueMessage(portIssue))
-                    publicIpEnabled -> Text("Players and the relay use this one port (${range.first}–${range.last}).")
-                    else -> Text("Players on the same Wi-Fi join on this port.")
+                    publicIpEnabled -> Text(stringResource(Res.string.sset_players_and_the_relay_use_this, range.first, range.last.toString()))
+                    else -> Text(stringResource(Res.string.sset_players_on_the_same_wi_fi))
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -971,11 +991,11 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                 if (testing) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Testing ${FreeFrpRelay.LABEL}…")
+                    Text(stringResource(Res.string.sset_testing, FreeFrpRelay.LABEL))
                 } else {
                     Icon(Icons.Outlined.Lan, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Test Relay Connection")
+                    Text(stringResource(Res.string.wizard_test_relay_connection))
                 }
             }
             probe?.let { (ok, msg) ->
@@ -1000,14 +1020,14 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (copied) "Copied" else "Friends join at", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(if (copied) stringResource(Res.string.files_copied) else stringResource(Res.string.sset_friends_join_at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text(endpoint, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         IconButton(onClick = {
                             clipboard.setText(AnnotatedString(endpoint))
                             copied = true
                         }) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.files_action_copy), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -1016,7 +1036,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                         Icon(Icons.Outlined.WarningAmber, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Anyone with $endpoint can join. Set a password below to keep it to your friends.",
+                            stringResource(Res.string.sset_anyone_with_can_join_set_a, endpoint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1024,7 +1044,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                 }
             }
             Text(
-                "Terraria traffic through the relay is not encrypted. Test on Wi-Fi first: join from another device on the same network.",
+                stringResource(Res.string.sset_terraria_traffic_through_the_relay_is),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1043,7 +1063,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         OutlinedTextField(
             value = password,
             onValueChange = { password = it; showErrors = false },
-            label = { Text("Server password") },
+            label = { Text(stringResource(Res.string.sset_server_password)) },
             singleLine = true,
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1051,26 +1071,26 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Icon(
                         if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                        contentDescription = if (passwordVisible) stringResource(Res.string.ss_password_hide) else stringResource(Res.string.ss_password_show),
                     )
                 }
             },
             isError = showErrors && passwordIssue != null,
             supportingText = {
                 if (showErrors && passwordIssue != null) FieldError(issueMessage(passwordIssue))
-                else Text("Empty means anyone can join.")
+                else Text(stringResource(Res.string.sset_empty_means_anyone_can_join))
             },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = motd,
             onValueChange = { motd = it; showErrors = false },
-            label = { Text("Message of the day") },
+            label = { Text(stringResource(Res.string.sset_message_of_the_day)) },
             singleLine = true,
             isError = showErrors && motdIssue != null,
             supportingText = {
                 if (showErrors && motdIssue != null) FieldError(issueMessage(motdIssue))
-                else Text("Shown to players when they join.")
+                else Text(stringResource(Res.string.sset_shown_to_players_when_they_join))
             },
             modifier = Modifier.fillMaxWidth(),
         )

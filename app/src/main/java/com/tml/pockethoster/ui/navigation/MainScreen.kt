@@ -291,7 +291,7 @@ fun MainScreen(
                     val problem = when {
                         result is EnqueueResult.NotInstallable -> result.reason
                         result is EnqueueResult.AlreadyRunning && result.job.phase == JobPhase.PAUSED ->
-                            "Resume or cancel ${result.job.displayName} in Installations first."
+                            context.getString(R.string.main_resume_or_cancel_in_installations_first, result.job.displayName)
                         else -> null
                     }
                     if (problem != null) {
@@ -371,7 +371,7 @@ fun MainScreen(
     fun requestStartServer(server: ServerConfig) {
         if (!installs.loaded) {
             InstallationsController.refresh(context)
-            Toast.makeText(context, "Checking installed components. Try Start again in a moment.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.main_checking_installed_components_try_start_again), Toast.LENGTH_SHORT).show()
             return
         }
         if (createdNotice?.serverId == server.id) createdNotice = null
@@ -624,7 +624,7 @@ fun MainScreen(
     depPrompt?.let { prompt ->
         fun runDepDownloads(names: List<String>) {
             depBusy = true
-            depProgress = "Preparing Steam Workshop download…"
+            depProgress = context.getString(R.string.main_preparing_steam_workshop_download)
             scope.launch {
                 val summary = withContext(Dispatchers.IO) {
                     WorkshopDependencyInstaller.downloadDependencies(

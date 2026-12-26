@@ -182,8 +182,8 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                 when (step) {
                     0 -> {
                         WorldBannerCard(
-                            title = "Create Server",
-                            detail = "${platform.displayName} native · Choose biome cover & software",
+                            title = stringResource(Res.string.wizard_create_server),
+                            detail = stringResource(Res.string.wizard_native_choose_biome_cover_software, platform.displayName),
                             cover = selectedCover,
                         )
                         if (coverStore != null) {
@@ -191,7 +191,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         }
                         NoteCard(
                             icon = Icons.Outlined.Info,
-                            text = "Recommended on PC: tModLoader 1.4.4 (.NET 8) for mods or latest Terraria 1.4.4.9 for vanilla. Use 1.5–2 GB RAM on 4 GB laptops.",
+                            text = stringResource(Res.string.wizard_recommended_on_pc_tmodloader_1_4),
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -203,7 +203,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                             ) {
                                 Icon(Icons.Outlined.Casino, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Random Terraria Name")
+                                Text(stringResource(Res.string.wizard_random_terraria_name))
                             }
                         }
                         StepHeading(Res.string.step_basics_title, stringResource(Res.string.step_basics_description))
@@ -211,10 +211,15 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         if (platform.publicIpSupported) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Public IP (${FreeFrpRelay.LABEL})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(stringResource(Res.string.wizard_public_ip, FreeFrpRelay.LABEL), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        "Friends anywhere join ${FreeFrpRelay.HOST}:${port.ifEmpty { "port" }} through the free relay. One port: the game " +
-                                            "and the relay both use the port you set in the World step (${FreeFrpRelay.PORT_RANGE.first}-${FreeFrpRelay.PORT_RANGE.last}).",
+                                        stringResource(
+                                            Res.string.wizard_public_ip_relay_hint,
+                                            FreeFrpRelay.HOST,
+                                            port.ifEmpty { stringResource(Res.string.wizard_port_placeholder) },
+                                            FreeFrpRelay.PORT_RANGE.first,
+                                            FreeFrpRelay.PORT_RANGE.last,
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -240,7 +245,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                                     }
                                 },
                                 enabled = !relayTesting,
-                            ) { Text(if (relayTesting) "Testing…" else "Test Relay Connection") }
+                            ) { Text(if (relayTesting) stringResource(Res.string.wizard_testing) else stringResource(Res.string.wizard_test_relay_connection)) }
                             relayTest?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         OutlinedTextField(
@@ -281,13 +286,11 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         if (currentKey != null) WizardInstallStatus(state, currentKey, startedKeys)
                     }
                     1 -> if (isTml) {
-                        StepHeading(Res.string.step_version_title, "tModLoader servers use the tModLoader release in Settings › Installations.")
+                        StepHeading(Res.string.step_version_title, stringResource(Res.string.wizard_tmodloader_servers_use_the_tmodloader_release))
                         if (currentKey != null) WizardInstallStatus(state, currentKey, startedKeys)
                         NoteCard(
                             Icons.Outlined.Extension,
-                            "tModLoader installs in the background once picked (the official GitHub release, or your own tModLoader.zip in the " +
-                                "app's folder); Installations can reinstall it. It runs without JIT on " +
-                                "${platform.displayName}: mods that need IL edits or native detours are skipped, and the first start takes a few minutes.",
+                            stringResource(Res.string.wizard_tmodloader_installs_in_the_background_once, platform.displayName),
                         )
                     } else {
                         StepHeading(Res.string.step_version_title, stringResource(Res.string.step_version_description, stringResource(Res.string.card_software_terraria)))
@@ -296,7 +299,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             TerrariaServerPackageSpec.KNOWN_VERSIONS.forEachIndexed { index, v ->
                                 VersionOption(
-                                    title = "Terraria $v",
+                                    title = stringResource(Res.string.wizard_terraria, v),
                                     subtitle = if (index == 0) stringResource(Res.string.platform_latest_version) else null,
                                     selected = version == v,
                                     onClick = {
@@ -359,7 +362,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         ReviewRow(stringResource(Res.string.difficulty_label), stringResource(difficulty.label()))
                         ReviewRow(stringResource(Res.string.max_players_label), maxPlayers)
                         ReviewRow(stringResource(Res.string.port_label), port)
-                        if (publicIp) ReviewRow("Public IP", "${FreeFrpRelay.HOST}:$port")
+                        if (publicIp) ReviewRow(stringResource(Res.string.public_ip_details_label), "${FreeFrpRelay.HOST}:$port")
                     }
                 }
                 issues.forEach { Text(issueMessage(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -433,7 +436,7 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
     val error = state.installErrors[key]
     val installed = !installing && state.isInstalled(key)
     if (key !in startedKeys && !installing && error == null) return
-    val label = if (key == TML_KEY) "tModLoader" else "Terraria $key"
+    val label = if (key == TML_KEY) "tModLoader" else stringResource(Res.string.wizard_terraria, key.toString())
     val progress = state.installing[key]
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -447,7 +450,7 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
                     val known = progress?.takeIf { it.bytesTotal > 0 }
                     val fraction = known?.let { (it.bytesDone.toFloat() / it.bytesTotal).coerceIn(0f, 1f) }
                     Text(
-                        if (fraction != null) "Installing $label · ${(fraction * 100).toInt()}%" else "Installing $label…",
+                        if (fraction != null) stringResource(Res.string.wizard_installing, label, (fraction * 100).toInt()) else stringResource(Res.string.wizard_installing_2, label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -455,7 +458,7 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
                     if (known != null && fraction != null) {
                         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                         Text(
-                            "${mb(known.bytesDone)} of ${mb(known.bytesTotal)}",
+                            stringResource(Res.string.wizard_of, mb(known.bytesDone), mb(known.bytesTotal)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -463,7 +466,7 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     Text(
-                        "Installing in the background. Keep going; the server can be created before it finishes.",
+                        stringResource(Res.string.wizard_installing_in_the_background_keep_going),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -471,24 +474,24 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
                 installed -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    Text("$label installed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(Res.string.wizard_installed, label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (error != null) "$label: install failed" else "$label: not installed",
+                            if (error != null) stringResource(Res.string.wizard_install_failed, label) else stringResource(Res.string.wizard_not_installed, label),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )
                         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text(
-                            "You can still create the server; it starts once this is installed.",
+                            stringResource(Res.string.wizard_you_can_still_create_the_server),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OutlinedButton(onClick = { state.ensureInstalled(key) }) { Text(if (error != null) "Retry" else "Install") }
+                    OutlinedButton(onClick = { state.ensureInstalled(key) }) { Text(if (error != null) stringResource(Res.string.installations_retry) else stringResource(Res.string.recommendation_install_confirm)) }
                 }
             }
         }
@@ -596,7 +599,7 @@ internal fun MemorySlider(
     val steps = (((ceiling - MIN_MEMORY_MB) / step) - 1).coerceAtLeast(0)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            "RAM: ${memoryLabel(snapMemory(value, ceiling))} (max ${memoryLabel(ceiling)})",
+            stringResource(Res.string.wizard_ram_max, memoryLabel(snapMemory(value, ceiling)), memoryLabel(ceiling)),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -610,9 +613,9 @@ internal fun MemorySlider(
         )
         Text(
             if (singleSessionTml) {
-                "The server's .NET heap may grow to this size. The runtime starts once per app session, so the first server you start after opening the app sets it; tModLoader with mods needs about 1.5 GB or more."
+                stringResource(Res.string.wizard_the_server_s_net_heap_may)
             } else {
-                "Hard .NET 8 GC heap ceiling for this server, automatically capped to keep your OS responsive. Vanilla Terraria needs ~512 MB–1 GB; modded tModLoader needs ~1.5 GB+."
+                stringResource(Res.string.wizard_hard_net_8_gc_heap_ceiling)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

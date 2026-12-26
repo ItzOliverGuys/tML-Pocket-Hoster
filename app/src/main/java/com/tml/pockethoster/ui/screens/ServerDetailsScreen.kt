@@ -366,7 +366,7 @@ private fun ServerDetailsContent(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open Full Settings")
+                    Text(stringResource(R.string.details_open_full_settings))
                 }
                 OutlinedButton(
                     onClick = onEdit,
@@ -378,7 +378,7 @@ private fun ServerDetailsContent(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Quick Edit Basics")
+                    Text(stringResource(R.string.details_quick_edit_basics))
                 }
             } else {
                 Button(
@@ -481,7 +481,7 @@ private fun ServerIdentityCard(server: ServerConfig, state: ServerRunState, setu
                 )
             }
             if (!server.software.hostable || (state == ServerRunState.STOPPED && !setupReady)) Text(
-                text = if (server.software.hostable) "Check Readiness below for setup and installation details."
+                text = if (server.software.hostable) stringResource(R.string.details_check_readiness_below_for_setup_and)
                     else stringResource(R.string.runtime_unavailable_profile_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

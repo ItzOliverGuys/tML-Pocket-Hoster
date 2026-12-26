@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- CreateServerWizard.kt -->
+    <string name="wizard_create_server">Create Server</string>
+    <string name="wizard_native_choose_biome_cover_software">%1$s native · Choose biome cover &amp; software</string>
+    <string name="wizard_recommended_on_pc_tmodloader_1_4">Recommended on PC: tModLoader 1.4.4 (.NET 8) for mods or latest Terraria 1.4.4.9 for vanilla. Use 1.5–2 GB RAM on 4 GB laptops.</string>
+    <string name="wizard_random_terraria_name">Random Terraria Name</string>
+    <string name="wizard_public_ip">Public IP (%1$s)</string>
+    <string name="wizard_public_ip_relay_hint">Friends anywhere join %1$s:%2$s through the free relay. One port: the game and the relay both use the port you set in the World step (%3$s-%4$s).</string>
+    <string name="wizard_port_placeholder">port</string>
+    <string name="wizard_testing">Testing…</string>
+    <string name="wizard_test_relay_connection">Test Relay Connection</string>
+    <string name="wizard_tmodloader_servers_use_the_tmodloader_release">tModLoader servers use the tModLoader release in Settings › Installations.</string>
+    <string name="wizard_terraria">Terraria %1$s</string>
+    <string name="wizard_installing">Installing %1$s · %2$s%</string>
+    <string name="wizard_installing_2">Installing %1$s…</string>
+    <string name="wizard_of">%1$s of %2$s</string>
+    <string name="wizard_installing_in_the_background_keep_going">Installing in the background. Keep going; the server can be created before it finishes.</string>
+    <string name="wizard_installed">%1$s installed</string>
+    <string name="wizard_install_failed">%1$s: install failed</string>
+    <string name="wizard_not_installed">%1$s: not installed</string>
+    <string name="wizard_you_can_still_create_the_server">You can still create the server; it starts once this is installed.</string>
+    <string name="wizard_ram_max">RAM: %1$s (max %2$s)</string>
+    <string name="wizard_the_server_s_net_heap_may">The server's .NET heap may grow to this size. The runtime starts once per app session, so the first server you start after opening the app sets it; tModLoader with mods needs about 1.5 GB or more.</string>
+    <string name="wizard_hard_net_8_gc_heap_ceiling">Hard .NET 8 GC heap ceiling for this server, automatically capped to keep your OS responsive. Vanilla Terraria needs ~512 MB–1 GB; modded tModLoader needs ~1.5 GB+.</string>
+
+    <!-- EngineConsoleScreen.kt -->
+    <string name="econsole_start_the_server_first_before_sending">Start the server first before sending commands.</string>
+    <string name="econsole_stopped">Stopped</string>
+    <string name="econsole_server_settings">Server Settings</string>
+    <string name="econsole_public_ip">Public IP: %1$s</string>
+    <string name="econsole_measuring">Measuring…</string>
+    <string name="econsole_live_terminal">Live Terminal</string>
+    <string name="econsole_errors_only">Errors only</string>
+    <string name="econsole_filter_console">Filter console</string>
+    <string name="econsole_clear_view">Clear view</string>
+    <string name="econsole_copy_console">Copy console</string>
+    <string name="econsole_filter_console_lines_e_g_error">Filter console lines (e.g. error, joined, Calamity)…</string>
+    <string name="econsole_clear_filter">Clear filter</string>
+    <string name="econsole_no_log_lines_match_the_active">No log lines match the active filter.</string>
+    <string name="econsole_press_start_to_boot_and_stream">Press Start to boot %1$s and stream live logs here.</string>
+    <string name="econsole_type_command_and_press_enter_e">Type command and press Enter (e.g. help, playing, save, dawn)…</string>
+    <string name="econsole_send_command">Send command</string>
+    <string name="econsole_tmodloader_runtime_required">tModLoader runtime required</string>
+    <string name="econsole_terraria_required">Terraria %1$s required</string>
+    <string name="econsole_downloading">Downloading %1$s…</string>
+    <string name="econsole_downloading_2">Downloading…</string>
+    <string name="econsole_download_once_and_reuse_across_all">Download once and reuse across all servers.</string>
+
+    <!-- FilesTab.kt -->
+    <string name="ftab_open_folder">Open Folder</string>
+    <string name="ftab_zip_selected_item_s">Zip %1$s selected item(s)</string>
+    <string name="ftab_create_zip">Create ZIP</string>
+    <string name="ftab_created">Created %1$s</string>
+    <string name="ftab_rename">Rename %1$s</string>
+    <string name="ftab_delete">Delete %1$s?</string>
+    <string name="ftab_this_deletes_the_folder_and_everything">This deletes the folder and everything inside it.</string>
+    <string name="ftab_this_permanently_deletes">This permanently deletes %1$s.</string>
+    <string name="ftab_delete_selected_item_s">Delete %1$s selected item(s)?</string>
+    <string name="ftab_selected_files_and_folders_will_be">Selected files and folders will be permanently deleted.</string>
+    <string name="ftab_deleted_item_s">Deleted %1$s item(s).</string>
+    <string name="ftab_delete_all">Delete all</string>
+    <string name="ftab_toggle_compact_view">Toggle compact view</string>
+    <string name="ftab_toggle_multi_select">Toggle multi-select</string>
+    <string name="ftab_search_files_in_this_folder">Search files in this folder…</string>
+    <string name="ftab_deselect_all">Deselect all</string>
+    <string name="ftab_zip">Zip (%1$s)</string>
+    <string name="ftab_delete_2">Delete (%1$s)</string>
+    <string name="ftab_new_file">New file</string>
+    <string name="ftab_no_matching_files">No matching files</string>
+    <string name="ftab_try_a_different_search_query">Try a different search query.</string>
+    <string name="ftab_create_a_file_or_import_one">Create a file or import one from your PC.</string>
+    <string name="ftab_extracted">Extracted %1$s</string>
+    <string name="ftab_items">%1$s items</string>
+    <string name="ftab_extract_zip">Extract ZIP</string>
+    <string name="ftab_find_and_replace">Find and Replace</string>
+    <string name="ftab_saved">Saved %1$s</string>
+    <string name="ftab_find">Find…</string>
+    <string name="ftab_replace_with">Replace with…</string>
+    <string name="ftab_replaced_occurrence_s">Replaced %1$s occurrence(s).</string>
+    <string name="ftab_replace_all">Replace all (%1$s)</string>
+    <string name="ftab_file_is_too_large_for_the">File is too large for the built-in editor (%1$s). Use Open Folder to edit it externally.</string>
+    <string name="ftab_binary_file_cannot_be_edited_as">Binary file cannot be edited as text.</string>
+
+    <!-- HomeTab.kt -->
+    <string name="htab_hosted_by">Hosted by %1$s</string>
+    <string name="htab_more_actions">More actions</string>
+    <string name="htab_shared">Shared · %1$s</string>
+    <string name="htab_start">Start %1$s</string>
+    <string name="htab_create_first_server">Create First Server</string>
+    <string name="htab_world_cover">World Cover</string>
+    <string name="htab_choose_from_12_illustrated_biome_covers">Choose from 12 illustrated biome covers</string>
+
+    <!-- OtherTabs.kt -->
+    <string name="otab_edition">%1$s · %2$s Edition %3$s</string>
+    <string name="otab_preferences">Preferences</string>
+    <string name="otab_play_cover_gifs_and_dashboard_transitions">Play cover GIFs and dashboard transitions (turn off to save CPU/RAM)</string>
+    <string name="otab_accent_color">Accent Color</string>
+    <string name="otab_glass_transparency">Glass Transparency</string>
+    <string name="otab_hosting">Hosting</string>
+    <string name="otab_shared_servers_cloud_sync">Shared Servers &amp; Cloud Sync</string>
+    <string name="otab_friend_hosting_automatic_world_sync_and">Friend hosting, automatic world sync, and custom mod sync</string>
+    <string name="otab_steam_workshop">Steam Workshop</string>
+    <string name="otab_app_updates">App Updates</string>
+    <string name="otab_community_about">Community &amp; About</string>
+    <string name="otab_update_available">Update Available: %1$s</string>
+    <string name="otab_up_to_date_in_place_updater">Up-to-Date In-Place Updater</string>
+    <string name="otab_installed_new_installers_upgrade_in_place">Installed: %1$s · New installers upgrade in-place automatically.</string>
+    <string name="otab_download_install">Download &amp; Install%1$s</string>
+    <string name="otab_release_page">Release Page</string>
+    <string name="otab_check_for_updates">Check for Updates</string>
+    <string name="otab_import_custom_tmodloader_zip">Import custom tModLoader.zip</string>
+    <string name="otab_install_or_replace_tmodloader_from_a">Install or replace tModLoader from a local .zip archive on your PC</string>
+    <string name="otab_server_runtimes">Server Runtimes</string>
+    <string name="otab_reinstall">Reinstall</string>
+    <string name="otab_anti_cheat">Anti-cheat</string>
+    <string name="otab_can_kick_players_for_projectile_spam">Can kick players for "Projectile spam" with heavy mods. Applies on next start.</string>
+    <string name="otab_server_config_serverconfig_txt">Server config (serverconfig.txt)</string>
+    <string name="otab_could_not_save_serverconfig_txt_settings">Could not save serverconfig.txt settings. Try again.</string>
+
+    <!-- PixelWorldsShared.kt -->
+    <string name="pixel_change_world_cover">Change World Cover</string>
+    <string name="pixel_tmodloader_may_refuse_to_load_some">tModLoader may refuse to load some enabled mods on %1$s until these required dependencies are satisfied:</string>
+    <string name="pixel_open_mods_workshop">Open Mods &amp; Workshop</string>
+    <string name="pixel_players">Players · %1$s (%2$s / %3$s)</string>
+    <string name="pixel_broadcast_message_say">Broadcast message (say)…</string>
+    <string name="pixel_broadcast_sent">Broadcast sent.</string>
+    <string name="pixel_say">Say</string>
+    <string name="pixel_player_names_will_appear_as_players">Player names will appear as players join. Run 'playing' to refresh.</string>
+    <string name="pixel_no_players_are_connected_right_now">No players are connected right now.</string>
+    <string name="pixel_sent_kick">Sent kick %1$s</string>
+    <string name="pixel_kick">Kick</string>
+    <string name="pixel_sent_ban">Sent ban %1$s</string>
+    <string name="pixel_ban">Ban</string>
+    <string name="pixel_requested_playing_list">Requested 'playing' list.</string>
+    <string name="pixel_refresh_playing">Refresh ('playing')</string>
+
+    <!-- PocketHosterApp.kt -->
+    <string name="app_auto_save_sent_every_min">Auto-save sent (every %1$s min).</string>
+    <string name="app_world_generated_restarting_once_to_free">World generated: restarting once to free memory.</string>
+    <string name="app_watchdog_3_crash_restarts_in_10">Watchdog: 3 crash restarts in 10 minutes, not restarting again.</string>
+    <string name="app_watchdog_the_server_crashed_restarting_3">Watchdog: the server crashed, restarting (%1$s/3).</string>
+    <string name="app_edition">%1$s Edition</string>
+    <string name="app_new_server">New Server</string>
+    <string name="app_mods_workshop">Mods &amp; Workshop</string>
+    <string name="app_update">Update</string>
+    <string name="app_cloud_sync">Cloud Sync</string>
+
+    <!-- ServerSettingsScreen.kt -->
+    <string name="sset_server_config">Server config</string>
+    <string name="sset_could_not_save_your_changes_are">Could not save. Your changes are still here; try Save again.</string>
+    <string name="sset_cloud_sync">CLOUD SYNC</string>
+    <string name="sset_currently_hosted_by">Currently hosted by %1$s</string>
+    <string name="sset_advanced">ADVANCED</string>
+    <string name="sset_language_journey_powers_priority_and_more">Language, Journey powers, priority and more</string>
+    <string name="sset_t_1_custom_parameter">1 custom parameter</string>
+    <string name="sset_custom_parameters">%1$s custom parameters</string>
+    <string name="sset_up_to_characters">Up to %1$s characters.</string>
+    <string name="sset_difficulty_is_set_when_the_world">Difficulty is set when the world is generated; an existing world keeps its own.</string>
+    <string name="sset_world_backups">World backups</string>
+    <string name="sset_copies_of_this_world_s_files">Copies of this world's files. Pre-start backups keep the newest %1$s. Shown in Files under WorldBackups.</string>
+    <string name="sset_backup_saved">Backup saved.</string>
+    <string name="sset_back_up_world_now">Back up world now</string>
+    <string name="sset_the_server_is_running_it_saves">The server is running: it saves first, but the newest minute may be missing. Restore needs the server stopped.</string>
+    <string name="sset_no_backups_yet">No backups yet.</string>
+    <string name="sset_restore">Restore</string>
+    <string name="sset_backup_deleted">Backup deleted.</string>
+    <string name="sset_restore_this_backup">Restore this backup?</string>
+    <string name="sset_the_world_from_replaces_the_current">The world from %1$s replaces the current one. The current world is backed up first, so you can undo this.</string>
+    <string name="sset_world_restored">World restored.</string>
+    <string name="sset_a_new_name_starts_a_new">A new name starts a new world; the old world file stays in Files.</string>
+    <string name="sset_empty_for_a_random_seed_size">Empty for a random seed. Size and seed only apply when a world is generated.</string>
+    <string name="sset_installed_enabled">%1$s installed · %2$s enabled</string>
+    <string name="sset_open_the_mods_folder">Open the Mods folder</string>
+    <string name="sset_terraria_vanilla">Terraria (vanilla)</string>
+    <string name="sset_latest_installed_tmodloader">Latest installed tModLoader</string>
+    <string name="sset_yes">Yes</string>
+    <string name="sset_not_yet">Not yet</string>
+    <string name="sset_reinstall_from_settings_installations">Reinstall from Settings › Installations.</string>
+    <string name="sset_install_it_from_settings_installations_before">Install it from Settings › Installations before starting.</string>
+    <string name="sset_net_on_mono_no_jit">.NET %1$s on Mono, no JIT</string>
+    <string name="sset_native_net_8_adaptive_gc">Native .NET 8 (Adaptive GC)</string>
+    <string name="sset_mono_inside_the_app">Mono, inside the app</string>
+    <string name="sset_native_dedicated_binary">Native dedicated binary</string>
+    <string name="sset_runs_inside_the_app_on_nothing">Runs inside the app on %1$s; nothing else to install.</string>
+    <string name="sset_started">Started</string>
+    <string name="sset_once_per_app_session">Once per app session</string>
+    <string name="sset_any_number_of_times">Any number of times</string>
+    <string name="sset_to_start_tmodloader_again_close_the">To start tModLoader again, close the app fully and reopen it.</string>
+    <string name="sset_runs_in_its_own_native_os">Runs in its own native OS process.</string>
+    <string name="sset_install_now">Install now</string>
+    <string name="sset_reliability_automation">Reliability &amp; Automation</string>
+    <string name="sset_auto_restart_on_crash_watchdog">Auto-restart on crash (Watchdog)</string>
+    <string name="sset_restarts_after_unexpected_crashes_max_3">Restarts after unexpected crashes (max 3 per 10 min). On iPhone tModLoader starts once per app session, so a crash needs the app reopened.</string>
+    <string name="sset_restarts_after_unexpected_crashes_max_3_2">Restarts after unexpected crashes (max 3 restarts per 10 min to prevent loops).</string>
+    <string name="sset_pre_start_world_backup">Pre-start world backup</string>
+    <string name="sset_backs_up_the_world_files_before">Backs up the world files before each start (keeps the newest %1$s).</string>
+    <string name="sset_clean_restart_after_first_worldgen">Clean restart after first WorldGen</string>
+    <string name="sset_not_available_for_tmodloader_on_iphone">Not available for tModLoader on iPhone: it can start only once per app session.</string>
+    <string name="sset_when_a_brand_new_world_is">When a brand-new world is generated, saves and restarts once right after generation to release its peak RAM.</string>
+    <string name="sset_terraria_s_built_in_cheat_checks">Terraria's built-in cheat checks. Can kick players for "Projectile spam" with heavy mods like Fargo's Souls.</string>
+    <string name="sset_periodic_auto_save">Periodic auto-save</string>
+    <string name="sset_sends_save_to_the_console_automatically">Sends save to the console automatically while running.</string>
+    <string name="sset_off">Off</string>
+    <string name="sset_friends_on_other_networks_join_through">Friends on other networks join through the %1$s relay.</string>
+    <string name="sset_not_available_in_this_build_the">Not available in this build (the relay client is missing).</string>
+    <string name="sset_relay_the_relay_client_runs_inside">Relay: %1$s (%2$s:%3$s). The relay client runs inside the app.</string>
+    <string name="sset_random_port">Random port</string>
+    <string name="sset_with_public_ip_on_use_a">With Public IP on, use a port from %1$s to %2$s.</string>
+    <string name="sset_players_and_the_relay_use_this">Players and the relay use this one port (%1$s–%2$s).</string>
+    <string name="sset_players_on_the_same_wi_fi">Players on the same Wi-Fi join on this port.</string>
+    <string name="sset_testing">Testing %1$s…</string>
+    <string name="sset_friends_join_at">Friends join at</string>
+    <string name="sset_anyone_with_can_join_set_a">Anyone with %1$s can join. Set a password below to keep it to your friends.</string>
+    <string name="sset_terraria_traffic_through_the_relay_is">Terraria traffic through the relay is not encrypted. Test on Wi-Fi first: join from another device on the same network.</string>
+    <string name="sset_server_password">Server password</string>
+    <string name="sset_empty_means_anyone_can_join">Empty means anyone can join.</string>
+    <string name="sset_message_of_the_day">Message of the day</string>
+    <string name="sset_shown_to_players_when_they_join">Shown to players when they join.</string>
+
+    <!-- ServerConfigEditor.kt -->
+    <string name="cfged_all_parameters_on_their_defaults">All parameters on their defaults</string>
+    <string name="cfged_the_server_is_running_saved_changes">The server is running. Saved changes are written to serverconfig.txt on its next start.</string>
+    <string name="cfged_search_parameters">Search parameters</string>
+    <string name="cfged_no_parameter_matches">No parameter matches "%1$s".</string>
+    <string name="cfged_anti_cheat_switch">Anti-cheat switch</string>
+    <string name="cfged_not_set">Not set</string>
+    <string name="cfged_remove">Remove %1$s</string>
+    <string name="cfged_add">Add</string>
+    <string name="cfged_on">On</string>
+
+    <!-- HomeTab.kt (sort) -->
+
+    <!-- PixelWorldsShared.kt -->
+    <plurals name="pixel_enable_disabled_deps_and_start">
+        <item quantity="one">Enable %1$d disabled dependency &amp; Start</item>
+        <item quantity="other">Enable %1$d disabled dependencies &amp; Start</item>
+    </plurals>
+
+    <!-- ServerSettingsScreen.kt (rows, summaries, backups) -->
+    <string name="sset_auto_sync_interval">Auto-sync interval: %1$s</string>
+    <string name="sset_sync_on_stop_only">On stop only</string>
+    <string name="sset_sync_every_min">Every %1$s min</string>
+    <string name="sset_summary_random_seed">random seed</string>
+    <string name="sset_summary_seed">seed %1$s</string>
+    <string name="sset_summary_ram">RAM %1$s</string>
+    <string name="sset_summary_ram_watchdog">RAM %1$s · watchdog on</string>
+    <string name="sset_summary_no_password">no password</string>
+    <string name="sset_summary_password_on">password on</string>
+    <string name="sset_summary_public">Public %1$s · %2$s</string>
+    <string name="sset_summary_port">Port %1$s · %2$s players · %3$s</string>
+    <string name="sset_backup_line">%1$s · %2$s · %3$s file(s)</string>
+    <string name="sset_backup_pre_start">Pre-start</string>
+    <string name="sset_backup_manual">Manual</string>
+    <string name="sset_ago_just_now">Just now</string>
+    <string name="sset_ago_min">%1$s min ago</string>
+    <string name="sset_ago_hours_min">%1$s h %2$s min ago</string>
+    <string name="sset_ago_days">%1$s day(s) ago</string>
+    <string name="wizard_tmodloader_installs_in_the_background_once">tModLoader installs in the background once picked (the official GitHub release, or your own tModLoader.zip in the app's folder); Installations can reinstall it. It runs without JIT on %1$s: mods that need IL edits or native detours are skipped, and the first start takes a few minutes.</string>
+    <string name="otab_downloads_the_official_tmodloader_zip_release">Downloads the official tModLoader.zip release from GitHub. To use your own copy instead, put tModLoader.zip in On My iPhone › Pocket Hoster with the Files app, then tap Install. Runs without JIT: mods that need IL edits or native detours are skipped (the console lists them). One tModLoader start per app session.</string>
+    <string name="otab_downloads_the_official_tmodloader_zip_release_2">Downloads the official tModLoader.zip release from GitHub and automatically sets up .NET 8 if needed. Runs natively with full JIT support and GC memory tuning on %1$s.</string>
+    <string name="sset_mods_are_tmod_files_in_this">Mods are .tmod files in this server's Mods folder, and enabled.json lists the enabled ones. Add them with Files (Import) or the Files app. On iPhone tModLoader runs without JIT: mods that need IL edits or native detours are skipped, and the console lists them.</string>
+    <string name="cfged_add_only_the_parameters_you_want">Add only the parameters you want to change; everything else keeps its default. World name, size, difficulty, seed, players, port, password and MOTD stay in World/General settings.</string>
+
+    <!-- AppAppearance.kt (themes) -->
+    <string name="theme_style_pixel">Pixel Worlds</string>
+    <string name="theme_style_pixel_description">Starry skies, pixel icons and illustrated world covers</string>
+    <string name="theme_style_default">Pocket Grid</string>
+    <string name="theme_style_default_description">Crisp dark/light console with subtle grid backdrop</string>
+    <string name="theme_style_glass">Frosted Glass</string>
+    <string name="theme_style_glass_description">Translucent frosted panels with luminous glass rims</string>
+    <string name="theme_style_liquid_glass">Liquid Glass</string>
+    <string name="theme_style_liquid_glass_description">Animated flowing glass orbs &amp; specular superellipse cards</string>
+    <string name="theme_style_tml_classic">tML Classic</string>
+    <string name="theme_style_tml_classic_description">Deep Terraria / tModLoader sapphire blue interface</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_accent_mint">Mint</string>
+    <string name="theme_accent_lime">Lime</string>
+    <string name="theme_accent_cyan">Ocean Cyan</string>
+    <string name="theme_accent_violet">Cosmic Violet</string>
+    <string name="theme_accent_amber">Solar Gold</string>
+    <string name="theme_accent_rose">Rose Quartz</string>
+
+    <!-- PocketHosterApp.kt -->
+    <string name="app_install_tmodloader_first">Install tModLoader first (Settings › Installations)</string>
+</resources>

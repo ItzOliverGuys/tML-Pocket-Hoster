@@ -125,7 +125,7 @@ internal fun ReadinessSection(server: ServerConfig, onOpenInstallations: (() -> 
             ReadinessRow(stringResource(R.string.readiness_software), r.software)
             ReadinessRow(stringResource(R.string.readiness_distro), r.distro ?: stringResource(R.string.readiness_none))
             ReadinessRow(stringResource(R.string.readiness_cpu), r.cpuArchitecture)
-            ReadinessRow(stringResource(R.string.readiness_runtime), listOfNotNull(r.requiredRuntime, r.detectedRuntime?.let { "detected $it" }).joinToString(" · "))
+            ReadinessRow(stringResource(R.string.readiness_runtime), listOfNotNull(r.requiredRuntime, r.detectedRuntime?.let { stringResource(R.string.ready_detected, it) }).joinToString(" · "))
             if (r.requiredPackages.isNotEmpty()) {
                 ReadinessRow(
                     stringResource(R.string.readiness_packages),

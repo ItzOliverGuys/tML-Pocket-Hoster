@@ -107,19 +107,24 @@ import javax.swing.filechooser.FileNameExtensionFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tml.pockethoster.ui.res.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import com.tml.pockethoster.ui.formatArgs
+import org.jetbrains.compose.resources.StringResource
 
-private enum class DesktopModsSubTab(val label: String) {
-    INSTALLED("Installed"),
-    STEAM_MODS("Steam Mods"),
-    STEAM_PLUGINS("Steam Plugins"),
+private enum class DesktopModsSubTab(val label: StringResource) {
+    INSTALLED(Res.string.installations_detail_installed_at),
+    STEAM_MODS(Res.string.dmods_tab_steam_mods),
+    STEAM_PLUGINS(Res.string.dmods_tab_steam_plugins),
 }
 
-private enum class DesktopModFilter(val label: String) {
-    ALL("All"),
-    ENABLED("Enabled"),
-    SERVER_SAFE("Server-Safe"),
-    CLIENT_ONLY("Client-Only"),
-    ISSUES("Issues"),
+private enum class DesktopModFilter(val label: StringResource) {
+    ALL(Res.string.dmods_filter_all),
+    ENABLED(Res.string.dmods_filter_enabled),
+    SERVER_SAFE(Res.string.mods_enable_safe),
+    CLIENT_ONLY(Res.string.dmods_client_only),
+    ISSUES(Res.string.dmods_filter_issues),
 }
 
 private val SteamBlue = Color(0xFF66C0F4)
@@ -136,6 +141,12 @@ fun DesktopModsTab(
     onOpenConfigEditor: (serverId: String, relativePath: List<String>) -> Unit,
     onOpenServerFiles: (serverId: String) -> Unit,
 ) {
+    val strDmodsCreateATmodloaderServerFirstTo = stringResource(Res.string.dmods_create_a_tmodloader_server_first_to)
+    val strDmodsCheckingSteamWorkshopForModUpdates = stringResource(Res.string.dmods_checking_steam_workshop_for_mod_updates)
+    val strDmodsUpdatingModS = stringResource(Res.string.dmods_updating_mod_s)
+    val strDmodsDownloadingMissingDependencyS = stringResource(Res.string.dmods_downloading_missing_dependency_s)
+    val strDmodsImportDialogTitle = stringResource(Res.string.dmods_import_dialog_title)
+    val strDmodsTmodFilter = stringResource(Res.string.dmods_tmod_file_filter)
     val wide = LocalIsWideLayout.current
     val scope = rememberCoroutineScope()
     val tmlServers = remember(servers) { servers.filter { it.software == ServerSoftware.TMODLOADER } }
@@ -194,9 +205,9 @@ fun DesktopModsTab(
     fun pickAndImportTmods() {
         SwingUtilities.invokeLater {
             val chooser = JFileChooser().apply {
-                dialogTitle = "Import .tmod Files into Shared Library"
+                dialogTitle = strDmodsImportDialogTitle
                 isMultiSelectionEnabled = true
-                fileFilter = FileNameExtensionFilter("tModLoader Mods (*.tmod)", "tmod")
+                fileFilter = FileNameExtensionFilter(strDmodsTmodFilter, "tmod")
             }
             if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) return@invokeLater
             val files = chooser.selectedFiles?.toList().orEmpty()
@@ -212,9 +223,9 @@ fun DesktopModsTab(
                     }
                 }
                 banner = if (errors.isEmpty()) {
-                    "Imported $imported mod(s) into Shared Library." to false
+                    getString(Res.string.dmods_imported_mod_s_into_shared_library, imported) to false
                 } else {
-                    "Imported $imported; failed: ${errors.first()}" to true
+                    getString(Res.string.dmods_imported_failed, imported, errors.first()) to true
                 }
                 refreshTick++
             }
@@ -223,7 +234,7 @@ fun DesktopModsTab(
 
     fun handleToggle(mod: InstalledModItem, enable: Boolean) {
         if (selectedServer == null) {
-            banner = "Create a tModLoader server first to toggle active mods." to true
+            banner = strDmodsCreateATmodloaderServerFirstTo to true
             return
         }
         scope.launch {
@@ -231,7 +242,7 @@ fun DesktopModsTab(
             banner = when {
                 outcome.errorMessage != null -> outcome.errorMessage to true
                 outcome.autoChangedIds.isNotEmpty() ->
-                    "${if (enable) "Enabled" else "Disabled"} ${mod.displayName} (+ ${outcome.autoChangedIds.size} linked)." to false
+                    (if (enable) getString(Res.string.dmods_enabled_linked, mod.displayName, outcome.autoChangedIds.size) else getString(Res.string.dmods_disabled_linked, mod.displayName, outcome.autoChangedIds.size)) to false
                 else -> null
             }
             refreshTick++
@@ -253,7 +264,7 @@ fun DesktopModsTab(
             // Top bar: Mods title + Server picker pill + Import + Overflow actions
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Mods & Workshop",
+                    text = stringResource(Res.string.app_mods_workshop),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -272,14 +283,14 @@ fun DesktopModsTab(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "${selectedServer.name} · $enabledCount/${mods.size} active",
+                                    text = stringResource(Res.string.dmods_active, selectedServer.name.toString(), enabledCount, mods.size),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (tmlServers.size > 1) {
-                                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "Switch server", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(Res.string.dmods_switch_server), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -311,22 +322,22 @@ fun DesktopModsTab(
                 ) {
                     Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Import .tmod", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(Res.string.mods_import), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.width(6.dp))
                 Box {
                     IconButton(onClick = { showActionsMenu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = "More actions")
+                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(Res.string.htab_more_actions))
                     }
                     DropdownMenu(expanded = showActionsMenu, onDismissRequest = { showActionsMenu = false }) {
                         if (hasWorkshopMods) {
                             DropdownMenuItem(
-                                text = { Text("Check Steam Workshop Updates") },
+                                text = { Text(stringResource(Res.string.dmods_check_steam_workshop_updates)) },
                                 leadingIcon = { Icon(Icons.Outlined.SystemUpdateAlt, null, Modifier.size(18.dp)) },
                                 enabled = busyMessage == null,
                                 onClick = {
                                     showActionsMenu = false
-                                    busyMessage = "Checking Steam Workshop for mod updates…"
+                                    busyMessage = strDmodsCheckingSteamWorkshopForModUpdates
                                     scope.launch {
                                         val res = withContext(Dispatchers.IO) {
                                             runCatching { workshop.checkLibraryUpdates(mods, libraryMemory) }
@@ -334,10 +345,10 @@ fun DesktopModsTab(
                                         busyMessage = null
                                         res.onSuccess { found ->
                                             availableUpdates = found
-                                            banner = if (found.isEmpty()) "All Steam Workshop mods are up to date." to false
-                                            else "${found.size} mod update(s) available." to false
+                                            banner = if (found.isEmpty()) getString(Res.string.dmods_all_steam_workshop_mods_are_up) to false
+                                            else getString(Res.string.dmods_mod_update_s_available, found.size) to false
                                         }.onFailure { err ->
-                                            banner = "Update check failed: ${err.message}" to true
+                                            banner = getString(Res.string.dmods_update_check_failed, err.message.toString()) to true
                                         }
                                     }
                                 },
@@ -345,45 +356,45 @@ fun DesktopModsTab(
                         }
                         if (selectedServer != null) {
                             DropdownMenuItem(
-                                text = { Text("Mod Packs (${packs.size})") },
+                                text = { Text(stringResource(Res.string.dmods_mod_packs, packs.size)) },
                                 leadingIcon = { Icon(Icons.Outlined.Inventory2, null, Modifier.size(18.dp)) },
                                 onClick = { showActionsMenu = false; showPacksDialog = true },
                             )
                             if (tmlServers.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text("Copy Active Mods from Server") },
+                                    text = { Text(stringResource(Res.string.dmods_copy_active_mods_from_server)) },
                                     leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)) },
                                     onClick = { showActionsMenu = false; showCopyDialog = true },
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Enable All Server-Safe") },
+                                text = { Text(stringResource(Res.string.dmods_enable_all_server_safe)) },
                                 leadingIcon = { Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp)) },
                                 enabled = mods.isNotEmpty(),
                                 onClick = {
                                     showActionsMenu = false
                                     scope.launch {
                                         val out = withContext(Dispatchers.IO) { modRepo.enableAllServerSafe() }
-                                        banner = (out.errorMessage ?: "Enabled ${out.autoChangedIds.size} server-safe mod(s).") to (out.errorMessage != null)
+                                        banner = (out.errorMessage ?: getString(Res.string.dmods_enabled_server_safe_mod_s, out.autoChangedIds.size)) to (out.errorMessage != null)
                                         refreshTick++
                                     }
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Disable All Mods") },
+                                text = { Text(stringResource(Res.string.dmods_disable_all_mods)) },
                                 leadingIcon = { Icon(Icons.Outlined.ClearAll, null, Modifier.size(18.dp)) },
                                 enabled = enabledCount > 0,
                                 onClick = {
                                     showActionsMenu = false
                                     scope.launch {
                                         withContext(Dispatchers.IO) { modRepo.disableAll() }
-                                        banner = "Disabled all mods for ${selectedServer.name}." to false
+                                        banner = getString(Res.string.dmods_disabled_all_mods_for, selectedServer.name.toString()) to false
                                         refreshTick++
                                     }
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Open Mods Folder") },
+                                text = { Text(stringResource(Res.string.dmods_open_mods_folder)) },
                                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)) },
                                 onClick = {
                                     showActionsMenu = false
@@ -392,7 +403,7 @@ fun DesktopModsTab(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Open Shared Library Folder") },
+                            text = { Text(stringResource(Res.string.dmods_open_shared_library_folder)) },
                             leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)) },
                             onClick = {
                                 showActionsMenu = false
@@ -434,7 +445,7 @@ fun DesktopModsTab(
                                     Spacer(Modifier.width(6.dp))
                                 }
                                 Text(
-                                    text = tab.label,
+                                    text = stringResource(tab.label),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -475,7 +486,7 @@ fun DesktopModsTab(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = { banner = null }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", modifier = Modifier.size(15.dp))
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.create_landed_dismiss), modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -536,14 +547,14 @@ fun DesktopModsTab(
                                 Button(
                                     onClick = {
                                         val batch = availableUpdates
-                                        busyMessage = "Updating ${batch.size} mod(s)…"
+                                        busyMessage = strDmodsUpdatingModS.formatArgs(batch.size)
                                         scope.launch {
                                             var ok = 0
                                             val fails = mutableListOf<String>()
                                             withContext(Dispatchers.IO) {
                                                 batch.forEachIndexed { idx, cand ->
                                                     try {
-                                                        busyMessage = "[${idx + 1}/${batch.size}] Downloading ${cand.displayName}…"
+                                                        busyMessage = getString(Res.string.dmods_downloading, idx + 1, batch.size, cand.displayName)
                                                         val dl = workshop.download(DesktopWorkshopBridge.APP_TMODLOADER, cand.workshopId) { m, _ ->
                                                             busyMessage = "[${idx + 1}/${batch.size}] ${cand.displayName}: $m"
                                                         }
@@ -556,11 +567,11 @@ fun DesktopModsTab(
                                             }
                                             busyMessage = null
                                             availableUpdates = emptyList()
-                                            banner = if (fails.isEmpty()) "Updated $ok mod(s)." to false else "Updated $ok, ${fails.size} failed (${fails.first()})." to true
+                                            banner = if (fails.isEmpty()) getString(Res.string.dmods_updated_mod_s, ok) to false else getString(Res.string.dmods_updated_failed, ok, fails.size, fails.first()) to true
                                             refreshTick++
                                         }
                                     },
-                                ) { Text("Update All") }
+                                ) { Text(stringResource(Res.string.dmods_update_all)) }
                             }
                         }
                     }
@@ -578,16 +589,16 @@ fun DesktopModsTab(
                             Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.History, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Last run used ${lastRunIds.size} mod(s)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(stringResource(Res.string.dmods_last_run_used_mod_s, lastRunIds.size), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                                 TextButton(
                                     onClick = {
                                         scope.launch {
                                             val out = withContext(Dispatchers.IO) { modRepo.restoreLastRunMods() }
-                                            banner = (out.errorMessage ?: "Restored last run (${out.autoChangedIds.size} mod(s)).") to (out.errorMessage != null)
+                                            banner = (out.errorMessage ?: getString(Res.string.dmods_restored_last_run_mod_s, out.autoChangedIds.size)) to (out.errorMessage != null)
                                             refreshTick++
                                         }
                                     },
-                                ) { Text("Restore") }
+                                ) { Text(stringResource(Res.string.sset_restore)) }
                             }
                         }
                     }
@@ -607,9 +618,9 @@ fun DesktopModsTab(
                                 shape = RoundedCornerShape(12.dp),
                                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                                 trailingIcon = if (searchQuery.isNotEmpty()) {
-                                    { IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear") } }
+                                    { IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.console_clear)) } }
                                 } else null,
-                                placeholder = { Text("Search installed mods…", style = MaterialTheme.typography.bodySmall) },
+                                placeholder = { Text(stringResource(Res.string.dmods_search_installed_mods), style = MaterialTheme.typography.bodySmall) },
                             )
                         }
                         Row(
@@ -628,7 +639,7 @@ fun DesktopModsTab(
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
-                                        label = { Text("${f.label} ($count)") },
+                                        label = { Text(stringResource(Res.string.dmods_filter_count, stringResource(f.label), count)) },
                                     )
                                 }
                             }
@@ -666,9 +677,9 @@ fun DesktopModsTab(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Icon(Icons.Outlined.Extension, null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text("No Mods Installed Yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.dmods_no_mods_installed_yet), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Download mods directly from Steam Mods or import local .tmod files. Every server shares your library and chooses its own active mods.",
+                                    stringResource(Res.string.dmods_download_mods_directly_from_steam_mods),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -676,14 +687,14 @@ fun DesktopModsTab(
                                     Button(onClick = { subTab = DesktopModsSubTab.STEAM_MODS }) {
                                         Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Browse Steam Mods")
+                                        Text(stringResource(Res.string.dmods_browse_steam_mods))
                                     }
-                                    OutlinedButton(onClick = { pickAndImportTmods() }) { Text("Import .tmod") }
+                                    OutlinedButton(onClick = { pickAndImportTmods() }) { Text(stringResource(Res.string.mods_import)) }
                                 }
                             }
                         }
                     } else if (filtered.isEmpty()) {
-                        Text("No mods match your search/filter.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.dmods_no_mods_match_your_search_filter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -757,16 +768,16 @@ fun DesktopModsTab(
             },
             onDownloadMissingDeps = { depNames ->
                 inspectingModId = null
-                busyMessage = "Downloading ${depNames.size} missing dependency(s)…"
+                busyMessage = strDmodsDownloadingMissingDependencyS.formatArgs(depNames.size)
                 scope.launch {
                     var ok = 0
                     val fails = mutableListOf<String>()
                     withContext(Dispatchers.IO) {
                         for (depName in depNames) {
                             try {
-                                busyMessage = "Searching Workshop for $depName…"
+                                busyMessage = getString(Res.string.dmods_searching_workshop_for, depName)
                                 val found = workshop.findModByInternalName(depName)
-                                    ?: throw IllegalStateException("Not found on Steam Workshop")
+                                    ?: throw IllegalStateException(getString(Res.string.dmods_not_found_on_steam_workshop))
                                 val dl = workshop.download(DesktopWorkshopBridge.APP_TMODLOADER, found.id) { m, _ ->
                                     busyMessage = "$depName: $m"
                                 }
@@ -781,8 +792,8 @@ fun DesktopModsTab(
                         }
                     }
                     busyMessage = null
-                    banner = if (fails.isEmpty()) "Downloaded $ok dependency(s) and enabled ${inspectingMod.displayName}." to false
-                    else "Downloaded $ok; failed: ${fails.first()}" to true
+                    banner = if (fails.isEmpty()) getString(Res.string.dmods_downloaded_dependency_s_and_enabled, ok, inspectingMod.displayName) to false
+                    else getString(Res.string.dmods_downloaded_failed, ok, fails.first()) to true
                     refreshTick++
                 }
             },
@@ -790,7 +801,7 @@ fun DesktopModsTab(
                 inspectingModId = null
                 scope.launch {
                     withContext(Dispatchers.IO) { modRepo.deleteMod(inspectingMod) }
-                    banner = "Deleted ${inspectingMod.displayName} from Shared Library." to false
+                    banner = getString(Res.string.dmods_deleted_from_shared_library, inspectingMod.displayName) to false
                     refreshTick++
                 }
             },
@@ -802,10 +813,10 @@ fun DesktopModsTab(
         AlertDialog(
             onDismissRequest = { showAllConfigsDialog = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("${selectedServer.name} Mod Configs") },
+            title = { Text(stringResource(Res.string.dmods_mod_configs, selectedServer.name.toString())) },
             text = {
                 if (allServerConfigs.isEmpty()) {
-                    Text("No SaveData/ModConfigs JSON files exist yet. Start the server once with mods enabled.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.dmods_no_savedata_modconfigs_json_files_exist), style = MaterialTheme.typography.bodySmall)
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(allServerConfigs, key = { it.fileName }) { cfg ->
@@ -825,7 +836,7 @@ fun DesktopModsTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAllConfigsDialog = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showAllConfigsDialog = false }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -834,7 +845,7 @@ fun DesktopModsTab(
         AlertDialog(
             onDismissRequest = { showPacksDialog = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Mod Packs (${selectedServer.name})") },
+            title = { Text(stringResource(Res.string.dmods_mod_packs, selectedServer.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -842,7 +853,7 @@ fun DesktopModsTab(
                             value = newPackName,
                             onValueChange = { newPackName = it },
                             singleLine = true,
-                            label = { Text("Save current ($enabledCount mods)") },
+                            label = { Text(stringResource(Res.string.dmods_save_current_mods, enabledCount)) },
                             modifier = Modifier.weight(1f),
                         )
                         Button(
@@ -852,16 +863,16 @@ fun DesktopModsTab(
                                     newPackName = ""
                                     scope.launch {
                                         val saved = withContext(Dispatchers.IO) { modRepo.saveModPack(nm) }
-                                        banner = "Saved pack '${saved.name}' (${saved.modIds.size} mods)." to false
+                                        banner = getString(Res.string.dmods_saved_pack_mods, saved.name.toString(), saved.modIds.size) to false
                                         refreshTick++
                                     }
                                 }
                             },
                             enabled = newPackName.isNotBlank(),
-                        ) { Text("Save") }
+                        ) { Text(stringResource(Res.string.editor_save)) }
                     }
                     if (packs.isEmpty()) {
-                        Text("No saved packs yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.dmods_no_saved_packs_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         packs.forEach { pack ->
                             Surface(
@@ -880,11 +891,11 @@ fun DesktopModsTab(
                                             showPacksDialog = false
                                             scope.launch {
                                                 val out = withContext(Dispatchers.IO) { modRepo.applyModPack(pack) }
-                                                banner = (out.errorMessage ?: "Applied pack '${pack.name}'.") to (out.errorMessage != null)
+                                                banner = (out.errorMessage ?: getString(Res.string.dmods_applied_pack, pack.name.toString())) to (out.errorMessage != null)
                                                 refreshTick++
                                             }
                                         },
-                                    ) { Text("Apply") }
+                                    ) { Text(stringResource(Res.string.dmods_apply)) }
                                     IconButton(
                                         onClick = {
                                             scope.launch {
@@ -892,14 +903,14 @@ fun DesktopModsTab(
                                                 refreshTick++
                                             }
                                         },
-                                    ) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete pack") }
+                                    ) { Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(Res.string.dmods_delete_pack)) }
                                 }
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showPacksDialog = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showPacksDialog = false }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -908,7 +919,7 @@ fun DesktopModsTab(
         AlertDialog(
             onDismissRequest = { showCopyDialog = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Copy Active Mods into ${selectedServer.name}") },
+            title = { Text(stringResource(Res.string.dmods_copy_active_mods_into, selectedServer.name.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     others.forEach { src ->
@@ -920,7 +931,7 @@ fun DesktopModsTab(
                                         val srcRepo = DesktopModRepository(paths.modsDir(src.id), libDir)
                                         modRepo.copyModsFrom(srcRepo, copyEnabledState = true)
                                     }
-                                    banner = "Copied $count active mod(s) from ${src.name}." to false
+                                    banner = getString(Res.string.dmods_copied_active_mod_s_from, count, src.name.toString()) to false
                                     refreshTick++
                                 }
                             },
@@ -929,7 +940,7 @@ fun DesktopModsTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showCopyDialog = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { showCopyDialog = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -986,22 +997,22 @@ private fun DesktopModCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SmallTagPill(
                         text = when (mod.side) {
-                            ModSide.BOTH -> "Both"
-                            ModSide.SERVER -> "Server"
-                            ModSide.NO_SYNC -> "NoSync"
-                            ModSide.CLIENT -> "Client-Only"
+                            ModSide.BOTH -> stringResource(Res.string.dmods_both)
+                            ModSide.SERVER -> stringResource(Res.string.ss_page_server)
+                            ModSide.NO_SYNC -> stringResource(Res.string.dmods_nosync)
+                            ModSide.CLIENT -> stringResource(Res.string.dmods_client_only)
                         },
                         bg = if (mod.side == ModSide.CLIENT) AmberBg else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         fg = if (mod.side == ModSide.CLIENT) AmberFg else MaterialTheme.colorScheme.primary,
                     )
                     if (!mod.workshopId.isNullOrBlank()) {
-                        SmallTagPill("Steam", SteamBg, SteamBlue)
+                        SmallTagPill(stringResource(Res.string.dmods_steam), SteamBg, SteamBlue)
                     }
                     if (mod.metadata?.isLegacyLoaderVersion == true) {
-                        SmallTagPill("Legacy tML", AmberBg, AmberFg)
+                        SmallTagPill(stringResource(Res.string.dmods_legacy_tml), AmberBg, AmberFg)
                     }
                     if (mod.missingRequiredDeps.isNotEmpty()) {
-                        SmallTagPill("Missing ${mod.missingRequiredDeps.size} dep(s)", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                        SmallTagPill(stringResource(Res.string.dmods_missing_dep_s, mod.missingRequiredDeps.size), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                     }
                 }
             }
@@ -1040,7 +1051,7 @@ private fun DesktopModDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 mod.metadata?.let { meta ->
-                    Text("Version ${meta.version} · Author: ${meta.author.ifBlank { "Unknown" }} · ${formatBytes(mod.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.dmods_version_author_size, meta.version, meta.author.ifBlank { stringResource(Res.string.recommendation_unknown) }, formatBytes(mod.sizeBytes)), style = MaterialTheme.typography.bodySmall)
                     if (meta.description.isNotBlank()) {
                         Text(TerrariaTextCleaner.stripTags(meta.description).take(800), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1052,11 +1063,11 @@ private fun DesktopModDetailDialog(
                         color = MaterialTheme.colorScheme.errorContainer,
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Missing required dependencies: ${missingDepNames.joinToString()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(Res.string.dmods_missing_required_dependencies, missingDepNames.joinToString()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                             Button(onClick = { onDownloadMissingDeps(missingDepNames) }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Download Missing Dependencies")
+                                Text(stringResource(Res.string.dmods_download_missing_dependencies))
                             }
                         }
                     }
@@ -1073,14 +1084,14 @@ private fun DesktopModDetailDialog(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Mod Config (${modConfigs.size})", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(stringResource(Res.string.dmods_mod_config, modConfigs.size), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (allConfigsCount > modConfigs.size) {
-                                    TextButton(onClick = onBrowseAllConfigs) { Text("All ($allConfigsCount)") }
+                                    TextButton(onClick = onBrowseAllConfigs) { Text(stringResource(Res.string.dmods_all, allConfigsCount)) }
                                 }
                             }
                             if (modConfigs.isEmpty()) {
                                 Text(
-                                    "No SaveData/ModConfigs/${mod.id}_*.json file yet. Start the server once with this mod enabled to generate its default config.",
+                                    stringResource(Res.string.dmods_no_savedata_modconfigs_json_file_yet, mod.id.toString()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1095,7 +1106,7 @@ private fun DesktopModDetailDialog(
                                     ) {
                                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(cfg.displayName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Edit", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.edit), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                 }
@@ -1107,13 +1118,13 @@ private fun DesktopModDetailDialog(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDelete) { Text(stringResource(Res.string.files_action_delete), color = MaterialTheme.colorScheme.error) }
                 Button(onClick = { onToggle(!mod.enabled); onDismiss() }, enabled = mod.parseError == null) {
-                    Text(if (mod.enabled) "Disable" else "Enable")
+                    Text(if (mod.enabled) stringResource(Res.string.dmods_disable) else stringResource(Res.string.moddeps_enable))
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) } },
     )
 }
 
@@ -1129,6 +1140,9 @@ private fun DesktopWorkshopBrowser(
     onInstalled: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strEconsoleDownloading = stringResource(Res.string.econsole_downloading)
+    val strDmodsDependencyProgress = stringResource(Res.string.dmods_dependency_progress)
+    val strDmodsInstallingModS = stringResource(Res.string.dmods_installing_mod_s)
     val wide = LocalIsWideLayout.current
     val scope = rememberCoroutineScope()
     val bridgeReady = remember { workshop.isBridgeAvailable() }
@@ -1147,8 +1161,8 @@ private fun DesktopWorkshopBrowser(
     var inspectingItem by remember { mutableStateOf<DesktopWorkshopItem?>(null) }
     var showCollectionDialog by remember { mutableStateOf(false) }
 
-    val sortOptions = listOf("popular" to "Popular", "subscribed" to "Most Subscribed", "updated" to "Updated", "rated" to "Top Rated")
-    val categoryTag = if (isPluginMode) "Server" else null
+    val sortOptions = listOf("popular" to stringResource(Res.string.dmods_popular), "subscribed" to stringResource(Res.string.dmods_most_subscribed), "updated" to stringResource(Res.string.dmods_updated), "rated" to stringResource(Res.string.dmods_top_rated))
+    val categoryTag = if (isPluginMode) stringResource(Res.string.ss_page_server) else null
 
     LaunchedEffect(bridgeReady, appId, categoryTag, selectedSort, submittedSearch, page, reloadNonce) {
         if (!bridgeReady) return@LaunchedEffect
@@ -1170,14 +1184,14 @@ private fun DesktopWorkshopBrowser(
             items = it.items
             total = it.total
         }.onFailure { err ->
-            errorText = err.message ?: "Workshop query failed."
+            errorText = err.message ?: getString(Res.string.dmods_workshop_query_failed)
         }
     }
 
     fun startDownload(item: DesktopWorkshopItem, includeDeps: Boolean) {
         if (downloadingId != null) return
         downloadingId = item.id
-        downloadStatus = "Downloading ${TerrariaTextCleaner.stripTags(item.title)}…"
+        downloadStatus = strEconsoleDownloading.formatArgs(TerrariaTextCleaner.stripTags(item.title))
         scope.launch {
             val res = withContext(Dispatchers.IO) {
                 runCatching {
@@ -1186,8 +1200,8 @@ private fun DesktopWorkshopBrowser(
                     if (includeDeps && item.dependencyIds.isNotEmpty()) {
                         for (depId in item.dependencyIds) {
                             if (depId in installedWids) continue
-                            downloadStatus = "Downloading dependency #$depId…"
-                            val depDl = workshop.download(appId, depId) { m, _ -> downloadStatus = "Dependency #$depId: $m" }
+                            downloadStatus = getString(Res.string.dmods_downloading_dependency, depId)
+                            val depDl = workshop.download(appId, depId) { m, _ -> downloadStatus = strDmodsDependencyProgress.formatArgs(depId, m) }
                             workshop.installDownload(depDl, selectedServer?.id, isPlugin = false, autoEnable = true)
                         }
                     }
@@ -1197,8 +1211,8 @@ private fun DesktopWorkshopBrowser(
             }
             downloadingId = null
             downloadStatus = null
-            res.onSuccess { name -> onInstalled("Installed $name from Steam Workshop.") }
-                .onFailure { err -> errorText = "Download failed: ${err.message}" }
+            res.onSuccess { name -> onInstalled(getString(Res.string.dmods_installed_from_steam_workshop, name.toString())) }
+                .onFailure { err -> errorText = getString(Res.string.dmods_download_failed, err.message.toString()) }
         }
     }
 
@@ -1210,9 +1224,9 @@ private fun DesktopWorkshopBrowser(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Steam Workshop Bridge Not Bundled", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.dmods_steam_workshop_bridge_not_bundled), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "Build via GitHub Actions (which publishes and bundles workshop-bridge/) or run `dotnet publish workshop-bridge/PocketHoster.Workshop.csproj -c Release -o workshop-bridge/publish` locally. Local .tmod import still works right now.",
+                    stringResource(Res.string.dmods_build_via_github_actions_which_publishes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1238,16 +1252,16 @@ private fun DesktopWorkshopBrowser(
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                placeholder = { Text("Search Steam Workshop or paste Mod ID and press Enter…", style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text(stringResource(Res.string.dmods_search_steam_workshop_or_paste_mod), style = MaterialTheme.typography.bodySmall) },
                 trailingIcon = {
                     Row {
                         if (searchInput.isNotEmpty()) {
                             IconButton(onClick = { searchInput = ""; submittedSearch = ""; page = 1 }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear")
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.console_clear))
                             }
                         }
                         IconButton(onClick = { submittedSearch = searchInput.trim(); page = 1; reloadNonce++ }) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Search")
+                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(Res.string.dmods_search))
                         }
                     }
                 },
@@ -1260,7 +1274,7 @@ private fun DesktopWorkshopBrowser(
                 ) {
                     Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Import Collection")
+                    Text(stringResource(Res.string.dmods_import_collection))
                 }
             }
         }
@@ -1279,7 +1293,7 @@ private fun DesktopWorkshopBrowser(
             }
             if (total > 0) {
                 Spacer(Modifier.width(8.dp))
-                Text("${total} results · Page $page", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.dmods_results_page, total.toString(), page), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -1333,11 +1347,11 @@ private fun DesktopWorkshopBrowser(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(onClick = { if (page > 1) page-- }, enabled = page > 1 && !loading) { Text("Previous") }
+                        OutlinedButton(onClick = { if (page > 1) page-- }, enabled = page > 1 && !loading) { Text(stringResource(Res.string.dmods_previous)) }
                         Spacer(Modifier.width(12.dp))
-                        Text("Page $page", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.dmods_page, page), style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.width(12.dp))
-                        OutlinedButton(onClick = { page++ }, enabled = items.size >= 20 && !loading) { Text("Next") }
+                        OutlinedButton(onClick = { page++ }, enabled = items.size >= 20 && !loading) { Text(stringResource(Res.string.dmods_next)) }
                     }
                 }
             }
@@ -1358,14 +1372,14 @@ private fun DesktopWorkshopBrowser(
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SmallTagPill("ID ${item.id}", SteamBg, SteamBlue)
-                        if (item.author.isNotBlank()) SmallTagPill("By ${item.author}", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.author.isNotBlank()) SmallTagPill(stringResource(Res.string.dmods_by, item.author), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                         if (item.subscriptions > 0) SmallTagPill("${compactCount(item.subscriptions)} subs", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                         if (item.fileSizeBytes > 0) SmallTagPill(formatBytes(item.fileSizeBytes), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (item.dependencyIds.isNotEmpty()) {
-                        Text("Required Dependencies: ${item.dependencyIds.joinToString { "#$it" }}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(Res.string.dmods_required_dependencies, item.dependencyIds.joinToString { "#$it" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text(cleanDesc.take(2500).ifBlank { "No description." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(cleanDesc.take(2500).ifBlank { stringResource(Res.string.dmods_no_description) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
@@ -1374,20 +1388,20 @@ private fun DesktopWorkshopBrowser(
                         OutlinedButton(
                             onClick = { inspectingItem = null; startDownload(item, includeDeps = false) },
                             enabled = downloadingId == null,
-                        ) { Text("Mod Only") }
+                        ) { Text(stringResource(Res.string.dmods_mod_only)) }
                         Button(
                             onClick = { inspectingItem = null; startDownload(item, includeDeps = true) },
                             enabled = downloadingId == null,
-                        ) { Text("Install + ${item.dependencyIds.size} Dep(s)") }
+                        ) { Text(stringResource(Res.string.dmods_install_dep_s, item.dependencyIds.size)) }
                     } else {
                         Button(
                             onClick = { inspectingItem = null; startDownload(item, includeDeps = false) },
                             enabled = downloadingId == null,
-                        ) { Text("Install") }
+                        ) { Text(stringResource(Res.string.recommendation_install_confirm)) }
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = { inspectingItem = null }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { inspectingItem = null }) { Text(stringResource(Res.string.files_close)) } },
         )
     }
 
@@ -1406,7 +1420,7 @@ private fun DesktopWorkshopBrowser(
         AlertDialog(
             onDismissRequest = { if (!colInstalling) showCollectionDialog = false },
             containerColor = readableDialogContainerColor(),
-            title = { Text("Import Steam Workshop Collection") },
+            title = { Text(stringResource(Res.string.dmods_import_steam_workshop_collection)) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1415,7 +1429,7 @@ private fun DesktopWorkshopBrowser(
                             onValueChange = { input = it; colErr = null },
                             singleLine = true,
                             enabled = !colLoading && !colInstalling,
-                            placeholder = { Text("Paste Collection URL or ID…", style = MaterialTheme.typography.bodySmall) },
+                            placeholder = { Text(stringResource(Res.string.dmods_paste_collection_url_or_id), style = MaterialTheme.typography.bodySmall) },
                             modifier = Modifier.weight(1f),
                         )
                         Button(
@@ -1433,7 +1447,7 @@ private fun DesktopWorkshopBrowser(
                                 }
                             },
                             enabled = input.isNotBlank() && !colLoading && !colInstalling,
-                        ) { Text(if (colLoading) "…" else "Load") }
+                        ) { Text(if (colLoading) "…" else stringResource(Res.string.dmods_load)) }
                     }
                     if (colLoading || colInstalling) {
                         colProgress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -1441,7 +1455,7 @@ private fun DesktopWorkshopBrowser(
                     }
                     colErr?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     preview?.let { col ->
-                        Text("${col.entries.size} mod(s) · ${selectedIds.size} selected (Server-Safe pre-selected)", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.dmods_mod_s_selected_server_safe_pre, col.entries.size, selectedIds.size), style = MaterialTheme.typography.labelMedium)
                         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(col.entries, key = { it.summary.id }) { entry ->
                                 val checked = entry.summary.id in selectedIds
@@ -1462,8 +1476,8 @@ private fun DesktopWorkshopBrowser(
                                         Text(TerrariaTextCleaner.stripTags(entry.summary.title).ifBlank { "#${entry.summary.id}" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         val tags = buildList {
                                             if (entry.summary.modSide.isNotBlank()) add(entry.summary.modSide)
-                                            if (entry.alreadyInstalled) add("Installed")
-                                            if (entry.isClientOnly) add("Client-Only")
+                                            if (entry.alreadyInstalled) add(stringResource(Res.string.installations_detail_installed_at))
+                                            if (entry.isClientOnly) add(stringResource(Res.string.dmods_client_only))
                                         }.joinToString(" · ")
                                         if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
@@ -1478,20 +1492,20 @@ private fun DesktopWorkshopBrowser(
                 Button(
                     onClick = {
                         colInstalling = true
-                        colProgress = "Installing ${chosen.size} mod(s)…"
+                        colProgress = strDmodsInstallingModS.formatArgs(chosen.size)
                         scope.launch {
                             val r = withContext(Dispatchers.IO) {
                                 workshop.installCollection(chosen, selectedServer?.id, installedWids) { colProgress = it }
                             }
                             colInstalling = false
                             showCollectionDialog = false
-                            onInstalled("Installed ${r.installedCount} collection mod(s) (+ ${r.dependenciesInstalled} dep(s)).")
+                            onInstalled(getString(Res.string.dmods_installed_collection_mod_s_dep_s, r.installedCount, r.dependenciesInstalled))
                         }
                     },
                     enabled = chosen.isNotEmpty() && !colInstalling,
-                ) { Text("Install (${chosen.size})") }
+                ) { Text(stringResource(Res.string.dmods_install, chosen.size)) }
             },
-            dismissButton = { TextButton(onClick = { showCollectionDialog = false }, enabled = !colInstalling) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showCollectionDialog = false }, enabled = !colInstalling) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -1547,7 +1561,7 @@ private fun DesktopWorkshopCard(
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text(if (isInstalled) "Reinstall" else "Install", style = MaterialTheme.typography.labelMedium)
+                Text(if (isInstalled) stringResource(Res.string.otab_reinstall) else stringResource(Res.string.recommendation_install_confirm), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
