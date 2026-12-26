@@ -127,6 +127,7 @@ fun PocketHosterApp(
         servers: List<ServerConfig>,
         reloadServers: () -> Unit,
     ) -> Unit)? = null,
+    pendingSyncAuthCode: String? = null,
 ) {
     var appearance by remember { mutableStateOf(initialAppearance) }
     val updateAppearance: (AppAppearanceConfig) -> Unit = { next ->
@@ -142,6 +143,16 @@ fun PocketHosterApp(
 
         LaunchedEffect(state.servers.size, state.showCloudSync, engineState.runState) {
             state.refreshSyncBadges()
+        }
+
+        LaunchedEffect(pendingSyncAuthCode) {
+            if (!pendingSyncAuthCode.isNullOrBlank() && cloudSyncTabContent != null) {
+                state.editorFile = null
+                state.showInstallations = false
+                state.consoleServerId = null
+                state.showCreate = false
+                state.showCloudSync = true
+            }
         }
 
         LaunchedEffect(platform) {

@@ -6,19 +6,36 @@ import com.tml.pockethoster.engine.DarwinFs
 import com.tml.pockethoster.engine.DarwinPaths
 import com.tml.pockethoster.engine.DarwinSelfTest
 import com.tml.pockethoster.engine.NativeCrashLog
+import com.tml.pockethoster.sync.core.parseSyncAuthCallbackCode
+import kotlinx.coroutines.flow.MutableStateFlow
 import platform.UIKit.UIViewController
 
-private val engine by lazy { DarwinEngine() }
+private val paths by lazy { DarwinPaths.default() }
+private val engine by lazy { DarwinEngine(paths) }
+private val pendingSyncAuthCode = MutableStateFlow<String?>(null)
 
 /** Installs the fatal-signal crash log at launch, before the UI or the server can crash. */
 fun installCrashLog() {
-    val paths = DarwinPaths.default()
     DarwinFs.mkdirs(paths.serversRoot)
     NativeCrashLog.install(paths.crashLogFile)
 }
 
+/** Handles `tmlhoster://auth/callback?code=...` deep links from Safari Discord OAuth. */
+fun handleIncomingUrl(url: String) {
+    parseSyncAuthCallbackCode(url)?.let { code ->
+        pendingSyncAuthCode.value = code
+    }
+}
+
 /** The iOS app's root view controller (called from Swift as MainViewControllerKt.MainViewController()). */
-fun MainViewController(): UIViewController = ComposeUIViewController { PocketHosterIosApp(engine) }
+fun MainViewController(): UIViewController = ComposeUIViewController {
+    PocketHosterIosApp(
+        paths = paths,
+        engine = engine,
+        pendingSyncAuthCode = pendingSyncAuthCode,
+        onConsumeSyncAuthCode = { pendingSyncAuthCode.value = null },
+    )
+}
 
 /** Runs the embedded-runtime self-test and returns the process exit code (Swift calls this for `--tph-selftest`). */
 fun runDarwinSelfTest(): Int = DarwinSelfTest.runAndReport()

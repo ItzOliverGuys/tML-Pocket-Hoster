@@ -8,6 +8,8 @@ import com.tml.pockethoster.domain.TerrariaConsoleText
 import com.tml.pockethoster.domain.TerrariaServerConfigText
 import com.tml.pockethoster.install.TerrariaServerPackageSpec
 import com.tml.pockethoster.storage.ServerStorageLayout
+import com.tml.pockethoster.sync.core.DarwinActiveSyncSession
+import com.tml.pockethoster.sync.core.DarwinSyncCoordinator
 import kotlin.concurrent.AtomicInt
 import kotlin.concurrent.AtomicLong
 import kotlin.concurrent.AtomicReference
@@ -59,7 +61,10 @@ import platform.darwin.dispatch_time
  *   of the server into its own AssemblyLoadContext, so stop + start (and restart) work in one
  *   session; a stopped run's code stays loaded (a few MB each), its world and state are released.
  */
-class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Engine {
+class DarwinEngine(
+    private val paths: DarwinPaths = DarwinPaths.default(),
+    val syncCoordinator: DarwinSyncCoordinator = DarwinSyncCoordinator(paths),
+) : Engine {
     override val kind: EngineKind = EngineKind.DARWIN
     override val displayName: String = "Darwin engine"
 
@@ -83,6 +88,7 @@ class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Eng
     private val logLock = AtomicInt(0)
     private val lastServerLineWasError = AtomicInt(0)
     private val runNumber = AtomicInt(0)
+    private val activeSyncSession = AtomicReference<DarwinActiveSyncSession?>(null)
 
     /** Every console line as it is added (CI's trial prints them). */
     internal var lineListener: ((EngineConsoleLine) -> Unit)? = null
@@ -323,6 +329,48 @@ class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Eng
 
         MonoHost.startThread("terraria-server") {
             val started = NSDate()
+            val syncSession = try {
+                syncCoordinator.prepareForHost(server, frp.livePublicAddress) { msg, err ->
+                    appLine(msg, isError = err, scope = scope)
+                }
+            } catch (err: Throwable) {
+                val reason = err.message ?: "Cloud Sync prevented server start"
+                appLine(reason, isError = true, scope = scope)
+                if (isTml) tmlRanThisSession.value = 0
+                if (server.publicIp.enabled) frp.stop()
+                stdin.value = null
+                output.closeWrite()
+                input.closeWrite()
+                input.closeRead()
+                dispatch_semaphore_wait(consoleDrained, dispatch_time(DISPATCH_TIME_NOW, 2_000_000_000L))
+                IosBackgroundHosting.serverStopped(server.id)
+                _state.update { it.copy(runState = EngineRunState.ERROR, detail = reason, lastExitCode = -1) }
+                closeLog()
+                return@startThread
+            }
+            activeSyncSession.value = syncSession
+            if (syncSession != null) {
+                MonoHost.startThread("sync-heartbeat") {
+                    while (runNumber.value == run && activeSyncSession.value === syncSession) {
+                        sleep(5u)
+                        if (runNumber.value != run || activeSyncSession.value !== syncSession) break
+                        val periodicDue = syncCoordinator.heartbeatAndCheckPeriodicUpload(
+                            session = syncSession,
+                            publicAddress = frp.livePublicAddress,
+                            log = { msg, err -> appLine(msg, isError = err, scope = scope) },
+                        )
+                        if (periodicDue && _state.value.runState == EngineRunState.RUNNING) {
+                            appLine("[Cloud Sync] Periodic save & cloud backup…", scope = scope)
+                            stdin.value?.writeText("save\n")
+                            sleep(4u)
+                            if (runNumber.value == run && activeSyncSession.value === syncSession) {
+                                syncCoordinator.uploadWorld(syncSession) { msg, err -> appLine(msg, isError = err, scope = scope) }
+                            }
+                        }
+                    }
+                }
+            }
+
             val firstStart = !MonoHost.isStarted
             val startError = MonoHost.ensureStarted(paths, heapMb)
             val code = if (startError != null) {
@@ -375,6 +423,7 @@ class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Eng
             if (code == 0 && DarwinFs.exists(worldFile)) {
                 appLine("World saved: ${visiblePath(worldFile)} (${megabytes(DarwinFs.size(worldFile) ?: 0L)} MB)", scope = scope)
             }
+            finishSyncSession(scope = scope, uploadWorld = code == 0)
             IosBackgroundHosting.serverStopped(server.id)
             _state.update {
                 it.copy(
@@ -434,6 +483,7 @@ class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Eng
                             "tModLoader stays loaded until the app restarts; close the app fully and reopen it to start it again.",
                         scope = scope,
                     )
+                    finishSyncSession(scope = scope, uploadWorld = true)
                     stdin.value = null
                     scope?.let { IosBackgroundHosting.serverStopped(it) }
                     _state.update { it.copy(runState = EngineRunState.STOPPED, detail = "Stopped (restart the app to run tModLoader again)", lastExitCode = 0) }
@@ -502,6 +552,14 @@ class DarwinEngine(private val paths: DarwinPaths = DarwinPaths.default()) : Eng
     private fun openLog(path: String) = withLogLock {
         log.getAndSet(null)?.let { fclose(it) }
         log.value = fopen(path, "w")
+    }
+
+    private fun finishSyncSession(scope: String?, uploadWorld: Boolean) {
+        val sess = activeSyncSession.getAndSet(null) ?: return
+        if (uploadWorld) {
+            syncCoordinator.uploadWorld(sess) { msg, err -> appLine(msg, isError = err, scope = scope) }
+        }
+        syncCoordinator.releaseSession(sess) { msg, err -> appLine(msg, isError = err, scope = scope) }
     }
 
     private fun closeLog() = withLogLock {
