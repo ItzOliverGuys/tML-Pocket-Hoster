@@ -8,6 +8,16 @@ data class SyncUser(
     val username: String,
 )
 
+data class SyncAuthConfig(
+    val discordEnabled: Boolean = false,
+    val passwordRegisterEnabled: Boolean = true,
+    val passwordLoginEnabled: Boolean = true,
+    val requireGuild: Boolean = false,
+    val guildInviteUrl: String? = null,
+    val minDiscordAccountAgeDays: Int = 14,
+    val allowCustomModUploads: Boolean = true,
+)
+
 data class SyncSession(
     val user: SyncUser,
     val accessToken: String,

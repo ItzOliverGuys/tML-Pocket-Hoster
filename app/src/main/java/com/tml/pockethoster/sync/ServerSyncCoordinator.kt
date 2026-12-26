@@ -685,10 +685,16 @@ class ServerSyncCoordinator(
         }
 
         try {
+            var skippedCustom = 0
             enabledItems.filter { it.workshopId.isNullOrBlank() && it.file.isFile }.forEach { mod ->
                 val sha = WorldSyncPacker.sha256File(mod.file)
-                api.uploadCustomMod(link.groupId, mod.file, sha, leaseToken = claim.leaseToken)
-                customMods += SyncCustomMod(name = mod.fileName, sha256 = sha, sizeBytes = mod.file.length())
+                try {
+                    api.uploadCustomMod(link.groupId, mod.file, sha, leaseToken = claim.leaseToken)
+                    customMods += SyncCustomMod(name = mod.fileName, sha256 = sha, sizeBytes = mod.file.length())
+                } catch (err: SyncApiException) {
+                    // Public sync servers disable raw custom .tmod uploads (Workshop-only); still push Workshop manifest.
+                    if (err.statusCode == 403) skippedCustom += 1 else throw err
+                }
             }
 
             val resp = api.putMods(
@@ -699,7 +705,8 @@ class ServerSyncCoordinator(
                 leaseToken = claim.leaseToken,
             )
             store.saveLink(link.copy(localModManifestRevision = resp.revision, lastSyncedAtMillis = System.currentTimeMillis()))
-            return "Pushed mod manifest rev ${resp.revision} (${enabledIds.size} enabled, ${workshopIds.size} Workshop, ${customMods.size} custom)"
+            val skipNote = if (skippedCustom > 0) ", $skippedCustom local skipped (Workshop-only server)" else ""
+            return "Pushed mod manifest rev ${resp.revision} (${enabledIds.size} enabled, ${workshopIds.size} Workshop, ${customMods.size} custom$skipNote)"
         } finally {
             runCatching { api.releaseHost(link.groupId, claim.leaseToken) }
         }

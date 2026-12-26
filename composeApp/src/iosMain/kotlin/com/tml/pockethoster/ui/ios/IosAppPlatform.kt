@@ -9,6 +9,8 @@ import com.tml.pockethoster.engine.DarwinServerStore
 import com.tml.pockethoster.engine.IosFrpTunnel
 import com.tml.pockethoster.engine.MonoHost
 import com.tml.pockethoster.domain.FreeFrpRelay
+import com.tml.pockethoster.sync.core.DarwinSyncCoordinator
+import com.tml.pockethoster.ui.app.HomeSyncBadge
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSinceNow
 import platform.darwin.dispatch_async
@@ -44,7 +46,10 @@ import platform.darwin.NSObject
  * server's files are in `Documents/tML Pocket Hoster/servers/<uuid>/`, which the Files app also
  * shows. The Files tab works on one server's folder at a time and never shows that path.
  */
-class IosAppPlatform(private val paths: DarwinPaths) : AppPlatform {
+class IosAppPlatform(
+    private val paths: DarwinPaths,
+    private val syncCoordinator: DarwinSyncCoordinator = DarwinSyncCoordinator(paths),
+) : AppPlatform {
     private val store = DarwinServerStore(paths)
 
     override val displayName: String = "iOS"
@@ -70,6 +75,41 @@ class IosAppPlatform(private val paths: DarwinPaths) : AppPlatform {
     }
 
     override fun loadServers(): List<ServerConfig> = runCatching { store.load() }.getOrDefault(emptyList())
+
+    override fun loadHomeSyncBadges(): Map<String, HomeSyncBadge> = runCatching {
+        syncCoordinator.store.loadAllLinks().associate { link ->
+            link.serverId to HomeSyncBadge(
+                groupId = link.groupId,
+                groupName = link.groupName,
+                syncIntervalMinutes = link.syncIntervalMinutes,
+            )
+        }
+    }.getOrDefault(emptyMap())
+
+    override fun refreshHomeSyncBadges(onDone: (Map<String, HomeSyncBadge>) -> Unit) {
+        MonoHost.startThread("ios-sync-badges") {
+            val links = runCatching { syncCoordinator.store.loadAllLinks() }.getOrDefault(emptyList())
+            val session = runCatching { syncCoordinator.store.loadSession() }.getOrNull()
+            val badges = if (links.isEmpty() || session == null) {
+                loadHomeSyncBadges()
+            } else {
+                val remoteById = runCatching { syncCoordinator.api.listGroups().associateBy { it.id } }
+                    .getOrDefault(emptyMap())
+                links.associate { link ->
+                    val remote = remoteById[link.groupId]
+                    val host = remote?.host?.takeIf { it.active && it.userId != session.user.id }
+                    link.serverId to HomeSyncBadge(
+                        groupId = link.groupId,
+                        groupName = remote?.name ?: link.groupName,
+                        hostedByOtherUsername = host?.username,
+                        hostedByOtherAddress = host?.address,
+                        syncIntervalMinutes = link.syncIntervalMinutes,
+                    )
+                }
+            }
+            dispatch_async(dispatch_get_main_queue()) { onDone(badges) }
+        }
+    }
 
     override fun saveServer(server: ServerConfig): String? =
         runCatching { store.save(server) }.exceptionOrNull()?.let { it.message ?: "Could not save the server." }

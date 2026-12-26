@@ -23,6 +23,8 @@ class MainActivity : ComponentActivity() {
     /** Incremented each time a notification asks to open the Installations screen. */
     private val openInstallationsRequest = mutableIntStateOf(0)
     private val openInstallationsJobId = mutableStateOf<String?>(null)
+    /** One-time Discord OAuth exchange code delivered via `tmlhoster://auth/callback?code=...`. */
+    private val pendingSyncAuthCode = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +42,8 @@ class MainActivity : ComponentActivity() {
                     },
                     openInstallationsRequest = openInstallationsRequest.intValue,
                     openInstallationsJobId = openInstallationsJobId.value,
+                    pendingSyncAuthCode = pendingSyncAuthCode.value,
+                    onConsumeSyncAuthCode = { pendingSyncAuthCode.value = null },
                 )
             }
         }
@@ -61,7 +65,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action != ACTION_OPEN_INSTALLATIONS) return
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data
+            if (uri != null && uri.scheme == "tmlhoster" && uri.host == "auth" && uri.path == "/callback") {
+                val code = uri.getQueryParameter("code")?.trim()?.takeIf { it.isNotEmpty() }
+                if (code != null) {
+                    pendingSyncAuthCode.value = code
+                    intent.data = null
+                }
+                return
+            }
+        }
+        if (intent.action != ACTION_OPEN_INSTALLATIONS) return
         // Every install notification names its job, so its details open (Resume included).
         openInstallationsJobId.value = intent.getStringExtra(EXTRA_JOB_ID) ?: intent.getStringExtra(EXTRA_RESUME_JOB_ID)
         intent.getStringExtra(EXTRA_RESUME_JOB_ID)?.let { jobId ->

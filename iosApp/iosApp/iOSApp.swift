@@ -30,7 +30,11 @@ struct iOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ComposeView().ignoresSafeArea()
+            ComposeView()
+                .ignoresSafeArea()
+                .onOpenURL { url in
+                    MainViewControllerKt.handleIncomingUrl(url: url.absoluteString)
+                }
         }
     }
 }

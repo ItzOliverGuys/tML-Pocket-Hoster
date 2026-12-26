@@ -16,6 +16,7 @@ import com.tml.pockethoster.linux.FrpLogParser
 import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
 import com.tml.pockethoster.linux.isSessionLost
 import kotlin.concurrent.AtomicInt
+import kotlin.concurrent.AtomicReference
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
@@ -38,12 +39,16 @@ import platform.posix.usleep
  */
 class IosFrpTunnel(private val paths: DarwinPaths) {
     private val generation = AtomicInt(0)
+    private val _liveAddress = AtomicReference<String?>(null)
 
     val isAvailable: Boolean get() = tph_frpc_available() == 1
     val version: String get() = tph_frpc_call_version()?.toKString().orEmpty()
 
     /** True while frpc runs. */
     val isRunning: Boolean get() = tph_frpc_call_state() == 1
+
+    /** Public `host:port` once frpc reports proxy startup, or null while disconnected. */
+    val livePublicAddress: String? get() = _liveAddress.value
 
     /** Starts the tunnel for [server]; [line] gets console lines (text, isError). Returns why it failed, or null. */
     fun start(server: ServerConfig, line: (String, Boolean) -> Unit): String? {
@@ -67,6 +72,7 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
 
     fun stop() {
         generation.addAndGet(1)
+        _liveAddress.value = null
         tph_frpc_call_stop()
     }
 
@@ -111,8 +117,11 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
                 }
                 if (event is FrpLogEvent.LoggedIn) loggedIn = true
                 when (event) {
-                    is FrpLogEvent.ProxyStarted ->
-                        line("Relay: public address ${FreeFrpRelay.HOST}:$port is live (frp proxy ${FrpcConfigText.proxyName(server, port)} → 127.0.0.1:$port)", false)
+                    is FrpLogEvent.ProxyStarted -> {
+                        val addr = "${FreeFrpRelay.HOST}:$port"
+                        _liveAddress.value = addr
+                        line("Relay: public address $addr is live (frp proxy ${FrpcConfigText.proxyName(server, port)} → 127.0.0.1:$port)", false)
+                    }
                     is FrpLogEvent.Error -> line("Relay: ${event.detail}", true)
                     is FrpLogEvent.SessionTrouble -> line("Relay: ${event.detail}", true)
                     is FrpLogEvent.LocalServiceUnreachable -> line("Relay: ${event.detail}", true)
