@@ -96,21 +96,17 @@ namespace PocketHosterAwgBridge
 
         private void LoadAwgWorldAndPopulateGenVars(string awgWldPath)
         {
-            string originalWorldPath = Main.worldPathName;
             WorldFileData originalFileData = Main.ActiveWorldFileData;
 
             try
             {
-                Main.worldPathName = awgWldPath;
                 WorldFileData meta = WorldFile.GetAllMetadata(awgWldPath, false);
-                if (meta != null)
-                    Main.ActiveWorldFileData = meta;
+                Main.ActiveWorldFileData = meta ?? new WorldFileData(awgWldPath, false);
 
                 InvokeLoadWorld();
             }
             finally
             {
-                Main.worldPathName = originalWorldPath;
                 if (originalFileData != null)
                 {
                     originalFileData.Name = Main.worldName;
