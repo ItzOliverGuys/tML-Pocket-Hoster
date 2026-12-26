@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import com.tml.pockethoster.R
@@ -109,6 +110,7 @@ import com.tml.pockethoster.sync.ServerSyncCoordinator
 import com.tml.pockethoster.sync.ServerSyncLink
 import com.tml.pockethoster.sync.SyncApiClient
 import com.tml.pockethoster.sync.SyncApiException
+import com.tml.pockethoster.sync.SyncAuthConfig
 import com.tml.pockethoster.sync.SyncExpiryWarning
 import com.tml.pockethoster.sync.SyncGroup
 import com.tml.pockethoster.sync.SyncSession
@@ -136,6 +138,8 @@ fun CloudSyncScreen(
     onOpenServerSync: (ServerConfig) -> Unit,
     onStartServer: (ServerConfig) -> Unit,
     onBack: () -> Unit,
+    pendingAuthCode: String? = null,
+    onConsumeAuthCode: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -159,6 +163,11 @@ fun CloudSyncScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var authConfig by remember { mutableStateOf(SyncAuthConfig()) }
+    var authConfigVersion by remember { mutableStateOf(0) }
+    var showPasswordLogin by remember { mutableStateOf(false) }
+    var showManualCodeBox by remember { mutableStateOf(false) }
+    var manualLoginCode by remember { mutableStateOf("") }
 
     var showShareDialog by remember { mutableStateOf(false) }
     var showJoinDialog by remember { mutableStateOf(false) }
@@ -208,6 +217,38 @@ fun CloudSyncScreen(
 
     LaunchedEffect(Unit) {
         if (session != null) refreshAll()
+    }
+
+    LaunchedEffect(session, authConfigVersion) {
+        if (session == null) {
+            val loaded = withContext(Dispatchers.IO) { runCatching { api.getAuthConfig() }.getOrNull() }
+            if (loaded != null) {
+                authConfig = loaded
+                if (!loaded.passwordRegisterEnabled) isRegisterMode = false
+            }
+        }
+    }
+
+    LaunchedEffect(pendingAuthCode) {
+        val code = pendingAuthCode?.trim()?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        onConsumeAuthCode()
+        busy = true
+        busyLabel = "Completing Discord sign-in…"
+        setBanner(null)
+        runCatching {
+            withContext(Dispatchers.IO) { api.exchangeDiscordCode(code) }
+        }.onSuccess { signedIn ->
+            session = signedIn
+            manualLoginCode = ""
+            showManualCodeBox = false
+            setBanner("Signed in as @${signedIn.user.username}")
+            onSyncStateChanged()
+            refreshAll()
+        }.onFailure { err ->
+            setBanner(err.message ?: "Discord sign-in failed", isError = true)
+            busy = false
+            busyLabel = null
+        }
     }
 
     BackHandler { onBack() }
@@ -342,74 +383,181 @@ fun CloudSyncScreen(
 
                     item(key = "auth-card") {
                         SyncCard {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = !isRegisterMode,
-                                    onClick = { if (!busy) { isRegisterMode = false; setBanner(null) } },
-                                    label = { Text("Sign In") },
-                                )
-                                FilterChip(
-                                    selected = isRegisterMode,
-                                    onClick = { if (!busy) { isRegisterMode = true; setBanner(null) } },
-                                    label = { Text("Create Account") },
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                label = { Text("Username (3+ chars)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text("Password (min 8 chars)") },
-                                singleLine = true,
-                                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                                trailingIcon = {
-                                    IconButton(onClick = { showPassword = !showPassword }) {
-                                        Icon(
-                                            imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                            contentDescription = if (showPassword) "Hide password" else "Show password",
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Button(
-                                onClick = {
-                                    val register = isRegisterMode
-                                    val user = username.trim()
-                                    val secret = password
-                                    busy = true
-                                    scope.launch {
-                                        busyLabel = if (register) "Creating account…" else "Signing in…"
+                            if (authConfig.discordEnabled) {
+                                Button(
+                                    onClick = {
                                         setBanner(null)
+                                        val url = api.discordStartUrl(client = "android")
                                         runCatching {
-                                            withContext(Dispatchers.IO) {
-                                                if (register) api.register(user, secret) else api.login(user, secret)
-                                            }
-                                        }.onSuccess { signedIn ->
-                                            session = signedIn
-                                            password = ""
-                                            showPassword = false
-                                            onSyncStateChanged()
-                                            refreshAll()
-                                        }.onFailure { err ->
-                                            setBanner(err.message ?: "Authentication failed", isError = true)
-                                            busy = false
-                                            busyLabel = null
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            showManualCodeBox = true
+                                        }.onFailure {
+                                            setBanner("Could not open browser for Discord sign-in", isError = true)
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Sign in with Discord")
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val ageNote = if (authConfig.minDiscordAccountAgeDays > 0) {
+                                    "${authConfig.minDiscordAccountAgeDays}+ day Discord account"
+                                } else {
+                                    "1 account per Discord"
+                                }
+                                val guildNote = if (authConfig.requireGuild) " · TMLP server member" else ""
+                                Text(
+                                    text = "Verified via Discord ($ageNote$guildNote) to prevent spam & storage abuse.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    TextButton(
+                                        onClick = { showManualCodeBox = !showManualCodeBox },
+                                        enabled = !busy,
+                                    ) {
+                                        Text(if (showManualCodeBox) "Hide Sign-In Code" else "Paste Sign-In Code")
+                                    }
+                                    if (authConfig.passwordLoginEnabled) {
+                                        TextButton(
+                                            onClick = {
+                                                showPasswordLogin = !showPasswordLogin
+                                                if (!authConfig.passwordRegisterEnabled) isRegisterMode = false
+                                            },
+                                            enabled = !busy,
+                                        ) {
+                                            Text(if (showPasswordLogin) "Hide Password" else "Existing Password")
                                         }
                                     }
-                                },
-                                enabled = !busy && username.trim().length >= 3 && password.length >= 8,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(if (isRegisterMode) "Create Free Account" else "Sign In")
+                                }
+
+                                if (showManualCodeBox) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    OutlinedTextField(
+                                        value = manualLoginCode,
+                                        onValueChange = { manualLoginCode = it },
+                                        label = { Text("One-time Discord Sign-In Code") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedButton(
+                                        onClick = {
+                                            val code = manualLoginCode.trim()
+                                            busy = true
+                                            scope.launch {
+                                                busyLabel = "Completing Discord sign-in…"
+                                                setBanner(null)
+                                                runCatching {
+                                                    withContext(Dispatchers.IO) { api.exchangeDiscordCode(code) }
+                                                }.onSuccess { signedIn ->
+                                                    session = signedIn
+                                                    manualLoginCode = ""
+                                                    showManualCodeBox = false
+                                                    onSyncStateChanged()
+                                                    refreshAll()
+                                                }.onFailure { err ->
+                                                    setBanner(err.message ?: "Invalid or expired sign-in code", isError = true)
+                                                    busy = false
+                                                    busyLabel = null
+                                                }
+                                            }
+                                        },
+                                        enabled = !busy && manualLoginCode.trim().isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Complete Discord Sign-In")
+                                    }
+                                }
+                            }
+
+                            val renderPasswordForm =
+                                (!authConfig.discordEnabled || showPasswordLogin) &&
+                                    (authConfig.passwordLoginEnabled || authConfig.passwordRegisterEnabled)
+
+                            if (renderPasswordForm) {
+                                if (authConfig.discordEnabled) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                }
+                                if (authConfig.passwordRegisterEnabled) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = !isRegisterMode,
+                                            onClick = { if (!busy) { isRegisterMode = false; setBanner(null) } },
+                                            label = { Text("Sign In") },
+                                        )
+                                        FilterChip(
+                                            selected = isRegisterMode,
+                                            onClick = { if (!busy) { isRegisterMode = true; setBanner(null) } },
+                                            label = { Text("Create Account") },
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                }
+                                OutlinedTextField(
+                                    value = username,
+                                    onValueChange = { username = it },
+                                    label = { Text("Username (3+ chars)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    label = { Text("Password (min 8 chars)") },
+                                    singleLine = true,
+                                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                    trailingIcon = {
+                                        IconButton(onClick = { showPassword = !showPassword }) {
+                                            Icon(
+                                                imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                contentDescription = if (showPassword) "Hide password" else "Show password",
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Button(
+                                    onClick = {
+                                        val register = isRegisterMode && authConfig.passwordRegisterEnabled
+                                        val user = username.trim()
+                                        val secret = password
+                                        busy = true
+                                        scope.launch {
+                                            busyLabel = if (register) "Creating account…" else "Signing in…"
+                                            setBanner(null)
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    if (register) api.register(user, secret) else api.login(user, secret)
+                                                }
+                                            }.onSuccess { signedIn ->
+                                                session = signedIn
+                                                password = ""
+                                                showPassword = false
+                                                onSyncStateChanged()
+                                                refreshAll()
+                                            }.onFailure { err ->
+                                                setBanner(err.message ?: "Authentication failed", isError = true)
+                                                busy = false
+                                                busyLabel = null
+                                            }
+                                        }
+                                    },
+                                    enabled = !busy && username.trim().length >= 3 && password.length >= 8,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(if (isRegisterMode && authConfig.passwordRegisterEnabled) "Create Free Account" else "Sign In")
+                                }
                             }
                         }
                     }
@@ -653,6 +801,7 @@ fun CloudSyncScreen(
                                 OutlinedButton(
                                     onClick = {
                                         serverUrl = store.setServerUrl(serverUrl)
+                                        authConfigVersion += 1
                                         Toast.makeText(context, "Saved sync URL", Toast.LENGTH_SHORT).show()
                                     },
                                     enabled = !busy,
@@ -660,6 +809,7 @@ fun CloudSyncScreen(
                                 TextButton(
                                     onClick = {
                                         serverUrl = store.setServerUrl(DEFAULT_SYNC_SERVER_URL)
+                                        authConfigVersion += 1
                                         Toast.makeText(context, "Reset to default", Toast.LENGTH_SHORT).show()
                                     },
                                     enabled = !busy && serverUrl != DEFAULT_SYNC_SERVER_URL,

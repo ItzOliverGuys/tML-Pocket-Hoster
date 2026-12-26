@@ -123,6 +123,9 @@ fun MainScreen(
     openInstallationsRequest: Int = 0,
     /** The job whose notification was tapped; its details open in Installations. */
     openInstallationsJobId: String? = null,
+    /** One-time Discord OAuth exchange code from `tmlhoster://auth/callback?code=...`. */
+    pendingSyncAuthCode: String? = null,
+    onConsumeSyncAuthCode: () -> Unit = {},
 ) {
     val context = LocalContext.current.applicationContext
     val repository = remember(context) {
@@ -428,6 +431,10 @@ fun MainScreen(
 
     LaunchedEffect(openInstallationsRequest) {
         if (openInstallationsRequest > 0) showInstallations = true
+    }
+
+    LaunchedEffect(pendingSyncAuthCode) {
+        if (!pendingSyncAuthCode.isNullOrBlank()) showCloudSync = true
     }
 
     LaunchedEffect(repository) {
@@ -781,6 +788,8 @@ fun MainScreen(
                         },
                         onStartServer = { server -> closeShared(); requestStartServer(server) },
                         onBack = closeShared,
+                        pendingAuthCode = pendingSyncAuthCode,
+                        onConsumeAuthCode = onConsumeSyncAuthCode,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

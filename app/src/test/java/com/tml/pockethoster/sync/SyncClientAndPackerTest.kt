@@ -279,6 +279,74 @@ class SyncClientAndPackerTest {
         body = json.toString().toByteArray(Charsets.UTF_8),
     )
 
+    @Test
+    fun apiClientReadsAuthConfigFallsBackOn404AndExchangesDiscordCode() {
+        var config404 = false
+        val server = MiniHttpServer { req ->
+            when {
+                req.path == "/auth/config" && req.method == "GET" && config404 -> jsonResponse(
+                    404,
+                    JSONObject().put("error", "Not found"),
+                )
+                req.path == "/auth/config" && req.method == "GET" -> jsonResponse(
+                    200,
+                    JSONObject()
+                        .put("discordEnabled", true)
+                        .put("passwordRegisterEnabled", false)
+                        .put("passwordLoginEnabled", true)
+                        .put("requireGuild", true)
+                        .put("guildInviteUrl", "https://discord.gg/tmlp")
+                        .put("minDiscordAccountAgeDays", 14)
+                        .put("limits", JSONObject().put("allowCustomModUploads", false)),
+                )
+                req.path == "/auth/discord/exchange" && req.method == "POST" -> {
+                    val payload = JSONObject(String(req.body, Charsets.UTF_8))
+                    assertEquals("one-time-code-xyz", payload.getString("code"))
+                    jsonResponse(
+                        200,
+                        JSONObject()
+                            .put("user", JSONObject().put("id", "u-dc").put("username", "gurt_dc"))
+                            .put("accessToken", "dc-acc")
+                            .put("refreshToken", "dc-ref"),
+                    )
+                }
+                else -> jsonResponse(404, JSONObject().put("error", "not found"))
+            }
+        }
+        server.use {
+            val store = SyncStore(tmp.newFolder("discord-auth"))
+            store.setServerUrl("http://127.0.0.1:${server.port}")
+            val api = SyncApiClient(store)
+
+            val cfg = api.getAuthConfig()
+            assertTrue(cfg.discordEnabled)
+            assertFalse(cfg.passwordRegisterEnabled)
+            assertTrue(cfg.passwordLoginEnabled)
+            assertTrue(cfg.requireGuild)
+            assertEquals("https://discord.gg/tmlp", cfg.guildInviteUrl)
+            assertEquals(14, cfg.minDiscordAccountAgeDays)
+            assertFalse(cfg.allowCustomModUploads)
+
+            assertEquals(
+                "http://127.0.0.1:${server.port}/auth/discord/start?client=android",
+                api.discordStartUrl("android"),
+            )
+            assertEquals(
+                "http://127.0.0.1:${server.port}/auth/discord/start?client=desktop&port=45123",
+                api.discordStartUrl("desktop", 45123),
+            )
+
+            val session = api.exchangeDiscordCode(" one-time-code-xyz ")
+            assertEquals("gurt_dc", session.user.username)
+            assertEquals("dc-acc", store.loadSession()?.accessToken)
+
+            config404 = true
+            val fallback = api.getAuthConfig()
+            assertFalse(fallback.discordEnabled)
+            assertTrue(fallback.passwordRegisterEnabled)
+        }
+    }
+
     private class MiniHttpServer(private val handler: (MiniRequest) -> MiniResponse) : AutoCloseable {
         private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         private val pool = Executors.newCachedThreadPool { r -> Thread(r, "sync-test-http").apply { isDaemon = true } }

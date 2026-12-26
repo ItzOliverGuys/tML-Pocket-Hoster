@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,9 +75,15 @@ import com.tml.pockethoster.ui.app.PixelSectionLabel
 import com.tml.pockethoster.ui.app.WorldBannerCard
 import com.tml.pockethoster.ui.app.WorldCoverId
 import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import java.awt.Desktop
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.net.URLDecoder
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -113,6 +120,30 @@ fun DesktopCloudSyncTab(
     var authRegisterMode by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var authConfig by remember { mutableStateOf(SyncAuthConfig()) }
+    var showPasswordLogin by remember { mutableStateOf(false) }
+    var showManualCodeBox by remember { mutableStateOf(false) }
+    var manualLoginCode by remember { mutableStateOf("") }
+    var discordLoginJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { discordLoginJob?.cancel() }
+    }
+
+    LaunchedEffect(session, serverUrl) {
+        if (session == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    store.setServerUrl(serverUrl)
+                    api.getAuthConfig()
+                }.getOrNull()
+            }
+            if (loaded != null) {
+                authConfig = loaded
+                if (!loaded.passwordRegisterEnabled) authRegisterMode = false
+            }
+        }
+    }
 
     var showCreateGroup by remember { mutableStateOf(false) }
     var showJoinGroup by remember { mutableStateOf(false) }
@@ -318,10 +349,6 @@ fun DesktopCloudSyncTab(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text("Sign In") })
-                                FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text("Create Account") })
-                            }
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
@@ -329,49 +356,164 @@ fun DesktopCloudSyncTab(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                label = { Text("Username") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text("Password") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        busyMessage = if (authRegisterMode) "Creating account…" else "Signing in…"
-                                        errorMessage = null
-                                        val res = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                store.setServerUrl(serverUrl)
-                                                if (authRegisterMode) api.register(username.trim(), password)
-                                                else api.login(username.trim(), password)
+
+                            if (authConfig.discordEnabled) {
+                                Button(
+                                    onClick = {
+                                        discordLoginJob?.cancel()
+                                        discordLoginJob = scope.launch {
+                                            busyMessage = "Waiting for Discord sign-in in your browser…"
+                                            errorMessage = null
+                                            statusMessage = null
+                                            val res = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    store.setServerUrl(serverUrl)
+                                                    val code = awaitDesktopDiscordCallback { port ->
+                                                        val url = api.discordStartUrl(client = "desktop", desktopPort = port)
+                                                        openExternalBrowser(url)
+                                                    }
+                                                    api.exchangeDiscordCode(code)
+                                                }
+                                            }
+                                            busyMessage = null
+                                            res.onSuccess {
+                                                session = it
+                                                manualLoginCode = ""
+                                                showManualCodeBox = false
+                                                statusMessage = "Signed in as @${it.user.username}."
+                                                refreshTick++
+                                                onServersChanged()
+                                            }.onFailure { err ->
+                                                if (err !is kotlinx.coroutines.CancellationException) {
+                                                    errorMessage = err.message ?: "Discord sign-in failed."
+                                                    showManualCodeBox = true
+                                                }
                                             }
                                         }
-                                        busyMessage = null
-                                        res.onSuccess {
-                                            session = it
-                                            password = ""
-                                            statusMessage = "Signed in as @${it.user.username}."
-                                            refreshTick++
-                                            onServersChanged()
-                                        }.onFailure {
-                                            errorMessage = it.message ?: "Authentication failed."
+                                    },
+                                    enabled = busyMessage == null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Sign in with Discord")
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { showManualCodeBox = !showManualCodeBox }) {
+                                        Text(if (showManualCodeBox) "Hide Sign-In Code" else "Paste Sign-In Code")
+                                    }
+                                    if (authConfig.passwordLoginEnabled) {
+                                        TextButton(onClick = {
+                                            showPasswordLogin = !showPasswordLogin
+                                            if (!authConfig.passwordRegisterEnabled) authRegisterMode = false
+                                        }) {
+                                            Text(if (showPasswordLogin) "Hide Password" else "Existing Password")
                                         }
                                     }
-                                },
-                                enabled = username.isNotBlank() && password.length >= 6 && busyMessage == null,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(if (authRegisterMode) "Register & Sign In" else "Sign In")
+                                    if (discordLoginJob?.isActive == true) {
+                                        TextButton(onClick = {
+                                            discordLoginJob?.cancel()
+                                            busyMessage = null
+                                        }) { Text("Cancel") }
+                                    }
+                                }
+                                if (showManualCodeBox) {
+                                    OutlinedTextField(
+                                        value = manualLoginCode,
+                                        onValueChange = { manualLoginCode = it },
+                                        label = { Text("One-time Discord Sign-In Code") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                busyMessage = "Completing Discord sign-in…"
+                                                errorMessage = null
+                                                val res = withContext(Dispatchers.IO) {
+                                                    runCatching {
+                                                        store.setServerUrl(serverUrl)
+                                                        api.exchangeDiscordCode(manualLoginCode.trim())
+                                                    }
+                                                }
+                                                busyMessage = null
+                                                res.onSuccess {
+                                                    session = it
+                                                    manualLoginCode = ""
+                                                    showManualCodeBox = false
+                                                    statusMessage = "Signed in as @${it.user.username}."
+                                                    refreshTick++
+                                                    onServersChanged()
+                                                }.onFailure {
+                                                    errorMessage = it.message ?: "Invalid or expired sign-in code."
+                                                }
+                                            }
+                                        },
+                                        enabled = manualLoginCode.isNotBlank() && busyMessage == null,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Complete Discord Sign-In")
+                                    }
+                                }
+                            }
+
+                            val renderPasswordForm =
+                                (!authConfig.discordEnabled || showPasswordLogin) &&
+                                    (authConfig.passwordLoginEnabled || authConfig.passwordRegisterEnabled)
+
+                            if (renderPasswordForm) {
+                                if (authConfig.discordEnabled) {
+                                    HorizontalDivider()
+                                }
+                                if (authConfig.passwordRegisterEnabled) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text("Sign In") })
+                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text("Create Account") })
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = username,
+                                    onValueChange = { username = it },
+                                    label = { Text("Username") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                OutlinedTextField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    label = { Text("Password") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            val register = authRegisterMode && authConfig.passwordRegisterEnabled
+                                            busyMessage = if (register) "Creating account…" else "Signing in…"
+                                            errorMessage = null
+                                            val res = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    store.setServerUrl(serverUrl)
+                                                    if (register) api.register(username.trim(), password)
+                                                    else api.login(username.trim(), password)
+                                                }
+                                            }
+                                            busyMessage = null
+                                            res.onSuccess {
+                                                session = it
+                                                password = ""
+                                                statusMessage = "Signed in as @${it.user.username}."
+                                                refreshTick++
+                                                onServersChanged()
+                                            }.onFailure {
+                                                errorMessage = it.message ?: "Authentication failed."
+                                            }
+                                        }
+                                    },
+                                    enabled = username.isNotBlank() && password.length >= 6 && busyMessage == null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) "Register & Sign In" else "Sign In")
+                                }
                             }
                         }
                     }
@@ -792,3 +934,75 @@ fun DesktopCloudSyncTab(
         )
     }
 }
+
+private fun openExternalBrowser(url: String) {
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+        Desktop.getDesktop().browse(URI(url))
+        return
+    }
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    val cmd = when {
+        os.contains("win") -> listOf("rundll32", "url.dll,FileProtocolHandler", url)
+        os.contains("mac") -> listOf("open", url)
+        else -> listOf("xdg-open", url)
+    }
+    ProcessBuilder(cmd).start()
+}
+
+private suspend fun awaitDesktopDiscordCallback(onOpenBrowser: (Int) -> Unit): String =
+    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+        val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).apply {
+            soTimeout = 180_000
+        }
+        cont.invokeOnCancellation { runCatching { server.close() } }
+        val worker = Thread({
+            try {
+                server.use { srv ->
+                    onOpenBrowser(srv.localPort)
+                    while (!srv.isClosed) {
+                        val client = srv.accept()
+                        client.use { sock ->
+                            sock.soTimeout = 5_000
+                            val reqLine = sock.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine().orEmpty()
+                            val path = reqLine.split(' ').getOrNull(1).orEmpty()
+                            val query = path.substringAfter('?', "")
+                            val code = query.split('&')
+                                .mapNotNull { kv ->
+                                    val idx = kv.indexOf('=')
+                                    if (idx <= 0) null else kv.substring(0, idx) to kv.substring(idx + 1)
+                                }
+                                .firstOrNull { it.first == "code" }
+                                ?.second
+                                ?.let { URLDecoder.decode(it, "UTF-8").trim() }
+                                ?.takeIf { it.isNotEmpty() }
+
+                            val ok = path.startsWith("/callback") && code != null
+                            val html = if (ok) {
+                                "<!doctype html><html><body style='font-family:sans-serif;background:#0d1016;color:#eef2f7;padding:40px;text-align:center'><h2>Signed in to tML Pocket Hoster!</h2><p>You can close this browser tab and return to the app.</p></body></html>"
+                            } else {
+                                "<!doctype html><html><body>Not found</body></html>"
+                            }
+                            val bodyBytes = html.toByteArray(Charsets.UTF_8)
+                            val status = if (ok) "200 OK" else "404 Not Found"
+                            val resp = "HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bodyBytes.size}\r\nConnection: close\r\n\r\n"
+                            sock.getOutputStream().apply {
+                                write(resp.toByteArray(Charsets.US_ASCII))
+                                write(bodyBytes)
+                                flush()
+                            }
+                            if (ok && code != null) {
+                                if (cont.isActive) cont.resumeWith(Result.success(code))
+                                return@use
+                            }
+                        }
+                        if (!cont.isActive) break
+                    }
+                }
+            } catch (err: Throwable) {
+                if (cont.isActive) {
+                    cont.resumeWith(Result.failure(IllegalStateException("Discord sign-in timed out or failed (${err.message}). You can paste the code manually instead.")))
+                }
+            }
+        }, "discord-oauth-loopback").apply { isDaemon = true }
+        worker.start()
+    }
