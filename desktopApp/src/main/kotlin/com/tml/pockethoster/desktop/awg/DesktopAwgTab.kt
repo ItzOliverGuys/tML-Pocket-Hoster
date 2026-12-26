@@ -451,7 +451,7 @@ fun DesktopAwgTab(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             servers.forEach { srv ->
                                 val hasWld = remember(srv.id, previewRevision) { platform.worldFileExists(srv) }
-                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else srv.version}${if (hasWld) " (has .wld)" else ""}"
+                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else (srv.version ?: "Terraria")}${if (hasWld) " (has .wld)" else ""}"
                                 FilterChip(
                                     selected = srv.id == selectedServerId,
                                     onClick = { selectedServerId = srv.id },
@@ -465,7 +465,7 @@ fun DesktopAwgTab(
                             if (effectiveTrack != recommendedTrack) {
                                 AwgNoticeBanner(
                                     isWarning = true,
-                                    text = "Version mismatch: ${selectedServer.name} runs ${if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version}"}. Recommended track is ${recommendedTrack.shortLabel}.",
+                                    text = "Version mismatch: ${selectedServer.name} runs ${if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version ?: ""}".trim()}. Recommended track is ${recommendedTrack.shortLabel}.",
                                 )
                             }
                             if (activeRunningServerId == selectedServer.id) {

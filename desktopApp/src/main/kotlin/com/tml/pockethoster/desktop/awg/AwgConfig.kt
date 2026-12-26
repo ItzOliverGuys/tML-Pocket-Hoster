@@ -46,7 +46,7 @@ enum class AwgReleaseTrack(
     companion object {
         fun recommendedFor(server: ServerConfig): AwgReleaseTrack {
             if (server.software == ServerSoftware.TMODLOADER) return V1_6_1
-            val v = server.version.trim()
+            val v = server.version.orEmpty().trim()
             return if (v.startsWith("1.4.5") || v.startsWith("1.5")) V2_2_0 else V1_6_1
         }
     }
