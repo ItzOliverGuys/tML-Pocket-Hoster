@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.rememberScrollState
@@ -123,6 +124,7 @@ internal fun ProfileTab(
     appearance: AppAppearanceConfig,
     onAppearanceChange: (AppAppearanceConfig) -> Unit,
     onOpenCloudSync: (() -> Unit)? = null,
+    onOpenWorldGen: (() -> Unit)? = null,
 ) {
     val wide = LocalIsWideLayout.current
     val pixel = appearance.style == AppThemeStyle.PIXEL
@@ -227,6 +229,19 @@ internal fun ProfileTab(
                         title = stringResource(Res.string.otab_shared_servers_cloud_sync),
                         subtitle = stringResource(Res.string.otab_friend_hosting_automatic_world_sync_and),
                         onClick = onOpenCloudSync,
+                    )
+                }
+            }
+            if (onOpenWorldGen != null) {
+                item {
+                    ListRow(
+                        leading = {
+                            if (pixel) PixelIcon(Res.drawable.pixel_isle, Modifier.size(24.dp))
+                            else Icon(Icons.Outlined.Terrain, null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        title = "Terra AWG World Generator",
+                        subtitle = "Fast native C++ alternative worldgen with presets & map previews",
+                        onClick = onOpenWorldGen,
                     )
                 }
             }

@@ -74,6 +74,13 @@ class DesktopPaths(
     val appearanceFile: File get() = File(rootDir, "appearance.properties")
     val worldCoversFile: File get() = File(rootDir, "world-covers.properties")
     val updatesDir: File get() = File(rootDir, "updates")
+    val awgDir: File get() = File(runtimesDir, "terra-awg")
+    val awgPreviewsDir: File get() = File(runDir, "awg-previews")
+
+    fun awgTrackDir(version: String): File = File(awgDir, version)
+    fun awgRunDir(runId: String): File = File(runDir, "awg-$runId")
+    fun awgPreviewFile(serverId: String): File = File(awgPreviewsDir, "$serverId.png")
+    fun awgLastIniFile(serverId: String): File = File(awgPreviewsDir, "$serverId-terra-awg.ini")
 
     fun serverDir(serverId: String): File = File(serversDir, serverId)
     fun saveDataDir(serverId: String): File = File(serverDir(serverId), ServerStorageLayout.SAVE_DATA_DIR_NAME)

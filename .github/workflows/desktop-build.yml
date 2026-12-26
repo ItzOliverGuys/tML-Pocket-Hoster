@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, feat/pc-port]
     paths:
+      - 'awg-bridge/**'
       - 'desktopApp/**'
       - 'shared/**'
       - 'sharedUi/**'
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'awg-bridge/**'
       - 'desktopApp/**'
       - 'shared/**'
       - 'sharedUi/**'
@@ -26,8 +28,8 @@ permissions:
   contents: write
 
 env:
-  PC_PKG_VERSION: 1.14.${{ github.run_number }}
-  PC_DISPLAY_VERSION: v0.14.5-b${{ github.run_number }}
+  PC_PKG_VERSION: 1.15.${{ github.run_number }}
+  PC_DISPLAY_VERSION: v0.15.1-awg-b${{ github.run_number }}
 
 jobs:
   test:
@@ -43,9 +45,33 @@ jobs:
       - name: Run shared desktopTest and desktopApp test
         run: ./gradlew :shared:desktopTest :desktopApp:test -PdesktopPackageVersion="${PC_PKG_VERSION}" -PdesktopDisplayVersion="${PC_DISPLAY_VERSION}" -PdesktopRepoSlug="${{ github.repository }}" --stacktrace
 
+  build-awg-bridge:
+    name: Build PocketHosterAwgBridge.tmod (Headless tModLoader)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Download tModLoader release & compile PocketHosterAwgBridge.tmod
+        run: |
+          mkdir -p /tmp/tml /tmp/tml-save/ModSources awg-bridge/publish
+          curl -fsSL -L "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip" -o /tmp/tModLoader.zip
+          unzip -q /tmp/tModLoader.zip -d /tmp/tml
+          cp -r awg-bridge/PocketHosterAwgBridge /tmp/tml-save/ModSources/PocketHosterAwgBridge
+          (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-save/ModSources/PocketHosterAwgBridge -tmlsavedirectory /tmp/tml-save)
+          cp /tmp/tml-save/Mods/PocketHosterAwgBridge.tmod awg-bridge/publish/PocketHosterAwgBridge.tmod
+          ls -lh awg-bridge/publish/PocketHosterAwgBridge.tmod
+      - name: Upload AWG bridge .tmod
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-bridge-tmod
+          path: awg-bridge/publish/PocketHosterAwgBridge.tmod
+
   build-windows:
     name: Build Windows x64 (.exe installer + portable zip)
-    needs: test
+    needs: [test, build-awg-bridge]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,6 +83,12 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Download PocketHosterAwgBridge.tmod
+        uses: actions/download-artifact@v5
+        with:
+          name: awg-bridge-tmod
+          path: awg-bridge/publish
 
       - name: Publish Workshop Bridge (.NET 8)
         shell: pwsh
@@ -92,7 +124,7 @@ jobs:
 
   build-linux:
     name: Build Linux x64 (.deb + portable tar.gz)
-    needs: test
+    needs: [test, build-awg-bridge]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -104,6 +136,12 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Download PocketHosterAwgBridge.tmod
+        uses: actions/download-artifact@v5
+        with:
+          name: awg-bridge-tmod
+          path: awg-bridge/publish
 
       - name: Install deb packaging dependencies
         run: sudo apt-get update && sudo apt-get install -y fakeroot binutils
@@ -162,8 +200,8 @@ jobs:
           NOTES=$(cat <<EOF
           Automated PC build **${PC_DISPLAY_VERSION}** (package \`${PC_PKG_VERSION}\`) from branch \`${GITHUB_REF_NAME}\` (commit \`${GITHUB_SHA:0:7}\`).
 
-          - **Windows (.exe):** Upgrades over existing installs in-place automatically (no manual uninstall needed).
-          - **Windows (portable .zip):** Extract and run without installing.
+          - **Terra AWG + Mod World Studio:** Customize base worlds (presets, custom dimensions, multipliers) and optionally inject selected tModLoader mods' WorldGen passes via bundled \`PocketHosterAwgBridge.tmod\`.
+          - **Windows (.exe):** Upgrades over existing installs in-place automatically.
           - **Linux (.deb / .tar.gz):** Debian/Ubuntu package and portable tarball.
           EOF
           )

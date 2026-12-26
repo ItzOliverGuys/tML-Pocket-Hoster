@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -129,6 +130,11 @@ fun PocketHosterApp(
         reloadServers: () -> Unit,
     ) -> Unit)? = null,
     pendingSyncAuthCode: String? = null,
+    worldGenTabContent: (@Composable (
+        servers: List<ServerConfig>,
+        reloadServers: () -> Unit,
+        activeRunningServerId: String?,
+    ) -> Unit)? = null,
 ) {
     var appearance by remember { mutableStateOf(initialAppearance) }
     val updateAppearance: (AppAppearanceConfig) -> Unit = { next ->
@@ -255,6 +261,7 @@ fun PocketHosterApp(
                                 if (state.addServer(server)) {
                                     state.showCreate = false
                                     state.showCloudSync = false
+                                    state.showWorldGen = false
                                     state.selectedTab = MainTab.Home
                                     state.createdNotice = server.id to server.name
                                 }
@@ -267,6 +274,7 @@ fun PocketHosterApp(
                             onAppearanceChange = updateAppearance,
                             modsTabContent = modsTabContent,
                             cloudSyncTabContent = cloudSyncTabContent,
+                            worldGenTabContent = worldGenTabContent,
                         )
                     }
                 }
@@ -277,6 +285,7 @@ fun PocketHosterApp(
                             state = state,
                             runStatus = runStatus,
                             hasCloudSync = cloudSyncTabContent != null,
+                            hasWorldGen = worldGenTabContent != null,
                         )
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -295,6 +304,7 @@ fun PocketHosterApp(
                             onAppearanceChange = updateAppearance,
                             modsTabContent = modsTabContent,
                             cloudSyncTabContent = cloudSyncTabContent,
+                            worldGenTabContent = worldGenTabContent,
                         )
                     }
                 }
@@ -317,6 +327,7 @@ fun PocketHosterApp(
                             state.missingDepsPrompt = null
                             state.consoleServerId = null
                             state.showCloudSync = false
+                            state.showWorldGen = false
                             state.selectedTab = MainTab.Mods
                         },
                         onStartAnyway = {
@@ -358,6 +369,7 @@ private fun DesktopSidebar(
     state: AppState,
     runStatus: ServerRunStatus,
     hasCloudSync: Boolean,
+    hasWorldGen: Boolean,
 ) {
     val focusManager = LocalFocusManager.current
     val appearance = LocalAppAppearance.current
@@ -373,6 +385,7 @@ private fun DesktopSidebar(
         state.consoleServerId = null
         state.showCreate = false
         state.showCloudSync = false
+        state.showWorldGen = false
         state.selectedTab = tab
     }
 
@@ -438,6 +451,7 @@ private fun DesktopSidebar(
                     state.showInstallations = false
                     state.consoleServerId = null
                     state.showCloudSync = false
+                    state.showWorldGen = false
                     state.showCreate = true
                 },
                 modifier = Modifier.fillMaxWidth().height(42.dp),
@@ -452,7 +466,7 @@ private fun DesktopSidebar(
             Spacer(Modifier.height(4.dp))
 
             MainTab.entries.forEach { tab ->
-                val selected = inPrimaryTab && !state.showCloudSync && state.selectedTab == tab
+                val selected = inPrimaryTab && !state.showCloudSync && !state.showWorldGen && state.selectedTab == tab
                 val pixelIconRes = if (pixel) {
                     when (tab) {
                         MainTab.Home -> Res.drawable.pixel_servers
@@ -492,7 +506,27 @@ private fun DesktopSidebar(
                         state.showInstallations = false
                         state.consoleServerId = null
                         state.showCreate = false
+                        state.showWorldGen = false
                         state.showCloudSync = true
+                    },
+                )
+            }
+
+            if (hasWorldGen) {
+                SidebarNavItem(
+                    icon = Icons.Outlined.Terrain,
+                    pixelIcon = if (pixel) Res.drawable.pixel_isle else null,
+                    label = "World Gen (AWG)",
+                    selected = inPrimaryTab && state.showWorldGen,
+                    badge = "AWG",
+                    onClick = {
+                        focusManager.clearFocus()
+                        state.editorFile = null
+                        state.showInstallations = false
+                        state.consoleServerId = null
+                        state.showCreate = false
+                        state.showCloudSync = false
+                        state.showWorldGen = true
                     },
                 )
             }
@@ -636,6 +670,7 @@ private fun MainTabsMobile(
     onAppearanceChange: (AppAppearanceConfig) -> Unit,
     modsTabContent: (@Composable (List<ServerConfig>, (String, List<String>) -> Unit, (String) -> Unit) -> Unit)?,
     cloudSyncTabContent: (@Composable (List<ServerConfig>, () -> Unit) -> Unit)?,
+    worldGenTabContent: (@Composable (List<ServerConfig>, () -> Unit, String?) -> Unit)?,
 ) {
     val focusManager = LocalFocusManager.current
     Scaffold(
@@ -643,9 +678,10 @@ private fun MainTabsMobile(
         containerColor = Color.Transparent,
         bottomBar = {
             val selectTab: (MainTab) -> Unit = { tab ->
-                if (tab != state.selectedTab || state.showCloudSync) {
+                if (tab != state.selectedTab || state.showCloudSync || state.showWorldGen) {
                     focusManager.clearFocus()
                     state.showCloudSync = false
+                    state.showWorldGen = false
                     state.selectedTab = tab
                 }
             }
@@ -678,6 +714,7 @@ private fun MainTabsMobile(
                 onAppearanceChange = onAppearanceChange,
                 modsTabContent = modsTabContent,
                 cloudSyncTabContent = cloudSyncTabContent,
+                worldGenTabContent = worldGenTabContent,
             )
         }
     }
@@ -691,9 +728,15 @@ private fun MainTabContent(
     onAppearanceChange: (AppAppearanceConfig) -> Unit,
     modsTabContent: (@Composable (List<ServerConfig>, (String, List<String>) -> Unit, (String) -> Unit) -> Unit)?,
     cloudSyncTabContent: (@Composable (List<ServerConfig>, () -> Unit) -> Unit)?,
+    worldGenTabContent: (@Composable (List<ServerConfig>, () -> Unit, String?) -> Unit)?,
 ) {
     if (state.showCloudSync && cloudSyncTabContent != null) {
         cloudSyncTabContent(state.servers.toList()) { state.reloadServers() }
+        return
+    }
+    if (state.showWorldGen && worldGenTabContent != null) {
+        val activeId = if (runStatus.state in ACTIVE_RUN_STATES) runStatus.activeServerId else null
+        worldGenTabContent(state.servers.toList(), { state.reloadServers() }, activeId)
         return
     }
     when (state.selectedTab) {
@@ -726,7 +769,12 @@ private fun MainTabContent(
             appearance = appearance,
             onAppearanceChange = onAppearanceChange,
             onOpenCloudSync = if (cloudSyncTabContent != null) {
-                { state.showCloudSync = true }
+                { state.showWorldGen = false; state.showCloudSync = true }
+            } else {
+                null
+            },
+            onOpenWorldGen = if (worldGenTabContent != null) {
+                { state.showCloudSync = false; state.showWorldGen = true }
             } else {
                 null
             },
@@ -757,6 +805,7 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
     var storageError by mutableStateOf<String?>(null)
     var selectedTab by mutableStateOf(MainTab.Home)
     var showCloudSync by mutableStateOf(false)
+    var showWorldGen by mutableStateOf(false)
     var showCreate by mutableStateOf(false)
     var showInstallations by mutableStateOf(false)
     var consoleServerId by mutableStateOf<String?>(null)
