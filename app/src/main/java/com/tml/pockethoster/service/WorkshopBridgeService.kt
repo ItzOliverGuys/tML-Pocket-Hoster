@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
@@ -88,15 +90,15 @@ class WorkshopBridgeService : Service() {
             val distro = LinuxSetup.DISTRO
             val environment = LinuxTools.environment(this, distro)
             (ProotRunner.availability(environment, LinuxTools.abis(), appAbi = LinuxTools.appAbi(this)) as? ProotAvailability.Unavailable)?.let {
-                throw IOException("${distro.displayName} is not ready: ${it.reason}")
+                throw IOException(AppStrings.get(R.string.workshop_distro_not_ready, distro.displayName, it.reason))
             }
             val targetArch = LinuxTools.targetArch(this) ?: com.tml.pockethoster.linux.GuestArch.ARM64
             val installed = ManifestStore(InstallLayout(filesDir)).loadAll().filter { File(filesDir, it.relativePath).isDirectory }
             val dotnet = LinuxTools.dotnet8(installed, targetArch)
-                ?: throw IOException(".NET 8 (${targetArch.dotnetRid}) is not installed. Install the Linux components to use Steam Workshop.")
+                ?: throw IOException(AppStrings.get(R.string.workshop_dotnet_missing, targetArch.dotnetRid))
             val bridgeDir = extractBundledWorkshopBridge()
             if (!File(bridgeDir, WorkshopBridgeLaunch.ENTRY_DLL).isFile) {
-                throw IOException("PocketHoster.Workshop.dll is not bundled in this build.")
+                throw IOException(AppStrings.get(R.string.workshop_dll_not_bundled))
             }
             val socketFile = File(socketPath)
             val invocation = WorkshopBridgeLaunch.build(
@@ -189,7 +191,7 @@ class WorkshopBridgeService : Service() {
             return targetDir
         } catch (err: Exception) {
             staging.deleteRecursively()
-            throw IOException("Steam Workshop bridge asset is missing in this APK: ${err.message}", err)
+            throw IOException(AppStrings.get(R.string.workshop_asset_missing, err.message), err)
         }
     }
 

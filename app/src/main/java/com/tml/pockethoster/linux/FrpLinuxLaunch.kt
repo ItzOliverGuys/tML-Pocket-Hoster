@@ -1,5 +1,7 @@
 package com.tml.pockethoster.linux
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.FrpcConfigText
 import com.tml.pockethoster.domain.ServerConfig
@@ -71,7 +73,7 @@ object FrpLinuxLaunch {
     /** The console line shown once frpc reports the proxy started. */
     fun startedLine(server: ServerConfig): String {
         val port = ServerPort.of(server)
-        return "Relay: frp proxy ${proxyName(server, port)} started on ${FreeFrpRelay.LABEL}:$port -> $LOCAL_IP:$port"
+        return AppStrings.get(R.string.frp_proxy_started, proxyName(server, port), FreeFrpRelay.LABEL, port, LOCAL_IP, port)
     }
 
     fun binds(frpcBinary: File, configDir: File): List<Bind> = listOf(
@@ -136,11 +138,11 @@ object FrpcVersion {
         val key = minorKey(frpc) ?: return null
         val newer = compare(frpc, frps) > 0
         return buildString {
-            append("frpc $frpc is ${if (newer) "newer" else "older"} than ${FreeFrpRelay.LABEL}'s frps $frps.")
+            append(AppStrings.get(if (newer) R.string.frpc_version_newer else R.string.frpc_version_older, frpc, FreeFrpRelay.LABEL, frps))
             if (newer && key.first == 0 && key.second >= WRITE_DEADLINE_MINOR) {
-                append(" frpc 0.72+ ends the whole relay session when one upload to the relay stalls for 10 s, which can leave a joining player waiting on tile data.")
+                append(AppStrings.get(R.string.frpc_write_deadline_note))
             }
-            append(" Install frpc $frps in Settings → Installations for the best match.")
+            append(AppStrings.get(R.string.frpc_install_match_note, frps))
         }
     }
 

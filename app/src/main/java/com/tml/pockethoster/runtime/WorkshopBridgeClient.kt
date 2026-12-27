@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import android.content.Intent
 import android.net.LocalSocket
@@ -107,12 +109,12 @@ object WorkshopBridgeClient {
         val app = context.applicationContext
         val env = LinuxTools.environment(app, LinuxSetup.DISTRO)
         (ProotRunner.availability(env, LinuxTools.abis(), appAbi = LinuxTools.appAbi(app)) as? ProotAvailability.Unavailable)?.let {
-            return "Steam Workshop runs in the Linux environment: ${it.reason}"
+            return AppStrings.get(R.string.workshop_needs_linux, it.reason)
         }
         val targetArch = LinuxTools.targetArch(app)
         val installed = ManifestStore(InstallLayout(app.filesDir)).loadAll().filter { File(app.filesDir, it.relativePath).isDirectory }
         if (LinuxTools.dotnet8(installed, targetArch) == null) {
-            return "Steam Workshop needs .NET 8 (${targetArch?.dotnetRid ?: "linux-arm"}). Install the Linux components first."
+            return AppStrings.get(R.string.workshop_needs_dotnet, targetArch?.dotnetRid ?: "linux-arm")
         }
         return null
     }
@@ -191,7 +193,7 @@ object WorkshopBridgeClient {
         }
 
         if (!isBridgeBundled(appCtx)) {
-            throw IOException("Steam Workshop bridge is not bundled in this debug build.")
+            throw IOException(AppStrings.get(R.string.workshop_bridge_not_bundled_debug))
         }
 
         linuxUnavailableReason(appCtx)?.let { throw IOException(it) }
@@ -212,7 +214,7 @@ object WorkshopBridgeClient {
         val deadline = SystemClock.elapsedRealtime() + 60_000L
         while (SystemClock.elapsedRealtime() < deadline) {
             if (errorFile.isFile) {
-                val msg = errorFile.readText().trim().ifBlank { "Workshop bridge failed to start" }
+                val msg = errorFile.readText().trim().ifBlank { AppStrings.get(R.string.workshop_bridge_failed_start) }
                 errorFile.delete()
                 throw IOException(msg)
             }
@@ -224,8 +226,8 @@ object WorkshopBridgeClient {
             Thread.sleep(80L)
         }
         val logTail = readDiagnosticLogTail(appCtx)
-        val extra = if (logTail.isNotBlank()) "\n\nBridge log:\n$logTail" else ""
-        throw IOException("Timed out starting the Steam Workshop bridge.$extra")
+        val extra = if (logTail.isNotBlank()) AppStrings.get(R.string.workshop_bridge_log_header, logTail) else ""
+        throw IOException(AppStrings.get(R.string.workshop_bridge_timed_out, extra))
     }
 
     fun readDiagnosticLogTail(context: Context, maxLines: Int = 12): String = runCatching {
@@ -270,7 +272,7 @@ object WorkshopBridgeClient {
             val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
             while (true) {
                 val raw = reader.readLine()
-                    ?: throw IOException("Steam Workshop bridge closed the connection unexpectedly")
+                    ?: throw IOException(AppStrings.get(R.string.workshop_bridge_closed))
                 val obj = JSONObject(raw)
                 if (obj.optString("event") == "progress") {
                     onProgress(obj.optString("message"), obj.optInt("progress", -1))

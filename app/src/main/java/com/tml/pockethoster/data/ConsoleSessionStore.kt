@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.service.ConsoleLine
 import java.io.Closeable
 import java.io.File
@@ -24,8 +26,8 @@ data class ConsoleSessionMeta(
         val fmt = SimpleDateFormat("MMM d · HH:mm", Locale.US)
         val dateStr = fmt.format(Date(startedAtMillis))
         return when {
-            endedAtMillis == null -> "$dateStr · Live"
-            exitCode != null -> "$dateStr · exit $exitCode"
+            endedAtMillis == null -> AppStrings.get(R.string.console_session_live, dateStr)
+            exitCode != null -> AppStrings.get(R.string.console_session_exit, dateStr, exitCode)
             else -> dateStr
         }
     }
@@ -58,7 +60,7 @@ class ConsoleSessionStore(private val logsDir: File) {
                         id = LEGACY_SESSION_ID,
                         startedAtMillis = legacy.lastModified(),
                         endedAtMillis = legacy.lastModified(),
-                        statusSummary = "Previous log",
+                        statusSummary = AppStrings.get(R.string.console_session_previous_log),
                         lineCount = runCatching { legacy.readLines().size }.getOrDefault(0),
                     ),
                 )
@@ -114,7 +116,7 @@ class ConsoleSessionStore(private val logsDir: File) {
             startedAtMillis = startedAtMillis,
             endedAtMillis = null,
             exitCode = null,
-            statusSummary = "Running",
+            statusSummary = AppStrings.get(R.string.status_running),
             lineCount = 0,
         )
 
@@ -226,7 +228,7 @@ class ConsoleSessionStore(private val logsDir: File) {
         }
 
         override fun close() {
-            finish(exitCode = null, summary = "Ended")
+            finish(exitCode = null, summary = AppStrings.get(R.string.console_session_ended))
         }
     }
 

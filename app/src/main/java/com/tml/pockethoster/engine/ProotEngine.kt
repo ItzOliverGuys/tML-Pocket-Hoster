@@ -1,5 +1,7 @@
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.install.ComponentId
@@ -27,7 +29,7 @@ class ProotEngine(
     private val appContext = context.applicationContext
 
     override val kind: EngineKind = EngineKind.LINUX_PROOT
-    override val displayName: String = "Linux engine"
+    override val displayName: String get() = AppStrings.get(R.string.proot_engine_name)
 
     override fun availability(): EngineAvailability = LinuxTools.packageInstallAvailability(appContext).toEngineAvailability()
 
@@ -45,28 +47,28 @@ class ProotEngine(
         onResult: (EngineResult) -> Unit,
     ) {
         val component = ComponentId.fromId(request.componentId)
-            ?: return onResult(EngineResult.Failed("Unknown component ${request.componentId}"))
+            ?: return onResult(EngineResult.Failed(AppStrings.get(R.string.deng_unknown_component, request.componentId)))
         val entries = InstallationsController.catalog.value.entries
-            ?: return onResult(EngineResult.Failed("The component catalog is not loaded yet"))
+            ?: return onResult(EngineResult.Failed(AppStrings.get(R.string.proot_engine_catalog_not_loaded)))
         val artifact = entries.firstOrNull { it.component == component }?.artifacts?.firstOrNull { it.version == request.version }
-            ?: return onResult(EngineResult.Failed("${component.displayName} ${request.version} is not in the catalog"))
+            ?: return onResult(EngineResult.Failed(AppStrings.get(R.string.proot_engine_not_in_catalog, component.displayName, request.version)))
         InstallationsController.install(appContext, artifact) { onResult(it.toEngineResult()) }
     }
 
     override fun start(server: ServerConfig): EngineResult {
         runtime.startServer(server.id, server.name)
-        return EngineResult.Accepted("Starting ${server.name}")
+        return EngineResult.Accepted(AppStrings.get(R.string.shared_deng_starting_server, server.name))
     }
 
     override fun stop(): EngineResult {
         runtime.stopServer()
-        return EngineResult.Accepted("Stopping")
+        return EngineResult.Accepted(AppStrings.get(R.string.run_state_stopping))
     }
 
     override fun sendCommand(command: String): EngineResult {
-        if (command.isBlank()) return EngineResult.Failed("Type a command first.")
+        if (command.isBlank()) return EngineResult.Failed(AppStrings.get(R.string.shared_deng_type_command))
         runtime.sendCommand(command)
-        return EngineResult.Accepted("Sent")
+        return EngineResult.Accepted(AppStrings.get(R.string.engine_sent))
     }
 }
 
@@ -94,8 +96,8 @@ internal fun ProotAvailability.toEngineAvailability(): EngineAvailability = when
 }
 
 internal fun EnqueueResult.toEngineResult(): EngineResult = when (this) {
-    is EnqueueResult.Enqueued -> EngineResult.Accepted("Install queued")
-    is EnqueueResult.AlreadyRunning -> EngineResult.Accepted("Already installing")
-    is EnqueueResult.AlreadyInstalled -> EngineResult.Accepted("Already installed")
+    is EnqueueResult.Enqueued -> EngineResult.Accepted(AppStrings.get(R.string.proot_engine_install_queued))
+    is EnqueueResult.AlreadyRunning -> EngineResult.Accepted(AppStrings.get(R.string.proot_engine_already_installing))
+    is EnqueueResult.AlreadyInstalled -> EngineResult.Accepted(AppStrings.get(R.string.proot_engine_already_installed))
     is EnqueueResult.NotInstallable -> EngineResult.Failed(reason)
 }

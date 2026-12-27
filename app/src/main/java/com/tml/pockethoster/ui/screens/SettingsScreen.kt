@@ -167,8 +167,8 @@ fun SettingsScreen(
             item {
                 SettingsNavCard(
                     icon = R.drawable.pixel_leaf,
-                    title = "Terra AWG World Studio",
-                    subtitle = "Fast native alternative worldgen with presets & map previews",
+                    title = stringResource(R.string.aawg_title),
+                    subtitle = stringResource(R.string.aawg_settings_subtitle),
                     onClick = onOpenWorldGen,
                 )
             }

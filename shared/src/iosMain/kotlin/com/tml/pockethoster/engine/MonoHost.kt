@@ -2,6 +2,8 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.mono.native.tph_is_simulator
 import com.tml.pockethoster.mono.native.tph_last_error
 import com.tml.pockethoster.mono.native.tph_mono_aot_image
@@ -69,7 +71,7 @@ object MonoHost {
         }
         val native = "${paths.frameworksDir}:${paths.bundleDir}"
         val rc = tph_mono_init(paths.dotnetDir, native, paths.bundleDir, paths.frameworksDir)
-        return if (rc == 0) null else lastError().ifEmpty { "The Mono runtime did not start" }
+        return if (rc == 0) null else lastError().ifEmpty { SharedStrings.get(SharedText.IOSL_MONO_DID_NOT_START) }
     }
 
     /** Runs [assemblyPath]'s Main with [args] on the calling thread; returns its exit code (-1 = not run). */

@@ -515,7 +515,7 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                             state.platform.importTmlZip { err ->
                                 state.onMain {
                                     if (err == null) {
-                                        importNote = "Custom tModLoader.zip imported! Click Install / Reinstall on tModLoader below to apply it."
+                                        importNote = resString(Res.string.otab_custom_tml_zip_imported)
                                         state.installRevision++
                                     } else {
                                         importNote = err

@@ -173,7 +173,7 @@ fun AndroidAwgScreen(
         val srv = selectedServer ?: return
         if (isGenerating) return
         if (activeRunningServerId == srv.id) {
-            errorText = "Stop \"${srv.name}\" before replacing its world file."
+            errorText = context.getString(R.string.awg_stop_before_replacing, srv.name)
             return
         }
         val runCfg = if (overrideSeed != null) {
@@ -184,7 +184,7 @@ fun AndroidAwgScreen(
         }
         isGenerating = true
         errorText = null
-        statusText = "Running Terra AWG ${selectedTrack.tag}…"
+        statusText = context.getString(R.string.aawg_running_track, selectedTrack.tag)
         logLines.clear()
 
         scope.launch {
@@ -206,8 +206,8 @@ fun AndroidAwgScreen(
             isGenerating = false
             when (result) {
                 is AndroidAwgResult.Success -> {
-                    val backupNote = if (result.backupCreated) " · old world backed up" else ""
-                    statusText = "Ready: ${result.worldFile.name} (${AndroidAwgRunner.formatMb(result.worldSizeBytes)}) in ${String.format(Locale.US, "%.1fs", result.elapsedMs / 1000.0)}$backupNote"
+                    val backupNote = if (result.backupCreated) " " + context.getString(R.string.awg_note_old_world_backed_up) else ""
+                    statusText = context.getString(R.string.aawg_ready, result.worldFile.name, AndroidAwgRunner.formatMb(result.worldSizeBytes), String.format(Locale.US, "%.1f", result.elapsedMs / 1000.0), backupNote)
                     previewFile = result.previewPngFile
                     previewRevision++
                     onWorldImported()
@@ -227,8 +227,8 @@ fun AndroidAwgScreen(
             TopAppBar(
                 title = {
                     Column {
-                        FitText("Terra AWG World Studio", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Native Android alternative worldgen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FitText(stringResource(R.string.aawg_title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.aawg_subtitle), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
@@ -236,7 +236,7 @@ fun AndroidAwgScreen(
                         if (isGenerating) runner.cancelActive()
                         onBack()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -250,7 +250,7 @@ fun AndroidAwgScreen(
         ) {
             // 1. Engine Track & Native Binary Status
             item {
-                MobileAwgCard("Engine Version", "Match v1.6.1 for 1.4.4.9 / tModLoader, or v2.2.0 for Terraria 1.4.5") {
+                MobileAwgCard(stringResource(R.string.aawg_card_engine_title), stringResource(R.string.aawg_card_engine_subtitle)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgTrack.entries.forEach { track ->
                             FilterChip(
@@ -264,12 +264,12 @@ fun AndroidAwgScreen(
                     if (binaryReady) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text("Native binary bundled (${selectedTrack.libName})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.aawg_binary_bundled, selectedTrack.libName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     } else {
                         MobileAwgNotice(
                             isWarning = true,
-                            text = "${selectedTrack.libName} is missing in this APK. Install a CI-built release APK to run Terra AWG natively on Android.",
+                            text = stringResource(R.string.aawg_binary_missing, selectedTrack.libName),
                         )
                     }
                 }
@@ -277,10 +277,10 @@ fun AndroidAwgScreen(
 
             // 2. Target Server
             item {
-                MobileAwgCard("Target Server", "Choose which server receives the generated .wld") {
+                MobileAwgCard(stringResource(R.string.aawg_card_target_title), stringResource(R.string.aawg_card_target_subtitle)) {
                     if (servers.isEmpty()) {
                         Text(
-                            text = "Create a server on the Home tab first so Terra AWG has a Worlds folder to import into.",
+                            text = stringResource(R.string.aawg_no_servers),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -291,7 +291,8 @@ fun AndroidAwgScreen(
                                     val base = TerrariaServerConfigGenerator.worldFileName(srv)
                                     File(ServerRuntimePaths.worldsDir(context.filesDir, srv.id), "$base.wld").isFile
                                 }
-                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else (srv.version ?: "Terraria")}${if (hasWld) " (has .wld)" else ""}"
+                                val hasWldSuffix = if (hasWld) " " + stringResource(R.string.awg_has_wld_suffix) else ""
+                                val label = "${srv.name} · ${if (srv.software == ServerSoftware.TMODLOADER) "tML" else (srv.version ?: "Terraria")}$hasWldSuffix"
                                 FilterChip(
                                     selected = srv.id == selectedServerId,
                                     onClick = { selectedServerId = srv.id },
@@ -304,7 +305,7 @@ fun AndroidAwgScreen(
                             if (selectedTrack != recommendedTrack) {
                                 MobileAwgNotice(
                                     isWarning = true,
-                                    text = "Version mismatch: recommended track for ${selectedServer.name} is ${recommendedTrack.shortLabel}.",
+                                    text = stringResource(R.string.aawg_version_mismatch, selectedServer.name, recommendedTrack.shortLabel),
                                 )
                             }
                             if (selectedServer.software == ServerSoftware.TMODLOADER) {
@@ -320,7 +321,7 @@ fun AndroidAwgScreen(
                             if (activeRunningServerId == selectedServer.id) {
                                 MobileAwgNotice(
                                     isWarning = true,
-                                    text = "${selectedServer.name} is currently running. Stop it before replacing its world.",
+                                    text = stringResource(R.string.aawg_server_running, selectedServer.name),
                                 )
                             }
                         }
@@ -330,7 +331,7 @@ fun AndroidAwgScreen(
 
             // 3. Presets
             item {
-                MobileAwgCard("Presets", "16 curated styles including Bridges, Buried, Downfall, Microcosm, Mountaineer & Webbed") {
+                MobileAwgCard(stringResource(R.string.aawg_card_presets_title), stringResource(R.string.aawg_card_presets_subtitle)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgPreset.entries.forEach { preset ->
                             FilterChip(
@@ -346,23 +347,23 @@ fun AndroidAwgScreen(
                                 leadingIcon = if (preset.v2Highlight) {
                                     { Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(14.dp)) }
                                 } else null,
-                                label = { FitText(preset.label) },
+                                label = { FitText(stringResource(preset.label)) },
                             )
                         }
                     }
                     activePreset?.let {
-                        Text(it.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(it.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
             // 4. World Setup
             item {
-                MobileAwgCard("World Setup", "Name, seed, size, difficulty, evil & starter home") {
+                MobileAwgCard(stringResource(R.string.aawg_card_world_title), stringResource(R.string.aawg_card_world_subtitle)) {
                     OutlinedTextField(
                         value = config.worldName,
                         onValueChange = { config = config.copy(worldName = it) },
-                        label = { FitText("World Name") },
+                        label = { FitText(stringResource(R.string.aawg_world_name)) },
                         singleLine = true,
                         enabled = !isGenerating,
                         modifier = Modifier.fillMaxWidth(),
@@ -370,7 +371,7 @@ fun AndroidAwgScreen(
                     OutlinedTextField(
                         value = config.seed,
                         onValueChange = { config = config.copy(seed = it) },
-                        label = { FitText("Seed (blank = RANDOM)") },
+                        label = { FitText(stringResource(R.string.awg_seed_label)) },
                         singleLine = true,
                         enabled = !isGenerating,
                         trailingIcon = {
@@ -378,20 +379,20 @@ fun AndroidAwgScreen(
                                 onClick = { config = config.copy(seed = Random.nextInt(100_000, 999_999_999).toString()) },
                                 enabled = !isGenerating,
                             ) {
-                                Icon(Icons.Outlined.Casino, contentDescription = "Random Seed")
+                                Icon(Icons.Outlined.Casino, contentDescription = stringResource(R.string.awg_random_seed))
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Text("World Size", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.aawg_world_size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgWorldSize.entries.forEach { sz ->
                             FilterChip(
                                 selected = config.size == sz,
                                 onClick = { activePreset = null; config = config.copy(size = sz) },
                                 enabled = !isGenerating,
-                                label = { FitText(sz.label) },
+                                label = { FitText(stringResource(sz.label)) },
                             )
                         }
                     }
@@ -404,7 +405,7 @@ fun AndroidAwgScreen(
                                     customWidthText = digits
                                     digits.toIntOrNull()?.let { config = config.copy(customWidth = it) }
                                 },
-                                label = { FitText("Width") },
+                                label = { FitText(stringResource(R.string.aawg_width)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -416,7 +417,7 @@ fun AndroidAwgScreen(
                                     customHeightText = digits
                                     digits.toIntOrNull()?.let { config = config.copy(customHeight = it) }
                                 },
-                                label = { FitText("Height") },
+                                label = { FitText(stringResource(R.string.aawg_height)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -424,21 +425,21 @@ fun AndroidAwgScreen(
                         }
                     }
 
-                    Text("Difficulty", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.difficulty_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgDifficulty.entries.forEach { d ->
-                            FilterChip(selected = config.difficulty == d, onClick = { config = config.copy(difficulty = d) }, enabled = !isGenerating, label = { FitText(d.label) })
+                            FilterChip(selected = config.difficulty == d, onClick = { config = config.copy(difficulty = d) }, enabled = !isGenerating, label = { FitText(stringResource(d.label)) })
                         }
                     }
 
-                    Text("World Evil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.awg_world_evil), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgEvil.entries.forEach { ev ->
-                            FilterChip(selected = config.evil == ev, onClick = { config = config.copy(evil = ev) }, enabled = !isGenerating, label = { FitText(ev.label) })
+                            FilterChip(selected = config.evil == ev, onClick = { config = config.copy(evil = ev) }, enabled = !isGenerating, label = { FitText(stringResource(ev.label)) })
                         }
                     }
 
-                    MobileAwgToggle("Starter Home at Spawn", "Build a starter base at spawn", config.home, !isGenerating) {
+                    MobileAwgToggle(stringResource(R.string.awg_starter_home), stringResource(R.string.aawg_starter_home_subtitle), config.home, !isGenerating) {
                         config = config.copy(home = it)
                     }
                 }
@@ -446,65 +447,65 @@ fun AndroidAwgScreen(
 
             // 5. Variations & Secret Seeds
             item {
-                MobileAwgCard("Variations & Secret Seeds", "Mix biome layouts, spawn rules, modifiers & secret seeds") {
-                    Text("Biome Layout", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MobileAwgCard(stringResource(R.string.aawg_card_variations_title), stringResource(R.string.aawg_card_variations_subtitle)) {
+                    Text(stringResource(R.string.awg_biome_layout), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgBiomeLayout.entries.forEach { b ->
-                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { FitText(b.label) })
+                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { FitText(stringResource(b.label)) })
                         }
                     }
-                    Text("Spawn Location", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.awg_spawn_location), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgSpawn.entries.forEach { sp ->
-                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { FitText(sp.label) })
+                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { FitText(stringResource(sp.label)) })
                         }
                     }
-                    Text("Starter Equipment", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.aawg_starter_equipment), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgEquipment.entries.forEach { eq ->
-                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { FitText(eq.label) })
+                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { FitText(stringResource(eq.label)) })
                         }
                     }
-                    Text("Modifiers & Secret Seeds", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.aawg_modifiers), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MobileAwgChip("Shattered", config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
-                        MobileAwgChip("Sunken", config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
-                        MobileAwgChip("Purity", config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
-                        MobileAwgChip("Hardmode", config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
-                        MobileAwgChip("Hardmode Loot", config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
-                        MobileAwgChip("Double Trouble", config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
-                        MobileAwgChip("Avoidant Evil", config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
-                        MobileAwgChip("Trim Evil Tendrils", config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
-                        MobileAwgChip("Celebrationmk10", config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
-                        MobileAwgChip("Hive Queen", config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
-                        MobileAwgChip("For the Worthy", config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
-                        MobileAwgChip("Ascent", config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
-                        MobileAwgChip("Don't Dig Up", config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_shattered), config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_sunken), config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_purity), config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_hardmode), config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_hardmode_loot), config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
+                        MobileAwgChip(stringResource(R.string.awg_preset_double_trouble), config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_avoidant_evil), config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_trim_evil_tendrils), config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_celebration), config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_hive_queen), config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_for_the_worthy), config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
+                        MobileAwgChip(stringResource(R.string.awg_preset_ascent_underworld), config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_dont_dig_up), config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
                     }
                     if (selectedTrack.supports145Options) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        Text("Terraria 1.4.5 Options (v2.2.0)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.awg_145_options), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MobileAwgChip("Both Evils", config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
-                            MobileAwgChip("All Ores", config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
-                            MobileAwgChip("Jagged Rocks", config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
-                            MobileAwgChip("Frozen Tundra", config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
-                            MobileAwgChip("Glitched", config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
-                            MobileAwgChip("Sonar", config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
-                            MobileAwgChip("The Constant", config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
-                            MobileAwgChip("Skyblock", config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
-                            MobileAwgChip("Vampirism", config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_both_evils), config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_all_ores), config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_jagged_rocks), config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
+                            MobileAwgChip(stringResource(R.string.awg_preset_frozen_tundra), config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
+                            MobileAwgChip(stringResource(R.string.aawg_chip_glitched), config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_sonar), config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_the_constant), config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
+                            MobileAwgChip(stringResource(R.string.aawg_chip_skyblock), config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_vampirism), config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
                         }
-                        Text("Aether Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.awg_aether_layout), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AndroidAwgAetherStyle.entries.forEach { ae ->
-                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { FitText(ae.label) })
+                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { FitText(stringResource(ae.label)) })
                             }
                         }
-                        MobileAwgSlider("Loot Randomizer", config.lootRandomizer, 0f..4f, String.format(Locale.US, "%.1f", config.lootRandomizer), !isGenerating) {
+                        MobileAwgSlider(stringResource(R.string.awg_loot_randomizer), config.lootRandomizer, 0f..4f, String.format(Locale.US, "%.1f", config.lootRandomizer), !isGenerating) {
                             config = config.copy(lootRandomizer = (it * 2f).toInt() / 2f)
                         }
-                        MobileAwgSlider("Teleporters", config.teleporters.toFloat(), 0f..40f, "${config.teleporters}", !isGenerating) {
+                        MobileAwgSlider(stringResource(R.string.aawg_teleporters), config.teleporters.toFloat(), 0f..40f, "${config.teleporters}", !isGenerating) {
                             config = config.copy(teleporters = it.toInt())
                         }
                     }
@@ -525,31 +526,31 @@ fun AndroidAwgScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Multipliers & Raw INI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("Ore, crystals, chests, traps, surface height & custom keys", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.aawg_multipliers_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.aawg_multipliers_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(if (showAdvanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                         }
                         if (showAdvanced) {
-                            MobileAwgSlider("Ore", config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
+                            MobileAwgSlider(stringResource(R.string.aawg_ore), config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
                                 config = config.copy(ore = (it * 4f).toInt() / 4f)
                             }
-                            MobileAwgSlider("Life Crystals", config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
+                            MobileAwgSlider(stringResource(R.string.awg_life_crystals), config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
                                 config = config.copy(lifeCrystals = (it * 4f).toInt() / 4f)
                             }
-                            MobileAwgSlider("Chests", config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
+                            MobileAwgSlider(stringResource(R.string.awg_chests), config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
                                 config = config.copy(chests = (it * 4f).toInt() / 4f)
                             }
-                            MobileAwgSlider("Traps (>15 = No Traps)", config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
+                            MobileAwgSlider(stringResource(R.string.aawg_traps), config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
                                 config = config.copy(traps = (it * 2f).toInt() / 2f)
                             }
-                            MobileAwgSlider("Surface Hills", config.surfaceAmplitude, 0.2f..3f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
+                            MobileAwgSlider(stringResource(R.string.aawg_surface_hills), config.surfaceAmplitude, 0.2f..3f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
                                 config = config.copy(surfaceAmplitude = (it * 10f).toInt() / 10f)
                             }
                             OutlinedTextField(
                                 value = config.extraIniOverrides,
                                 onValueChange = { config = config.copy(extraIniOverrides = it) },
-                                label = { FitText("Extra [variation] key = value lines") },
+                                label = { FitText(stringResource(R.string.aawg_extra_lines)) },
                                 enabled = !isGenerating,
                                 minLines = 2,
                                 maxLines = 5,
@@ -558,7 +559,7 @@ fun AndroidAwgScreen(
                             OutlinedButton(onClick = { showIniPreview = !showIniPreview }, shape = RoundedCornerShape(10.dp)) {
                                 Icon(Icons.Outlined.Code, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (showIniPreview) "Hide INI Preview" else "Inspect terra-awg.ini")
+                                Text(stringResource(if (showIniPreview) R.string.aawg_hide_ini_preview else R.string.aawg_inspect_ini))
                             }
                             if (showIniPreview) {
                                 Surface(
@@ -582,9 +583,9 @@ fun AndroidAwgScreen(
 
             // 7. Generate Action + Live Log
             item {
-                MobileAwgCard("Generate & Import", "Runs Terra AWG natively on your phone and imports directly into SaveData/Worlds/") {
-                    MobileAwgToggle("Auto-backup existing world", "Saves a snapshot ZIP before overwriting", autoBackup, !isGenerating) { autoBackup = it }
-                    MobileAwgToggle("Generate Map Preview PNG", "Hidden behind spoiler guard until revealed", config.generateMapPreview, !isGenerating) {
+                MobileAwgCard(stringResource(R.string.aawg_card_generate_title), stringResource(R.string.aawg_card_generate_subtitle)) {
+                    MobileAwgToggle(stringResource(R.string.aawg_auto_backup), stringResource(R.string.aawg_auto_backup_subtitle), autoBackup, !isGenerating) { autoBackup = it }
+                    MobileAwgToggle(stringResource(R.string.awg_map_preview_toggle), stringResource(R.string.aawg_map_preview_subtitle), config.generateMapPreview, !isGenerating) {
                         config = config.copy(generateMapPreview = it)
                     }
 
@@ -602,11 +603,11 @@ fun AndroidAwgScreen(
                             if (isGenerating) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Generating…", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.awg_generating), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Outlined.Terrain, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Generate World", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.aawg_generate_world), fontWeight = FontWeight.Bold)
                             }
                         }
                         if (isGenerating) {
@@ -627,7 +628,7 @@ fun AndroidAwgScreen(
                             ) {
                                 Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Re-Roll")
+                                Text(stringResource(R.string.aawg_reroll))
                             }
                         }
                     }
@@ -653,18 +654,18 @@ fun AndroidAwgScreen(
             // 8. Spoiler-Guarded Map Preview
             if (previewFile != null && previewFile!!.isFile) {
                 item {
-                    MobileAwgCard("World Map Preview", "Hidden by default to avoid spoilers") {
+                    MobileAwgCard(stringResource(R.string.aawg_card_map_title), stringResource(R.string.aawg_card_map_subtitle)) {
                         OutlinedButton(onClick = { revealSpoilers = !revealSpoilers }, shape = RoundedCornerShape(12.dp)) {
                             Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (revealSpoilers) "Hide Map Preview" else "Reveal Map Preview (Spoilers)")
+                            Text(stringResource(if (revealSpoilers) R.string.awg_hide_map_preview else R.string.awg_reveal_map_preview))
                         }
                         if (revealSpoilers) {
                             val bmp = previewBitmap
                             if (bmp != null) {
                                 Image(
                                     bitmap = bmp,
-                                    contentDescription = "Terra AWG map preview",
+                                    contentDescription = stringResource(R.string.awg_map_preview_cd),
                                     contentScale = ContentScale.Fit,
                                     filterQuality = FilterQuality.None,
                                     modifier = Modifier

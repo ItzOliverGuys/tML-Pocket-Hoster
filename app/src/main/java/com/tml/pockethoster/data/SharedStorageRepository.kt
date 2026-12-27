@@ -73,7 +73,7 @@ class InvalidDestinationException(message: String) : IOException(message)
 
 /** Thrown when an item belongs to the managed storage structure and must not be changed. */
 class ProtectedItemException(name: String) :
-    IOException("$name is part of the managed storage structure and cannot be changed")
+    IOException(AppStrings.get(R.string.storage_protected_item, name))
 
 /** A file or folder outside the managed directory that can be imported (e.g. picked via SAF). */
 interface ImportSource {
@@ -438,7 +438,7 @@ class SharedStorageRepository(
             val name = path.last()
             try {
                 if (name in usedNames) {
-                    throw NameConflictException("$name (another selected item has the same name)")
+                    throw NameConflictException(AppStrings.get(R.string.storage_same_name_in_selection, name))
                 }
                 val (parentPath, _) = splitParent(path)
                 val document = resolveDocument(parentPath, name)
@@ -629,12 +629,12 @@ class SharedStorageRepository(
      * reports them, and the same items in every folder. Returns what differs, or null.
      */
     private fun copyMismatch(source: SharedDocument, copy: SharedDocument, label: String): String? {
-        if (source.isDirectory != copy.isDirectory) return "$label was copied as the wrong type"
+        if (source.isDirectory != copy.isDirectory) return AppStrings.get(R.string.storage_copy_wrong_type, label)
         if (!source.isDirectory) {
             val expected = source.sizeBytes
             val actual = copy.sizeBytes
             return if (expected != null && actual != null && expected != actual) {
-                "$label is incomplete ($actual of $expected bytes)"
+                AppStrings.get(R.string.storage_copy_incomplete, label, actual, expected)
             } else {
                 null
             }
@@ -642,7 +642,7 @@ class SharedStorageRepository(
         val sourceChildren = store.listChildren(source.id).filter { isSafeSegment(it.name) }.associateBy { it.name }
         val copyChildren = store.listChildren(copy.id).filter { isSafeSegment(it.name) }.associateBy { it.name }
         if (sourceChildren.keys != copyChildren.keys) {
-            return "$label has ${copyChildren.size} of ${sourceChildren.size} items"
+            return AppStrings.get(R.string.storage_copy_items_mismatch, label, copyChildren.size, sourceChildren.size)
         }
         for ((childName, child) in sourceChildren) {
             copyMismatch(child, copyChildren.getValue(childName), "$label/$childName")?.let { return it }

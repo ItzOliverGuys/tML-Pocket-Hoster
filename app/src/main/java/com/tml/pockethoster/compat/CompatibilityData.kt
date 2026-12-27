@@ -1,5 +1,7 @@
 package com.tml.pockethoster.compat
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.install.VersionOrder
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +18,18 @@ enum class CompatStatus(val label: String, val rank: Int) {
     UNKNOWN("Unknown", 1),
     UNSUPPORTED("Unsupported", 0),
     ;
+
+    /** The status as shown to the user ([label] is the data-file value). */
+    val displayName: String
+        get() = AppStrings.get(
+            when (this) {
+                VERIFIED -> R.string.compat_status_verified
+                SUPPORTED -> R.string.compat_status_supported
+                UNVERIFIED -> R.string.readiness_state_unverified
+                UNKNOWN -> R.string.recommendation_unknown
+                UNSUPPORTED -> R.string.check_status_unsupported
+            },
+        )
 
     companion object {
         fun parse(value: String): CompatStatus =

@@ -164,7 +164,7 @@ class DesktopAwgService(
     ): AwgStageResult {
         if (!isInstalled(track)) {
             onStatus(resString(Res.string.awg_installing_track, track.tag))
-            onLogLine("[AWG] Binary not installed yet — downloading ${track.assetFilename(paths.os)}…")
+            onLogLine("[AWG] ${resString(Res.string.dawgl_downloading_binary, track.assetFilename(paths.os))}")
             val installErr = installTrack(track) { status, done, total ->
                 onStatus(status)
                 onDownloadProgress(done, total)
@@ -172,7 +172,7 @@ class DesktopAwgService(
             if (installErr != null) {
                 return AwgStageResult.Failed(resString(Res.string.awg_install_failed_reason, track.tag, installErr))
             }
-            onLogLine("[AWG] Installed ${binaryFile(track).name} (${track.tag}).")
+            onLogLine("[AWG] ${resString(Res.string.dawgl_installed_binary, binaryFile(track).name, track.tag)}")
         }
 
         val bin = binaryFile(track)
@@ -184,7 +184,7 @@ class DesktopAwgService(
         return try {
             File(stageDir, "terra-awg.ini").writeText(iniText, Charsets.UTF_8)
             onStatus(resString(Res.string.awg_generating_base_world, config.dimensionLabel, track.tag))
-            onLogLine("[AWG] Running ${bin.name} (${config.effectiveWidth}x${config.effectiveHeight}) in ${stageDir.name}…")
+            onLogLine("[AWG] ${resString(Res.string.dawgl_running, bin.name, config.effectiveWidth, config.effectiveHeight, stageDir.name)}")
 
             val proc = ProcessBuilder(bin.absolutePath)
                 .directory(stageDir)
@@ -236,7 +236,7 @@ class DesktopAwgService(
                 .maxByOrNull { it.lastModified() }
 
             val elapsed = System.currentTimeMillis() - startMs
-            onLogLine("[AWG] Base world built: ${generatedWld.name} (${formatMb(generatedWld.length())}) in ${String.format(Locale.US, "%.1fs", elapsed / 1000.0)}.")
+            onLogLine("[AWG] ${resString(Res.string.dawgl_base_world_built, generatedWld.name, formatMb(generatedWld.length()), String.format(Locale.US, "%.1fs", elapsed / 1000.0))}")
 
             AwgStageResult.Ready(
                 AwgStagedWorld(
@@ -277,7 +277,7 @@ class DesktopAwgService(
             .filter { it.isFile }
         if (existing.isEmpty()) return false
         val ok = createBackupSnapshot(server, existing)
-        if (ok) onLogLine("[AWG] Backed up previous world into snapshots/${server.id}/")
+        if (ok) onLogLine("[AWG] ${resString(Res.string.dawgl_backed_up, server.id)}")
         return ok
     }
 
@@ -326,7 +326,7 @@ class DesktopAwgService(
             val savedPreview = savePreviewMetadata(server.id, staged)
             // Pure Terra AWG output is vanilla; remember it so tModLoader servers can say so.
             DesktopAwgWorldMarker.record(paths, server.id, targetWld)
-            onLogLine("[AWG] Imported ${targetWld.name} (${formatMb(targetWld.length())}) into ${server.name}.")
+            onLogLine("[AWG] ${resString(Res.string.dawgl_imported, targetWld.name, formatMb(targetWld.length()), server.name)}")
             AwgRunResult.Success(
                 worldFile = targetWld,
                 previewPngFile = savedPreview,

@@ -108,7 +108,8 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
     var publicIp by remember { mutableStateOf(false) }
     var relayTest by remember { mutableStateOf<String?>(null) }
     var relayTesting by remember { mutableStateOf(false) }
-    var worldName by remember { mutableStateOf("Pocket World") }
+    val defaultWorldName = stringResource(Res.string.wizard_default_world_name)
+    var worldName by remember { mutableStateOf(defaultWorldName) }
     var seed by remember { mutableStateOf("") }
     var worldSize by remember { mutableStateOf(WorldSize.SMALL) }
     var difficulty by remember { mutableStateOf(WorldDifficulty.NORMAL) }
@@ -357,7 +358,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         ReviewRow(stringResource(Res.string.field_server_name), name.trim())
                         ReviewRow(stringResource(Res.string.review_software), stringResource(if (isTml) Res.string.server_type_tmodloader else Res.string.server_type_terraria))
                         if (!isTml) ReviewRow(stringResource(Res.string.review_version), version)
-                        if (platform.memoryAllocationSupported) ReviewRow("RAM", memoryLabel(memoryMb.toInt()))
+                        if (platform.memoryAllocationSupported) ReviewRow(stringResource(Res.string.dashboard_memory), memoryLabel(memoryMb.toInt()))
                         ReviewRow(stringResource(Res.string.field_world_name), worldName.trim())
                         ReviewRow(stringResource(Res.string.field_seed_short), seed.trim().ifEmpty { stringResource(Res.string.review_random_seed) })
                         ReviewRow(stringResource(Res.string.world_size_label), stringResource(worldSize.label()))

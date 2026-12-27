@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -52,7 +54,7 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
                         WorldSnapshotMeta(
                             id = id,
                             worldFileName = obj.optString("worldFileName"),
-                            reason = obj.optString("reason", "Manual"),
+                            reason = obj.optString("reason", AppStrings.get(R.string.sset_backup_manual)),
                             createdAtMillis = obj.optLong("createdAt", zip.lastModified()),
                             sizeBytes = zip.length(),
                             includesTwld = obj.optBoolean("includesTwld", false),
@@ -66,7 +68,7 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
     fun takeSnapshot(
         worldsDir: File,
         worldFileName: String,
-        reason: String = "Manual",
+        reason: String = AppStrings.get(R.string.sset_backup_manual),
         nowMillis: Long = System.currentTimeMillis(),
         maxSnapshots: Int = MAX_SNAPSHOTS_PER_SERVER,
     ): WorldSnapshotMeta? {
@@ -120,7 +122,7 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
 
     fun restoreSnapshot(snapshotId: String, worldsDir: File): List<String> {
         val zip = archiveFile(snapshotId)
-        if (!zip.isFile) throw IOException("Snapshot archive not found ($snapshotId)")
+        if (!zip.isFile) throw IOException(AppStrings.get(R.string.snapshot_archive_not_found, snapshotId))
         worldsDir.mkdirs()
         val canonicalWorlds = worldsDir.canonicalFile
         val restored = mutableListOf<String>()
@@ -134,15 +136,15 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
                 if (entry.isDirectory) continue
                 val name = entry.name
                 if (name.contains('/') || name.contains('\\') || name.contains('\u0000') || name == "." || name == "..") {
-                    throw IOException("Blocked unsafe path in snapshot: $name")
+                    throw IOException(AppStrings.get(R.string.snapshot_unsafe_path, name))
                 }
                 val lower = name.lowercase(Locale.US)
                 if (!lower.endsWith(".wld") && !lower.endsWith(".twld")) {
-                    throw IOException("Unexpected file in world snapshot: $name")
+                    throw IOException(AppStrings.get(R.string.snapshot_unexpected_file, name))
                 }
                 val target = File(canonicalWorlds, name).canonicalFile
                 if (target.parentFile != canonicalWorlds) {
-                    throw IOException("Blocked snapshot path escaping Worlds/: $name")
+                    throw IOException(AppStrings.get(R.string.snapshot_path_escapes, name))
                 }
                 val tmp = File(canonicalWorlds, ".$name.restore.tmp")
                 try {
@@ -153,7 +155,7 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
                                 if (r < 0) break
                                 totalBytes += r.toLong()
                                 if (totalBytes > MAX_RESTORE_BYTES) {
-                                    throw IOException("World snapshot exceeds restore size limit")
+                                    throw IOException(AppStrings.get(R.string.snapshot_too_large))
                                 }
                                 out.write(buf, 0, r)
                             }
@@ -171,7 +173,7 @@ class WorldSnapshotStore(private val snapshotsDir: File) {
             }
         }
         if (restored.isEmpty()) {
-            throw IOException("Snapshot archive contained no world files")
+            throw IOException(AppStrings.get(R.string.snapshot_no_world_files))
         }
         return restored
     }

@@ -1,5 +1,7 @@
 package com.tml.pockethoster.install
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -46,7 +48,7 @@ class InstallLayout(val filesDir: File) {
 
     /** "App storage › linux/distros/debian-13" — never an absolute path. */
     fun locationLabel(component: ComponentId, version: String): String =
-        "App storage › ${relativeInstallPath(component, version)}"
+        AppStrings.get(R.string.inst_app_storage, relativeInstallPath(component, version))
 
     /**
      * Returns [dir] if it is an install folder this layout owns and may delete. Anything else —

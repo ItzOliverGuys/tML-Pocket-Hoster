@@ -382,7 +382,7 @@ class DesktopWorkshopBridge(
                         displayName = mod.displayName,
                         workshopId = wid,
                         installedVersion = installedVer.ifBlank { "?" },
-                        latestVersion = remoteVer.ifBlank { "Updated" },
+                        latestVersion = remoteVer.ifBlank { resString(Res.string.dmods_updated) },
                         isPlugin = mod.isPlugin,
                     ),
                 )

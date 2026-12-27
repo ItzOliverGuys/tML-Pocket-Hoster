@@ -1013,7 +1013,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
                     statusMessage = null
                     scope.launch {
                         val res = withContext(Dispatchers.IO) {
-                            runCatching { store.takeSnapshot(worldsDir, worldFileName, reason = "Manual") }
+                            runCatching { store.takeSnapshot(worldsDir, worldFileName, reason = context.getString(R.string.sset_backup_manual)) }
                         }
                         busy = false
                         statusMessage = res.fold(

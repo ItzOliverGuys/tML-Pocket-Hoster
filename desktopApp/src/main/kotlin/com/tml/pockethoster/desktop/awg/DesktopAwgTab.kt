@@ -1323,7 +1323,8 @@ private fun QuickCreateAwgServerDialog(
     onDismiss: () -> Unit,
     onCreated: (ServerConfig) -> Unit,
 ) {
-    var name by remember { mutableStateOf("AWG World") }
+    val defaultName = stringResource(Res.string.awg_quick_default_world_name)
+    var name by remember { mutableStateOf(defaultName) }
     var useTml by remember { mutableStateOf(true) }
     var vanillaVersion by remember { mutableStateOf("1.4.4.9") }
     var size by remember { mutableStateOf(AwgWorldSize.MEDIUM) }
@@ -1369,7 +1370,7 @@ private fun QuickCreateAwgServerDialog(
         },
         confirmButton = {
             Button(onClick = {
-                val cleanName = name.trim().ifBlank { "AWG World" }
+                val cleanName = name.trim().ifBlank { defaultName }
                 val software = if (useTml) {
                     ServerSoftware.TMODLOADER
                 } else {

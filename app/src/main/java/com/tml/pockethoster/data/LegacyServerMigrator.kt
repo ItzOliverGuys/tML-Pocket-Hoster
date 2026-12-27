@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -125,7 +127,7 @@ class LegacyServerMigrator(
             val childLabel = "$label/${child.name}"
             val destination = File(target, child.name)
             try {
-                if (FileTrees.isSymlink(destination)) throw IOException("a link with that name is in the way")
+                if (FileTrees.isSymlink(destination)) throw IOException(AppStrings.get(R.string.migrate_link_in_way))
                 if (child.isDirectory) {
                     if (destination.exists() && !destination.isDirectory) {
                         conflicts += childLabel
@@ -169,10 +171,10 @@ class LegacyServerMigrator(
             val expected = digest.digest()
             val expectedSize = document.sizeBytes
             if (expectedSize != null && staged.length() != expectedSize) {
-                throw IOException("copy is incomplete (${staged.length()} of $expectedSize bytes)")
+                throw IOException(AppStrings.get(R.string.migrate_copy_incomplete, staged.length(), expectedSize))
             }
             if (!expected.contentEquals(hashOf(staged))) {
-                throw IOException("copy does not match the original")
+                throw IOException(AppStrings.get(R.string.migrate_copy_mismatch))
             }
             try {
                 // Same file system (both in filesDir): a rename, so the file appears complete.
@@ -216,14 +218,14 @@ class LegacyServerMigrator(
 
     private fun ensureDirectory(directory: File) {
         if (directory.isDirectory) return
-        if (directory.exists()) throw IOException("a file with that name is in the way")
-        if (!directory.mkdirs() && !directory.isDirectory) throw IOException("could not create folder")
+        if (directory.exists()) throw IOException(AppStrings.get(R.string.migrate_file_in_way))
+        if (!directory.mkdirs() && !directory.isDirectory) throw IOException(AppStrings.get(R.string.migrate_could_not_create_folder))
     }
 
     /** Removes leftovers of an interrupted run; they never reached the server folders. */
     private fun resetStaging() {
         if (stagingDir.exists()) FileTrees.deleteSafely(stagingDir)
-        if (!stagingDir.mkdirs() && !stagingDir.isDirectory) throw IOException("Unable to prepare migration")
+        if (!stagingDir.mkdirs() && !stagingDir.isDirectory) throw IOException(AppStrings.get(R.string.migrate_prepare_failed))
     }
 
     private companion object {
@@ -291,7 +293,7 @@ class MigrationJournal(private val file: File) {
             temp.outputStream().use { properties.store(it, null) }
             if (!temp.renameTo(file)) {
                 file.delete()
-                if (!temp.renameTo(file)) throw IOException("Unable to save migration progress")
+                if (!temp.renameTo(file)) throw IOException(AppStrings.get(R.string.migrate_save_progress_failed))
             }
         }
     }

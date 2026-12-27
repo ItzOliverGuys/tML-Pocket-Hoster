@@ -132,8 +132,8 @@ class DarwinEngine(
     private fun installTml(onProgress: (InstallProgress) -> Unit, onResult: (EngineResult) -> Unit) {
         val all = EngineConsoleLine.ALL_SERVERS
         appLine(
-            if (tmlInstaller.importedZip() != null) "Installing tModLoader from the tModLoader.zip you added to the app's folder…"
-            else "Installing tModLoader: downloading the official release (github.com/tModLoader/tModLoader, tModLoader.zip)…",
+            if (tmlInstaller.importedZip() != null) SharedStrings.get(SharedText.IOSL_TML_INSTALL_IMPORTED)
+            else SharedStrings.get(SharedText.IOSL_TML_INSTALL_DOWNLOADING),
             scope = all,
         )
         IosBackgroundHosting.setupStarted("tml-install", "tModLoader")
@@ -141,11 +141,11 @@ class DarwinEngine(
             val started = NSDate()
             val result = try {
                 val summary = tmlInstaller.install(onProgress)
-                appLine("$summary in ${elapsed(started)}. It is in tML Pocket Hoster/tModLoader (Files app).", scope = all)
+                appLine(SharedStrings.get(SharedText.IOSL_TML_INSTALLED, summary, elapsed(started)), scope = all)
                 EngineResult.Accepted(summary)
             } catch (e: Exception) {
                 val message = e.message ?: SharedStrings.get(SharedText.DENG_TML_INSTALL_FAILED)
-                appLine("Installing tModLoader failed: $message", isError = true, scope = all)
+                appLine(SharedStrings.get(SharedText.IOSL_TML_INSTALL_FAILED, message), isError = true, scope = all)
                 EngineResult.Failed(message)
             }
             IosBackgroundHosting.setupEnded("tml-install")
@@ -167,7 +167,7 @@ class DarwinEngine(
             return onResult(EngineResult.Failed(SharedStrings.get(SharedText.DENG_NOT_SERVED, request.version)))
         }
         val version = request.version
-        appLine("Installing Terraria $version: downloading the dedicated server files from terraria.org…", scope = EngineConsoleLine.ALL_SERVERS)
+        appLine(SharedStrings.get(SharedText.IOSL_TERRARIA_INSTALLING, version), scope = EngineConsoleLine.ALL_SERVERS)
         IosBackgroundHosting.setupStarted("terraria-install", "Terraria $version")
         MonoHost.startThread("terraria-install") {
             val started = NSDate()
@@ -177,19 +177,18 @@ class DarwinEngine(
                     val file = progress.file
                     if (file != null) {
                         appLine(
-                            "Downloaded and checked $file (${megabytes(progress.bytesDone)} of ${megabytes(progress.bytesTotal)} MB compressed)",
+                            SharedStrings.get(SharedText.IOSL_TERRARIA_FILE_CHECKED, file, megabytes(progress.bytesDone), megabytes(progress.bytesTotal)),
                             scope = EngineConsoleLine.ALL_SERVERS,
                         )
                     }
                 }
                 appLine(
-                    "Installed Terraria $version in ${paths.terrariaDir(version).substringAfterLast("/Library/")} " +
-                        "(${files.joinToString(", ")}) in ${elapsed(started)}",
+                    SharedStrings.get(SharedText.IOSL_TERRARIA_INSTALLED, version, paths.terrariaDir(version).substringAfterLast("/Library/"), files.joinToString(", "), elapsed(started)),
                     scope = EngineConsoleLine.ALL_SERVERS,
                 )
                 EngineResult.Accepted(SharedStrings.get(SharedText.DENG_INSTALLED_TERRARIA, version, files.joinToString(", ")))
             } catch (e: IosTerrariaPackageInstaller.InstallException) {
-                appLine("Installing Terraria $version failed: ${e.message ?: "download failed"}", isError = true, scope = EngineConsoleLine.ALL_SERVERS)
+                appLine(SharedStrings.get(SharedText.IOSL_TERRARIA_INSTALL_FAILED, version, e.message ?: SharedStrings.get(SharedText.IOSL_DOWNLOAD_FAILED)), isError = true, scope = EngineConsoleLine.ALL_SERVERS)
                 EngineResult.Failed(e.message ?: SharedStrings.get(SharedText.DENG_DOWNLOAD_FAILED))
             }
             IosBackgroundHosting.setupEnded("terraria-install")
@@ -271,51 +270,47 @@ class DarwinEngine(
         val launcherArgs = if (isTml) listOf("runtml", exe, "${paths.cacheDir}/tml") else listOf("run", exe)
         val software = if (isTml) "tModLoader" else "Terraria $version"
         appLine("──────── ${server.name} · $software · start ${stamp()} ────────", scope = scope)
-        appLine("Server folder: ${visiblePath(paths.serverDir(server.id))} (Files app: On My iPhone › Pocket Hoster)", scope = scope)
+        appLine(SharedStrings.get(SharedText.IOSL_SERVER_FOLDER, visiblePath(paths.serverDir(server.id))), scope = scope)
         appLine(
-            if (DarwinFs.exists(worldFile)) "World: ${visiblePath(worldFile)} (loads the saved world)"
-            else "World: ${visiblePath(worldFile)} (not created yet: Terraria generates it first, which takes a while in interpreter mode)",
+            if (DarwinFs.exists(worldFile)) SharedStrings.get(SharedText.IOSL_WORLD_EXISTS, visiblePath(worldFile))
+            else SharedStrings.get(SharedText.IOSL_WORLD_NEW, visiblePath(worldFile)),
             scope = scope,
         )
-        appLine("Wrote serverconfig.txt; console log: ${visiblePath(logPath)}", scope = scope)
+        appLine(SharedStrings.get(SharedText.IOSL_WROTE_CONFIG, visiblePath(logPath)), scope = scope)
         appLine(
-            "The server keeps running in the background and when the screen locks (background audio; a notification shows while it runs), " +
-                "unless iOS stops the app (low memory, or swiping it away in the app switcher). Auto-lock is off while the app is open.",
+            SharedStrings.get(SharedText.IOSL_BACKGROUND_NOTE),
             scope = scope,
         )
         if (rotated != null) appLine(rotated, scope = scope)
-        if (captureError != null) appLine("Native runtime output is not captured: $captureError", isError = true, scope = scope)
+        if (captureError != null) appLine(SharedStrings.get(SharedText.IOSL_OUTPUT_NOT_CAPTURED, captureError), isError = true, scope = scope)
         appLine(
-            if (MonoHost.isStarted) "Mono runtime already running in this app session (server start #$run, runtime kept alive between runs)"
-            else "Starting the embedded Mono runtime (interpreter, AOT-compiled CoreLib)${if (MonoHost.isSimulator) " on the iOS simulator" else ""}…",
+            if (MonoHost.isStarted) SharedStrings.get(SharedText.IOSL_MONO_ALREADY_RUNNING, run)
+            else SharedStrings.get(SharedText.IOSL_MONO_STARTING, if (MonoHost.isSimulator) SharedStrings.get(SharedText.IOSL_ON_SIMULATOR) else ""),
             scope = scope,
         )
         if (!MonoHost.isStarted) {
-            appLine("Memory: the .NET heap may use up to $heapMb MB (set by the first server started in this app session).", scope = scope)
+            appLine(SharedStrings.get(SharedText.IOSL_MEMORY_HEAP, heapMb), scope = scope)
         } else if (MonoHost.startedHeapMb > 0 && MonoHost.startedHeapMb != heapMb) {
             appLine(
-                "Memory: this server is set to $heapMb MB, but the runtime already runs with ${MonoHost.startedHeapMb} MB from the first " +
-                    "server of this app session. Close the app fully and reopen it to apply $heapMb MB.",
+                SharedStrings.get(SharedText.IOSL_MEMORY_MISMATCH, heapMb, MonoHost.startedHeapMb),
                 scope = scope,
             )
         }
         if (isTml) {
             appLine(
-                "Preparing tModLoader for iPhone: the first start rewrites tModLoader to run without JIT, which takes a few minutes. " +
-                    "Later starts reuse it.",
+                SharedStrings.get(SharedText.IOSL_TML_PREPARING),
                 scope = scope,
             )
             appLine(
-                "tModLoader runs once per app session: after it stops, close the app fully (swipe it away) and reopen it to start a tModLoader server again. " +
-                    "Mods that need IL edits or native detours are listed below as skipped.",
+                SharedStrings.get(SharedText.IOSL_TML_ONCE_PER_SESSION),
                 scope = scope,
             )
         }
         if (server.publicIp.enabled) {
             val frpError = frp.start(server) { text, isError -> appLine(text, isError = isError, scope = scope) }
-            if (frpError != null) appLine("Public IP: $frpError Players on the same Wi-Fi can still join.", isError = true, scope = scope)
+            if (frpError != null) appLine(SharedStrings.get(SharedText.IOSL_PUBLIC_IP_ERROR, frpError), isError = true, scope = scope)
         }
-        appLine("Launch: ${exe.substringAfterLast('/')} ${serverArgs.joinToString(" ") { if (it.contains(' ')) "\"$it\"" else it }}", scope = scope)
+        appLine(SharedStrings.get(SharedText.IOSL_LAUNCH, exe.substringAfterLast('/'), serverArgs.joinToString(" ") { if (it.contains(' ')) "\"$it\"" else it }), scope = scope)
 
         val consoleDrained = dispatch_semaphore_create(0)
         MonoHost.startThread("terraria-console") {
@@ -363,7 +358,7 @@ class DarwinEngine(
                             log = { msg, err -> appLine(msg, isError = err, scope = scope) },
                         )
                         if (periodicDue && _state.value.runState == EngineRunState.RUNNING) {
-                            appLine("[Cloud Sync] Periodic save & cloud backup…", scope = scope)
+                            appLine(SharedStrings.get(SharedText.IOSL_PERIODIC_BACKUP), scope = scope)
                             stdin.value?.writeText("save\n")
                             sleep(4u)
                             if (runNumber.value == run && activeSyncSession.value === syncSession) {
@@ -377,12 +372,12 @@ class DarwinEngine(
             val firstStart = !MonoHost.isStarted
             val startError = MonoHost.ensureStarted(paths, heapMb)
             val code = if (startError != null) {
-                appLine("The Mono runtime did not start: $startError", isError = true, scope = scope)
+                appLine(SharedStrings.get(SharedText.IOSL_MONO_NOT_STARTED, startError), isError = true, scope = scope)
                 -1
             } else {
                 if (firstStart) {
                     val image = MonoHost.aotImage
-                    appLine("Mono runtime started in ${elapsed(started)}${if (image.isNotEmpty()) " (CoreLib AOT image ${image.substringAfterLast('/')})" else ""}", scope = scope)
+                    appLine(SharedStrings.get(SharedText.IOSL_MONO_STARTED, elapsed(started), if (image.isNotEmpty()) SharedStrings.get(SharedText.IOSL_AOT_IMAGE, image.substringAfterLast('/')) else ""), scope = scope)
                 }
                 MonoHost.setCrashLog(logPath)
                 MonoHost.exec(
@@ -396,11 +391,11 @@ class DarwinEngine(
             MonoHost.setCrashLog("")
             if (server.publicIp.enabled && quietStoppedRun.value != run && runNumber.value == run) {
                 frp.stop()
-                appLine("Public IP relay stopped.", scope = scope)
+                appLine(SharedStrings.get(SharedText.IOSL_RELAY_STOPPED), scope = scope)
             }
             if (quietStoppedRun.value == run) {
                 // The app already treated this tModLoader run as stopped; a later run may own the console now.
-                appLine("tModLoader's last thread ended (exit code $code).", scope = scope)
+                appLine(SharedStrings.get(SharedText.IOSL_TML_THREAD_ENDED, code), scope = scope)
                 output.closeWrite()
                 input.closeWrite()
                 input.closeRead()
@@ -415,16 +410,16 @@ class DarwinEngine(
             val error = if (code != 0) MonoHost.lastError() else ""
             if (code != 0 && error.isNotEmpty()) appLine(error, isError = true, scope = scope)
             appLine(
-                "Server ended with exit code $code after ${elapsed(started)}" + when {
-                    code == 0 && isTml -> ". Close the app fully and reopen it to start tModLoader again."
-                    code == 0 -> ". The app and its runtime keep running; Start runs it again."
-                    else -> ". See the lines above for why."
-                },
+                SharedStrings.get(SharedText.IOSL_SERVER_ENDED, code, elapsed(started), when {
+                    code == 0 && isTml -> SharedStrings.get(SharedText.IOSL_ENDED_TML)
+                    code == 0 -> SharedStrings.get(SharedText.IOSL_ENDED_VANILLA)
+                    else -> SharedStrings.get(SharedText.IOSL_ENDED_ERROR)
+                }),
                 isError = code != 0,
                 scope = scope,
             )
             if (code == 0 && DarwinFs.exists(worldFile)) {
-                appLine("World saved: ${visiblePath(worldFile)} (${megabytes(DarwinFs.size(worldFile) ?: 0L)} MB)", scope = scope)
+                appLine(SharedStrings.get(SharedText.IOSL_WORLD_SAVED, visiblePath(worldFile), megabytes(DarwinFs.size(worldFile) ?: 0L)), scope = scope)
             }
             finishSyncSession(scope = scope, uploadWorld = code == 0)
             IosBackgroundHosting.serverStopped(server.id)
@@ -447,15 +442,14 @@ class DarwinEngine(
         _state.update { it.copy(runState = EngineRunState.STOPPING, detail = SharedStrings.get(SharedText.DENG_SAVING_STOPPING)) }
         // The world save must finish even if iOS takes the background audio away meanwhile.
         IosBackgroundHosting.beginSaveTask()
-        appLine("Sent '${TerrariaConsoleText.EXIT_COMMAND}': Terraria saves the world, then stops.", scope = scope)
+        appLine(SharedStrings.get(SharedText.IOSL_SENT_EXIT, TerrariaConsoleText.EXIT_COMMAND), scope = scope)
         val run = runNumber.value
         if (runIsTml.value == 1) watchTmlQuietStop(run, scope)
         MonoHost.startThread("terraria-stop-watch") {
             sleep(STOP_WARNING_SECONDS.toUInt())
             if (runNumber.value == run && _state.value.runState == EngineRunState.STOPPING) {
                 appLine(
-                    "Still stopping after $STOP_WARNING_SECONDS s: saving a big world is slow in interpreter mode. " +
-                        "It keeps saving in the background; wait until it says the server ended.",
+                    SharedStrings.get(SharedText.IOSL_STILL_STOPPING, STOP_WARNING_SECONDS),
                     scope = scope,
                 )
             }
@@ -479,11 +473,10 @@ class DarwinEngine(
                     quietStoppedRun.value = run
                     if (frp.isRunning) {
                         frp.stop()
-                        appLine("Public IP relay stopped.", scope = scope)
+                        appLine(SharedStrings.get(SharedText.IOSL_RELAY_STOPPED), scope = scope)
                     }
                     appLine(
-                        "tModLoader saved the world and has been quiet for $quietFor s: the server counts as stopped. " +
-                            "tModLoader stays loaded until the app restarts; close the app fully and reopen it to start it again.",
+                        SharedStrings.get(SharedText.IOSL_TML_QUIET_STOP, quietFor),
                         scope = scope,
                     )
                     finishSyncSession(scope = scope, uploadWorld = true)
@@ -515,7 +508,7 @@ class DarwinEngine(
         appendLine(EngineConsoleLine(now(), line, error, scope))
         if (TerrariaConsoleText.isReadyLine(line) && _state.value.runState == EngineRunState.STARTING) {
             _state.update { it.copy(runState = EngineRunState.RUNNING, detail = SharedStrings.get(SharedText.DENG_RUNNING)) }
-            appLine("Server ready. Players on the same Wi-Fi can join this iPhone's IP address.", scope = scope)
+            appLine(SharedStrings.get(SharedText.IOSL_SERVER_READY), scope = scope)
         }
     }
 

@@ -196,7 +196,7 @@ class ServerHostService : Service() {
             lowMemoryGuard.shouldSaveOnTrimMemory(level, System.currentTimeMillis())
         ) {
             appendLine(
-                "$APP Android reported low system memory (level $level) — sending protective world save.",
+                "$APP ${getString(R.string.hostlog_low_memory, level)}",
                 isError = true,
             )
             writeStdin("save")
@@ -215,7 +215,7 @@ class ServerHostService : Service() {
 
     private fun startServerById(serverId: String, notice: String? = null) {
         if (!runningFlag.compareAndSet(false, true)) {
-            appendLine("$APP A server is already active.", isError = true)
+            appendLine("$APP ${getString(R.string.hostlog_already_active)}", isError = true)
             return
         }
         val server = ServerRepository(filesDir).loadServer(serverId)
@@ -275,7 +275,7 @@ class ServerHostService : Service() {
                     break
                 }
                 if (restartRequested.getAndSet(false) && exit != null) {
-                    appendLine("$APP Server stopped (exit $exit). Starting it again…", isError = false)
+                    appendLine("$APP ${getString(R.string.hostlog_stopped_restarting, exit)}", isError = false)
                     startedAtMillis = System.currentTimeMillis()
                     lastExitCode = null
                     hasRestartCommand = false
@@ -285,7 +285,7 @@ class ServerHostService : Service() {
                     activeRssBytes = 0L
                     playerTracker.reset()
                     firstWorldGenRestartTriggered.set(false)
-                    closeSessionWriter(exit, "Restarted")
+                    closeSessionWriter(exit, getString(R.string.hostlog_session_restarted))
                     synchronized(consoleLock) { consoleRing.clear() }
                     openSessionWriter(ServerRuntimePaths.logsDir(filesDir, serverId))
                     updateState(ServerRunState.STARTING, getString(R.string.host_restarting))
@@ -296,7 +296,7 @@ class ServerHostService : Service() {
                     val attempt = crashGuard.recordCrashAndAllowRestart(System.currentTimeMillis())
                     if (attempt != null) {
                         appendLine(
-                            "$APP Crash watchdog: server exited with code $exit. Restarting in 5s (attempt $attempt/${crashGuard.maxRestarts})…",
+                            "$APP ${getString(R.string.hostlog_watchdog_restarting, exit, attempt, crashGuard.maxRestarts)}",
                             isError = true,
                         )
                         updateState(ServerRunState.STARTING, getString(R.string.host_watchdog_restarting_attempt, attempt, crashGuard.maxRestarts))
@@ -318,13 +318,13 @@ class ServerHostService : Service() {
                         activeRssBytes = 0L
                         playerTracker.reset()
                         firstWorldGenRestartTriggered.set(false)
-                        closeSessionWriter(exit, "Crash watchdog restart")
+                        closeSessionWriter(exit, getString(R.string.hostlog_session_watchdog_restart))
                         synchronized(consoleLock) { consoleRing.clear() }
                         openSessionWriter(ServerRuntimePaths.logsDir(filesDir, serverId))
                         continue
                     } else {
                         appendLine(
-                            "$APP Crash watchdog paused (${crashGuard.maxRestarts} crashes in 10 min) to avoid a restart loop.",
+                            "$APP ${getString(R.string.hostlog_watchdog_paused, crashGuard.maxRestarts)}",
                             isError = true,
                         )
                     }
@@ -342,7 +342,7 @@ class ServerHostService : Service() {
                 break
             }
         } catch (error: Throwable) {
-            appendLine("$APP Fatal error: ${error.javaClass.simpleName}: ${error.message}", isError = true)
+            appendLine("$APP ${getString(R.string.hostlog_fatal_error, error.javaClass.simpleName, error.message)}", isError = true)
             updateState(ServerRunState.ERROR, error.message ?: getString(R.string.host_unexpected_failure))
         } finally {
             activeSyncSession?.let { syncSession ->
@@ -431,7 +431,7 @@ class ServerHostService : Service() {
         val copier = TmlServerCopier(filesDir)
         if (!copier.isCopyPresent(server.id)) {
             val sourceDir = tml.installDir
-            appendLine("$APP This server has no tModLoader copy yet. Copying tModLoader ${tml.versionTag} into its folder…", isError = false)
+            appendLine("$APP ${getString(R.string.hostlog_copying_tml_start, tml.versionTag)}", isError = false)
             updateState(ServerRunState.STARTING, getString(R.string.host_copying_tml))
             var lastTenth = -1
             try {
@@ -439,17 +439,17 @@ class ServerHostService : Service() {
                     val tenth = p.percent / 10
                     if (tenth != lastTenth) {
                         lastTenth = tenth
-                        appendLine("$APP Copying tModLoader: ${p.percent}% (${p.filesDone}/${p.filesTotal} files, ${p.bytesDone / MIB}/${p.bytesTotal / MIB} MB)", isError = false)
+                        appendLine("$APP ${getString(R.string.hostlog_copying_tml_progress, p.percent, p.filesDone, p.filesTotal, p.bytesDone / MIB, p.bytesTotal / MIB)}", isError = false)
                         updateState(ServerRunState.STARTING, getString(R.string.host_copying_tml_percent, p.percent))
                     }
                 }
-                appendLine("$APP Copied ${marker.files} files (${marker.bytes / MIB} MB).", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_copied_files, marker.files, marker.bytes / MIB)}", isError = false)
             } catch (e: NotEnoughSpaceException) {
                 return fail(e.message ?: getString(R.string.host_not_enough_space))
             }
             if (forceStopped.get()) return null
         } else {
-            copier.readMarker(server.id)?.let { appendLine("$APP Using this server's own tModLoader ${it.version} copy.", isError = false) }
+            copier.readMarker(server.id)?.let { appendLine("$APP ${getString(R.string.hostlog_using_own_tml, it.version)}", isError = false) }
         }
 
         ServerRuntimePaths.ensureSubdirectories(filesDir, server.id)
@@ -478,10 +478,10 @@ class ServerHostService : Service() {
         if (worldExistedBeforeStart && server.automation.autoSnapshotOnStart) {
             runCatching {
                 WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(filesDir, server.id))
-                    .takeSnapshot(worldsDir, worldNameFile, reason = "Pre-start")
+                    .takeSnapshot(worldsDir, worldNameFile, reason = getString(R.string.sset_backup_pre_start))
             }.onSuccess { snap ->
                 if (snap != null) {
-                    appendLine("$APP Pre-start world snapshot saved (${MemoryAllocation.formatBytes(snap.sizeBytes)}).", isError = false)
+                    appendLine("$APP ${getString(R.string.hostlog_pre_start_snapshot, MemoryAllocation.formatBytes(snap.sizeBytes))}", isError = false)
                 }
             }
         }
@@ -495,18 +495,22 @@ class ServerHostService : Service() {
         appendLine("$APP ${distro.displayName} · .NET ${dotnet.version} · ${environment.rootfs.name}", isError = false)
         val gcConserve = TmlLinuxLaunch.gcConserveMemoryLevel(totalRam, is32Bit = is32Bit)
         appendLine(
-            "$APP RAM allocation: ${MemoryAllocation.label(memoryMb)} " +
-                "(${if (server.memoryLimitMb == null) "automatic" else "set in Server settings"}; GC heap limit ${MemoryAllocation.hex(memoryMb)}, " +
-                "conserve=$gcConserve, highMem=75%, PGO=off, glibcArenas=2)" +
-                (totalRam?.let { " · phone RAM ${MemoryAllocation.gb(it, 1)}" } ?: ""),
+            "$APP " + getString(
+                R.string.hostlog_ram_allocation_tml,
+                MemoryAllocation.label(memoryMb),
+                getString(if (server.memoryLimitMb == null) R.string.hostlog_ram_automatic else R.string.hostlog_ram_set_in_settings),
+                MemoryAllocation.hex(memoryMb),
+                gcConserve,
+                totalRam?.let { getString(R.string.hostlog_phone_ram, MemoryAllocation.gb(it, 1)) } ?: "",
+            ),
             isError = false,
         )
         runStartupDiagnostics(TmlLinuxLaunch.environment(environment, serverDir, dotnetDir, shim.parentFile!!), dotnet.version, totalRam, memoryMb, is32Bit = is32Bit)
         if (forceStopped.get()) return null
-        appendLine("$APP World: ${server.world.worldName} (${server.world.worldSize}, ${server.world.difficulty}) on port ${server.world.port}", isError = false)
-        appendLine("$APP Mods enabled (${enabledMods.size}): ${if (enabledMods.isEmpty()) "none" else enabledMods.joinToString(", ")}", isError = false)
-        appendLine("$APP Config: ${config.name} · GC heap limit ${invocation.argv.firstOrNull { it.startsWith("DOTNET_GCHeapHardLimit=") }?.substringAfter('=')}", isError = false)
-        appendLine("$APP Guest command: ${invocation.guestCommand.joinToString(" ")}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_world_port, server.world.worldName, server.world.worldSize, server.world.difficulty, server.world.port)}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_mods_enabled, enabledMods.size, if (enabledMods.isEmpty()) getString(R.string.hostlog_none) else enabledMods.joinToString(", "))}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_config_gc, config.name, invocation.argv.firstOrNull { it.startsWith("DOTNET_GCHeapHardLimit=") }?.substringAfter('='))}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_guest_command, invocation.guestCommand.joinToString(" "))}", isError = false)
 
         killLeftoverFromPidFile()
         environment.tmpDir.mkdirs()
@@ -542,7 +546,7 @@ class ServerHostService : Service() {
         runCatching { stdin?.close() }
         stdin = null
         pidFile().delete()
-        appendLine("$APP Server process exited with code $exit.", isError = exit != 0 && currentState != ServerRunState.STOPPING)
+        appendLine("$APP ${getString(R.string.hostlog_process_exited, exit)}", isError = exit != 0 && currentState != ServerRunState.STOPPING)
         if (exit != 0 && currentState != ServerRunState.STOPPING && !forceStopped.get()) showServerLogException(serverDir)
         return exit
     }
@@ -577,19 +581,19 @@ class ServerHostService : Service() {
                 getString(R.string.host_terraria_not_installed, server.version ?: "").replace("  ", " "),
             )
         if (server.version != null && terraria.version != server.version) {
-            appendLine("$APP Terraria ${server.version} is not installed; using the installed ${terraria.version}.", isError = true)
+            appendLine("$APP ${getString(R.string.hostlog_terraria_fallback, server.version, terraria.version)}", isError = true)
         }
 
         val copier = TmlServerCopier(filesDir, spec = ServerCopySpec.TERRARIA)
         val marker = copier.readMarker(server.id)
         if (!copier.isCopyPresent(server.id) || marker?.version != terraria.version) {
-            appendLine("$APP Copying the Terraria ${terraria.version} server files into this server's folder…", isError = false)
+            appendLine("$APP ${getString(R.string.hostlog_copying_terraria, terraria.version)}", isError = false)
             updateState(ServerRunState.STARTING, getString(R.string.host_copying_terraria))
             try {
                 val copied = copier.copy(server.id, terraria.version, File(filesDir, terraria.relativePath), isCancelled = { forceStopped.get() }) { p ->
                     updateState(ServerRunState.STARTING, getString(R.string.host_copying_terraria_percent, p.percent))
                 }
-                appendLine("$APP Copied ${copied.files} files (${copied.bytes / MIB} MB): ${copied.entries.joinToString(", ")}.", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_copied_terraria, copied.files, copied.bytes / MIB, copied.entries.joinToString(", "))}", isError = false)
             } catch (e: NotEnoughSpaceException) {
                 return fail(e.message ?: getString(R.string.host_not_enough_space))
             } catch (e: com.tml.pockethoster.data.CopyCancelledException) {
@@ -597,7 +601,7 @@ class ServerHostService : Service() {
             }
             if (forceStopped.get()) return null
         } else {
-            appendLine("$APP Using this server's own Terraria ${marker.version} files.", isError = false)
+            appendLine("$APP ${getString(R.string.hostlog_using_own_terraria, marker.version)}", isError = false)
         }
 
         ServerRuntimePaths.worldsDir(filesDir, server.id).mkdirs()
@@ -614,10 +618,10 @@ class ServerHostService : Service() {
         if (worldExistedBeforeStart && server.automation.autoSnapshotOnStart) {
             runCatching {
                 WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(filesDir, server.id))
-                    .takeSnapshot(worldsDir, worldNameFile, reason = "Pre-start")
+                    .takeSnapshot(worldsDir, worldNameFile, reason = getString(R.string.sset_backup_pre_start))
             }.onSuccess { snap ->
                 if (snap != null) {
-                    appendLine("$APP Pre-start world snapshot saved (${MemoryAllocation.formatBytes(snap.sizeBytes)}).", isError = false)
+                    appendLine("$APP ${getString(R.string.hostlog_pre_start_snapshot, MemoryAllocation.formatBytes(snap.sizeBytes))}", isError = false)
                 }
             }
         }
@@ -633,19 +637,23 @@ class ServerHostService : Service() {
             isError = false,
         )
         appendLine(
-            "$APP RAM allocation: ${MemoryAllocation.label(memoryMb)} " +
-                "(${if (server.memoryLimitMb == null) "automatic" else "set in Server settings"}; Mono max-heap-size ${memoryMb}m)" +
-                (totalRam?.let { " · phone RAM ${MemoryAllocation.gb(it, 1)}" } ?: ""),
+            "$APP " + getString(
+                R.string.hostlog_ram_allocation_mono,
+                MemoryAllocation.label(memoryMb),
+                getString(if (server.memoryLimitMb == null) R.string.hostlog_ram_automatic else R.string.hostlog_ram_set_in_settings),
+                memoryMb,
+                totalRam?.let { getString(R.string.hostlog_phone_ram, MemoryAllocation.gb(it, 1)) } ?: "",
+            ),
             isError = false,
         )
         val worldExists = File(ServerRuntimePaths.worldsDir(filesDir, server.id), "${TerrariaServerConfigGenerator.worldFileName(server)}.wld").isFile
         appendLine(
-            "$APP World: ${server.world.worldName} (${server.world.worldSize}, ${server.world.difficulty}) on port ${server.world.port}" +
-                if (worldExists) "" else " · not created yet, Terraria generates it now (this takes a while)",
+            "$APP ${getString(R.string.hostlog_world_port, server.world.worldName, server.world.worldSize, server.world.difficulty, server.world.port)}" +
+                if (worldExists) "" else getString(R.string.hostlog_world_not_created),
             isError = false,
         )
-        appendLine("$APP Config: ${config.name}", isError = false)
-        appendLine("$APP Guest command: ${invocation.guestCommand.joinToString(" ")}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_config, config.name)}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_guest_command, invocation.guestCommand.joinToString(" "))}", isError = false)
         if (forceStopped.get()) return null
 
         killLeftoverFromPidFile()
@@ -682,7 +690,7 @@ class ServerHostService : Service() {
         runCatching { stdin?.close() }
         stdin = null
         pidFile().delete()
-        appendLine("$APP Server process exited with code $exit.", isError = exit != 0 && currentState != ServerRunState.STOPPING)
+        appendLine("$APP ${getString(R.string.hostlog_process_exited, exit)}", isError = exit != 0 && currentState != ServerRunState.STOPPING)
         if (exit == 0 && currentState == ServerRunState.STARTING && !forceStopped.get() && !restartRequested.get()) {
             // Terraria exits with 0 after "Server crash: …" too; never report that as a clean stop.
             lastExitCode = exit
@@ -702,7 +710,7 @@ class ServerHostService : Service() {
         memoryLimitMb: Int?,
         is32Bit: Boolean = false,
     ) {
-        appendLine("$APP Startup checks…", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_startup_checks)}", isError = false)
         val result = runCatching {
             LinuxTools.runner(this, env).run(
                 TmlLinuxLaunch.diagnosticCommand(dotnetVersion),
@@ -711,14 +719,14 @@ class ServerHostService : Service() {
                 cancel = { forceStopped.get() },
             ) { _, line -> appendDiagnosticLine(line) }
         }
-        result.exceptionOrNull()?.let { appendLine("$APP Startup checks could not run: ${it.message ?: it.javaClass.simpleName}", isError = true) }
-        result.getOrNull()?.takeIf { !it.ok }?.let { appendLine("$APP Startup checks: ${it.describe()}", isError = true) }
+        result.exceptionOrNull()?.let { appendLine("$APP ${getString(R.string.hostlog_startup_checks_failed, it.message ?: it.javaClass.simpleName)}", isError = true) }
+        result.getOrNull()?.takeIf { !it.ok }?.let { appendLine("$APP ${getString(R.string.hostlog_startup_checks_result, it.describe())}", isError = true) }
     }
 
     private fun appendDiagnosticLine(line: String) {
         when {
             TmlLinuxLaunch.isPreloadFailure(line) ->
-                appendLine("$APP Shim preload FAILED: $line", isError = true)
+                appendLine("$APP ${getString(R.string.hostlog_shim_preload_failed, line)}", isError = true)
             line.startsWith(APP) -> appendLine(line, isError = line.contains("MISSING") || line.contains(": NO "))
             line.isNotBlank() -> appendLine("$APP $line", isError = false)
         }
@@ -731,7 +739,7 @@ class ServerHostService : Service() {
         val tail = runCatching { readTail(log, 64 * 1024).lines() }.getOrNull() ?: return
         val excerpt = TmlLinuxLaunch.exceptionExcerpt(tail.takeLast(200))
         if (excerpt.isEmpty()) return
-        appendLine("$APP From tModLoader-Logs/server.log:", isError = true)
+        appendLine("$APP ${getString(R.string.hostlog_from_server_log)}", isError = true)
         excerpt.forEach { appendLine("$APP   $it", isError = true) }
     }
 
@@ -769,7 +777,7 @@ class ServerHostService : Service() {
     private fun handleServerLine(line: String, isError: Boolean) {
         appendLine(line, isError)
         if (TmlLinuxLaunch.isPreloadFailure(line)) {
-            appendLine("$APP The hide_android shim did NOT load (see the line above), so MonoMod may treat this as Android.", isError = true)
+            appendLine("$APP ${getString(R.string.hostlog_shim_not_loaded)}", isError = true)
         }
         val ready = if (activeSoftware == ServerSoftware.TERRARIA) {
             TerrariaLinuxLaunch.isReadyLine(line) || ConsoleOutput.isServerStartedLine(line)
@@ -790,7 +798,7 @@ class ServerHostService : Service() {
                 firstWorldGenRestartTriggered.compareAndSet(false, true)
             ) {
                 appendLine(
-                    "$APP First-time world generation complete. Saving and restarting cleanly to free WorldGen RAM…",
+                    "$APP ${getString(R.string.hostlog_worldgen_restart)}",
                     isError = false,
                 )
                 Thread(
@@ -890,7 +898,7 @@ class ServerHostService : Service() {
                                 lowMemoryGuard.evaluateRss(rss, activeMemoryLimitMb, System.currentTimeMillis())
                             ) {
                                 appendLine(
-                                    "$APP High RAM usage (${MemoryAllocation.formatBytes(rss)} / ${MemoryAllocation.label(activeMemoryLimitMb)}) — sending protective world save.",
+                                    "$APP ${getString(R.string.hostlog_high_ram, MemoryAllocation.formatBytes(rss), MemoryAllocation.label(activeMemoryLimitMb))}",
                                     isError = true,
                                 )
                                 writeStdin("save")
@@ -903,7 +911,7 @@ class ServerHostService : Service() {
                         val now = System.currentTimeMillis()
                         if (now - lastAutoSaveAt >= saveMins * 60_000L) {
                             lastAutoSaveAt = now
-                            appendLine("$APP Auto-save triggered (every ${saveMins}m).", isError = false)
+                            appendLine("$APP ${getString(R.string.hostlog_auto_save, saveMins)}", isError = false)
                             writeStdin("save")
                         }
                     }
@@ -936,7 +944,7 @@ class ServerHostService : Service() {
                                 syncSaveSawComplete = false
                                 syncSaveRequestedAt = now
                                 pendingSyncUpload = true
-                                appendLine("$APP Cloud Sync: saving world before upload…", isError = false)
+                                appendLine("$APP ${getString(R.string.hostlog_cloud_sync_saving)}", isError = false)
                                 writeStdin("save")
                             }
                         }
@@ -963,7 +971,7 @@ class ServerHostService : Service() {
     private fun handleConsoleCommand(cmd: String) {
         appendLine("> $cmd", isError = false)
         if (!writeStdin(cmd)) {
-            appendLine("$APP The server is not accepting commands right now.", isError = true)
+            appendLine("$APP ${getString(R.string.engine_not_accepting_commands)}", isError = true)
             return
         }
         if (cmd.equals("exit", ignoreCase = true) || cmd.equals("exit-nosave", ignoreCase = true)) {
@@ -980,18 +988,18 @@ class ServerHostService : Service() {
         }
         if (currentState == ServerRunState.STOPPING) return
         restartRequested.set(restart)
-        if (restart) appendLine("$APP Restarting… sending 'exit' so the world is saved first.", isError = false)
-        else appendLine("$APP Stopping… sending 'exit' so the world is saved first.", isError = false)
+        if (restart) appendLine("$APP ${getString(R.string.hostlog_restarting_exit)}", isError = false)
+        else appendLine("$APP ${getString(R.string.hostlog_stopping_exit)}", isError = false)
         updateState(ServerRunState.STOPPING, if (restart) getString(R.string.host_saving_then_restarting) else getString(R.string.host_saving_and_stopping))
         updateNotification(activeServerName ?: getString(R.string.ss_page_server), if (restart) getString(R.string.host_restarting) else getString(R.string.host_saving_and_stopping))
         if (process == null) {
             // Still preparing (copying tModLoader): nothing to save yet.
-            appendLine("$APP The server process has not started yet; cancelling.", isError = false)
+            appendLine("$APP ${getString(R.string.hostlog_not_started_cancel)}", isError = false)
             restartRequested.set(false)
             forceStopped.set(true)
             return
         }
-        if (!writeStdin("exit")) appendLine("$APP Could not send 'exit'; the server will be stopped.", isError = true)
+        if (!writeStdin("exit")) appendLine("$APP ${getString(R.string.hostlog_could_not_send_exit)}", isError = true)
         scheduleStopTimeout()
     }
 
@@ -1000,7 +1008,7 @@ class ServerHostService : Service() {
         incomingHandler.postDelayed({
             if (process === proc && proc.isAlive) {
                 stopTimedOut.set(true)
-                appendLine("$APP The server did not exit within ${STOP_TIMEOUT_MS / 1000} s; stopping its processes.", isError = true)
+                appendLine("$APP ${getString(R.string.hostlog_stop_timeout, STOP_TIMEOUT_MS / 1000)}", isError = true)
                 killProcessTree()
             }
         }, STOP_TIMEOUT_MS)
@@ -1009,7 +1017,7 @@ class ServerHostService : Service() {
     /** Kills the PRoot process tree at once (SIGKILL), without waiting for a save. */
     private fun forceStop() {
         if (!runningFlag.get()) return
-        appendLine("$APP Force stop: killing the server processes now (no save).", isError = true)
+        appendLine("$APP ${getString(R.string.hostlog_force_stop)}", isError = true)
         forceStopped.set(true)
         restartRequested.set(false)
         updateState(ServerRunState.STOPPING, getString(R.string.host_force_stopping))
@@ -1074,7 +1082,7 @@ class ServerHostService : Service() {
         activeFrpConfigFile = configFile
         if (server.password.isBlank()) {
             appendLine(
-                "$APP Security notice: Public IP is enabled with no join password. Anyone who finds this port can join — set a unique password in Server settings → Gameplay.",
+                "$APP ${getString(R.string.hostlog_no_password_notice)}",
                 isError = true,
             )
         }
@@ -1097,7 +1105,7 @@ class ServerHostService : Service() {
 
     private fun startFrpTunnel(prepared: PreparedFrpTunnel) {
         val relay = prepared.server.publicIp
-        appendLine("$APP Public IP tunnel (frpc): connecting to ${relay.effectiveAddr()}:${relay.effectiveControlPort()} → ${prepared.endpoint}", isError = false)
+        appendLine("$APP ${getString(R.string.hostlog_tunnel_connecting, relay.effectiveAddr(), relay.effectiveControlPort(), prepared.endpoint)}", isError = false)
         prepared.environment.tmpDir.mkdirs()
         val builder = ProcessBuilder(prepared.invocation.argv).directory(prepared.environment.tmpDir)
         builder.environment().clear()
@@ -1171,19 +1179,19 @@ class ServerHostService : Service() {
                 tunnelState = TunnelState.CONNECTED
                 tunnelDetail = getString(R.string.host_public_ip_active, prepared.endpoint)
                 appendLine("$APP ${FrpLinuxLaunch.startedLine(prepared.server)}", isError = false)
-                appendLine("$APP Public IP active! Players can join via IP: ${prepared.endpoint}", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_public_ip_active, prepared.endpoint)}", isError = false)
                 val nextDetail = if (currentState == ServerRunState.RUNNING) getString(R.string.host_running_detail, prepared.endpoint) else statusDetail
                 updateState(currentState, nextDetail)
                 if (currentState == ServerRunState.RUNNING) {
                     updateNotification(activeServerName ?: getString(R.string.ss_page_server), getString(R.string.host_running_detail, prepared.endpoint))
                 }
             }
-            is FrpLogEvent.LocalServiceUnreachable -> appendLine("$APP Relay: ${event.detail}", isError = true)
-            is FrpLogEvent.SessionTrouble -> appendLine("$APP Relay: ${event.detail}", isError = true)
+            is FrpLogEvent.LocalServiceUnreachable -> appendLine("$APP ${getString(R.string.hostlog_relay_detail, event.detail)}", isError = true)
+            is FrpLogEvent.SessionTrouble -> appendLine("$APP ${getString(R.string.hostlog_relay_detail, event.detail)}", isError = true)
             is FrpLogEvent.Error -> {
                 tunnelState = TunnelState.ERROR
                 tunnelDetail = event.detail
-                appendLine("$APP Tunnel error: ${event.detail}", isError = true)
+                appendLine("$APP ${getString(R.string.hostlog_tunnel_error, event.detail)}", isError = true)
                 updateState(currentState, statusDetail)
             }
             null -> Unit
@@ -1200,8 +1208,7 @@ class ServerHostService : Service() {
         tunnelState = TunnelState.ERROR
         tunnelDetail = frpRelayDroppedDetail()
         appendLine(
-            "$APP Relay: the connection to ${FreeFrpRelay.LABEL} dropped. Players on the Public IP were cut off; " +
-                "restart the server to reconnect (same Wi-Fi joins still work).",
+            "$APP ${getString(R.string.hostlog_relay_dropped, FreeFrpRelay.LABEL)}",
             isError = true,
         )
         // SIGTERM first so frpc logs out and freefrp.com frees the port at once (as stopFrpTunnel).
@@ -1234,19 +1241,18 @@ class ServerHostService : Service() {
         val address = publicAddress
         when {
             address == null || tunnelState == TunnelState.OFF ->
-                appendLine("$APP Server ready. Players on the same Wi-Fi can join via IP: $local", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_ready_lan, local)}", isError = false)
             tunnelState == TunnelState.CONNECTED -> {
-                appendLine("$APP Server ready. Players can join via Public IP: $address (same Wi-Fi: $local)", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_ready_public, address, local)}", isError = false)
                 appendLine(
-                    "$APP If a join through the Public IP stalls (for example on \"Receiving tile data\"), try a join on the same Wi-Fi at $local. " +
-                        "If that works, the server is fine and the relay path is the problem; the [frpc] and Relay lines here say why.",
+                    "$APP ${getString(R.string.hostlog_join_stall_tip, local)}",
                     isError = false,
                 )
             }
             tunnelState == TunnelState.CONNECTING ->
-                appendLine("$APP Server ready. Same Wi-Fi: $local. Public IP $address works once the tunnel connects.", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_ready_connecting, local, address)}", isError = false)
             else ->
-                appendLine("$APP Server ready. Same Wi-Fi: $local. The Public IP tunnel failed: ${tunnelDetail ?: "see [frpc] lines above"}", isError = true)
+                appendLine("$APP ${getString(R.string.hostlog_ready_tunnel_failed, local, tunnelDetail ?: getString(R.string.hostlog_see_frpc_lines))}", isError = true)
         }
     }
 
@@ -1296,7 +1302,7 @@ class ServerHostService : Service() {
             val pid = runCatching { file.readText().trim().toInt() }.getOrNull() ?: return@forEach
             val cmd = ProcessTree.commandLine(pid)
             if (cmd != null && cmd.contains(ProotRunner.PROOT_LIB)) {
-                appendLine("$APP Ending a leftover process from an earlier session (pid $pid).", isError = false)
+                appendLine("$APP ${getString(R.string.hostlog_ending_leftover, pid)}", isError = false)
                 ProcessTree.descendants(pid, ProcessTree.snapshot()).forEach { runCatching { android.os.Process.sendSignal(it, SIGKILL) } }
                 runCatching { android.os.Process.sendSignal(pid, SIGKILL) }
             }

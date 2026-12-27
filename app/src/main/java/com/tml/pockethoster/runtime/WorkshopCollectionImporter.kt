@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -75,7 +77,7 @@ object WorkshopCollectionImporter {
 
     /** Calls Steam's public `GetCollectionDetails/v1/` HTTPS endpoint to retrieve child item IDs. */
     fun fetchCollectionChildIds(collectionId: String): List<String> {
-        require(PURE_DIGITS_REGEX.matches(collectionId)) { "Invalid Steam Workshop Collection ID" }
+        require(PURE_DIGITS_REGEX.matches(collectionId)) { AppStrings.get(R.string.workshop_collection_invalid_id) }
         val body = "collectioncount=1&publishedfileids[0]=${URLEncoder.encode(collectionId, "UTF-8")}"
         val conn = (URL(COLLECTION_API_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -120,10 +122,10 @@ object WorkshopCollectionImporter {
         installedModIdsLower: Set<String>,
     ): WorkshopCollectionPreview {
         val collectionId = extractCollectionId(rawInput)
-            ?: throw IOException("Enter a valid Steam Workshop Collection ID or link.")
+            ?: throw IOException(AppStrings.get(R.string.workshop_collection_enter_id))
         val childIds = fetchCollectionChildIds(collectionId)
         if (childIds.isEmpty()) {
-            throw IOException("No items found in collection #$collectionId. Make sure it is a public Steam Collection.")
+            throw IOException(AppStrings.get(R.string.workshop_collection_empty, collectionId))
         }
         val detailsById = LinkedHashMap<String, WorkshopItemSummary>()
         childIds.chunked(BATCH_CHUNK_SIZE).forEach { chunk ->
@@ -146,7 +148,7 @@ object WorkshopCollectionImporter {
             )
         }
         if (entries.isEmpty()) {
-            throw IOException("Could not load item details for collection #$collectionId.")
+            throw IOException(AppStrings.get(R.string.workshop_collection_no_details, collectionId))
         }
         return WorkshopCollectionPreview(collectionId = collectionId, entries = entries)
     }
@@ -164,7 +166,7 @@ object WorkshopCollectionImporter {
         items.forEach { item ->
             item.dependencyIds.forEach { depId ->
                 if (depId !in selectedIds && depId !in installedWorkshopIds && depId !in queue) {
-                    queue[depId] = "Dependency #$depId" to true
+                    queue[depId] = AppStrings.get(R.string.dws_dependency_label, depId) to true
                 }
             }
             queue[item.id] = item.title.ifBlank { "#${item.id}" } to false
@@ -179,7 +181,7 @@ object WorkshopCollectionImporter {
             val (label, isDep) = meta
             val prefix = "[${idx + 1}/$total] "
             try {
-                onProgress("${prefix}Downloading $label…")
+                onProgress(AppStrings.get(R.string.dws_downloading_label, prefix, label))
                 val dl = WorkshopBridgeClient.download(
                     context = context,
                     appId = WorkshopBridgeClient.APP_TMODLOADER,

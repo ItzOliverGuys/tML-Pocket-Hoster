@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -79,7 +81,7 @@ class ServerRuntimeController(private val appContext: Context) {
             ) {
                 val updated = prev.copy(
                     state = ServerRunState.STOPPED,
-                    statusDetail = prev.statusDetail ?: "Server process ended",
+                    statusDetail = prev.statusDetail ?: AppStrings.get(R.string.runtime_process_ended),
                     tunnelState = TunnelState.OFF,
                     tunnelDetail = null,
                 )
@@ -118,7 +120,7 @@ class ServerRuntimeController(private val appContext: Context) {
         flushScheduled = false
 
         val initialLines = listOfNotNull(
-            ConsoleLine(nowStamp(), "${ConsoleCommands.APP_PREFIX} Starting $serverName…"),
+            ConsoleLine(nowStamp(), "${ConsoleCommands.APP_PREFIX} " + AppStrings.get(R.string.engine_starting_server, serverName)),
             notice?.let { ConsoleLine(nowStamp(), it, true) },
         )
         val initialStatus = ServerRunStatus(

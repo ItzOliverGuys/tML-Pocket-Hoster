@@ -201,8 +201,8 @@ class RecommendationEngine(private val data: CompatibilityData) {
         }
         if (input.selectedVersion != null && recommended != null && input.selectedVersion != recommended.version) {
             val selectedStatus = effective?.status ?: CompatStatus.UNKNOWN
-            warnings += AppStrings.get(R.string.rec_selected_vs_recommended, input.selectedVersion, selectedStatus.label, recommended.version,
-                recommendedAssessment?.status?.label ?: CompatStatus.UNKNOWN.label)
+            warnings += AppStrings.get(R.string.rec_selected_vs_recommended, input.selectedVersion, selectedStatus.displayName, recommended.version,
+                recommendedAssessment?.status?.displayName ?: CompatStatus.UNKNOWN.displayName)
         }
         if (effective != null) {
             if (effective.best == null) {
@@ -223,7 +223,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
             why += option.entry.reason
             sources += option.entry.sources
             effective?.options.orEmpty().filter { it !== option }.forEach { other ->
-                why += AppStrings.get(R.string.rec_why_not_recommended, other.entry.runtimeType.label, other.entry.runtimeVersion, other.status.label, other.entry.reason)
+                why += AppStrings.get(R.string.rec_why_not_recommended, other.entry.runtimeType.label, other.entry.runtimeVersion, other.status.displayName, other.entry.reason)
                 sources += other.entry.sources
             }
             option.entry.nativeDependencies

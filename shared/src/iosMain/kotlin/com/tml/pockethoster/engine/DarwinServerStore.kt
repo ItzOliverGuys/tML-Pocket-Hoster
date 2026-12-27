@@ -1,5 +1,7 @@
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.storage.ServerProfileCodec
 import com.tml.pockethoster.storage.ServerStorageLayout
@@ -46,18 +48,18 @@ class DarwinServerStore(private val paths: DarwinPaths = DarwinPaths.default()) 
         if (!ServerStorageLayout.isSafeSegment(server.id)) throw StorageException("Invalid server ID")
         val isNew = !DarwinFs.exists(paths.profileFile(server.id))
         if (!DarwinFs.mkdirs(paths.profileFile(server.id).substringBeforeLast('/'))) {
-            throw StorageException("Could not create the server's profile folder.")
+            throw StorageException(SharedStrings.get(SharedText.IOSS_PROFILE_FOLDER_FAILED))
         }
         if (!DarwinFs.write(paths.profileFile(server.id), ServerProfileCodec.encode(server).encodeToByteArray())) {
-            throw StorageException("Could not save the server profile.")
+            throw StorageException(SharedStrings.get(SharedText.IOSS_PROFILE_SAVE_FAILED))
         }
         if (read(server.id) != server.normalizedForStorage()) {
             if (isNew) DarwinFs.remove(paths.profileFile(server.id).substringBeforeLast('/'))
-            throw StorageException("The saved server profile did not read back.")
+            throw StorageException(SharedStrings.get(SharedText.IOSS_PROFILE_READBACK_FAILED))
         }
         if (!DarwinFs.mkdirs(paths.serverDir(server.id))) {
             if (isNew) DarwinFs.remove(paths.profileFile(server.id).substringBeforeLast('/'))
-            throw StorageException("Could not create the server's folder.")
+            throw StorageException(SharedStrings.get(SharedText.IOSS_FOLDER_FAILED))
         }
     }
 
@@ -67,9 +69,9 @@ class DarwinServerStore(private val paths: DarwinPaths = DarwinPaths.default()) 
      */
     fun delete(id: String) {
         if (!ServerStorageLayout.isSafeSegment(id)) throw StorageException("Invalid server ID")
-        if (!DarwinFs.remove(paths.serverDir(id))) throw StorageException("Could not delete the server's files.")
+        if (!DarwinFs.remove(paths.serverDir(id))) throw StorageException(SharedStrings.get(SharedText.IOSS_DELETE_FILES_FAILED))
         if (!DarwinFs.remove(paths.profileFile(id).substringBeforeLast('/'))) {
-            throw StorageException("Could not delete the server profile.")
+            throw StorageException(SharedStrings.get(SharedText.IOSS_DELETE_PROFILE_FAILED))
         }
     }
 

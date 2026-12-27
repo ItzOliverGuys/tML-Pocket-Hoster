@@ -55,7 +55,7 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
 
     /** Starts the tunnel for [server]; [line] gets console lines (text, isError). Returns why it failed, or null. */
     fun start(server: ServerConfig, line: (String, Boolean) -> Unit): String? {
-        if (!isAvailable) return "The frp tunnel library is not part of this build (CI builds it into the IPA)."
+        if (!isAvailable) return SharedStrings.get(SharedText.IOSL_FRP_NOT_BUILT)
         stop()
         val dir = "${paths.dataDir}/frp"
         DarwinFs.mkdirs(dir)
@@ -63,12 +63,12 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
         val configFile = "$dir/frpc.toml"
         NSFileManager.defaultManager.removeItemAtPath(logFile, null)
         val port = server.world.port
-        if (!DarwinFs.write(configFile, FrpcConfigText.build(server, port, logFile).encodeToByteArray())) return "Could not write frpc.toml"
+        if (!DarwinFs.write(configFile, FrpcConfigText.build(server, port, logFile).encodeToByteArray())) return SharedStrings.get(SharedText.IOSL_FRP_WRITE_FAILED)
         if (tph_frpc_call_start(configFile) != 0) {
-            return "frpc did not start: " + (tph_frpc_call_last_error()?.toKString().orEmpty().ifEmpty { "unknown error" })
+            return SharedStrings.get(SharedText.IOSL_FRP_NOT_STARTED, tph_frpc_call_last_error()?.toKString().orEmpty().ifEmpty { SharedStrings.get(SharedText.IOSL_UNKNOWN_ERROR) })
         }
         val gen = generation.addAndGet(1)
-        line("Relay: frpc ${version.ifEmpty { "(in-app)" }} connecting to ${FreeFrpRelay.LABEL} for public port $port…", false)
+        line(SharedStrings.get(SharedText.IOSL_FRP_CONNECTING, version.ifEmpty { "(in-app)" }, FreeFrpRelay.LABEL, port), false)
         MonoHost.startThread("frpc-log") { follow(logFile, gen, server, port, line) }
         return null
     }
@@ -123,7 +123,7 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
                     is FrpLogEvent.ProxyStarted -> {
                         val addr = "${FreeFrpRelay.HOST}:$port"
                         _liveAddress.value = addr
-                        line("Relay: public address $addr is live (frp proxy ${FrpcConfigText.proxyName(server, port)} → 127.0.0.1:$port)", false)
+                        line(SharedStrings.get(SharedText.IOSL_FRP_LIVE, addr, FrpcConfigText.proxyName(server, port), port), false)
                     }
                     is FrpLogEvent.Error -> line("Relay: ${event.detail}", true)
                     is FrpLogEvent.SessionTrouble -> line("Relay: ${event.detail}", true)
@@ -133,7 +133,7 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
             }
             if (!reportedExit && tph_frpc_call_state() == 2) {
                 reportedExit = true
-                line("Relay: frpc stopped: ${tph_frpc_call_last_error()?.toKString().orEmpty()}", true)
+                line(SharedStrings.get(SharedText.IOSL_FRP_STOPPED, tph_frpc_call_last_error()?.toKString().orEmpty()), true)
             }
             usleep(500_000u)
         }

@@ -1,5 +1,8 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
+
 /**
  * Which foreground-service type each service passes to startForeground, by Android version,
  * and how a refusal is reported. Pure, so it is unit-tested.
@@ -38,6 +41,6 @@ object ForegroundServiceTypes {
     /** The Console / UI line for a refused server service. */
     fun serverRefusalMessage(error: Throwable): String {
         val reason = error.message?.trim()?.takeIf { it.isNotEmpty() } ?: error.javaClass.simpleName
-        return "Android refused to start the server service: $reason"
+        return AppStrings.get(R.string.fgs_refused, reason)
     }
 }
