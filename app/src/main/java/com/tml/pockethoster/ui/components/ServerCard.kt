@@ -259,8 +259,8 @@ fun ServerCard(
                     Row(Modifier.weight(1f).clickable(onClick = onSelect), verticalAlignment = Alignment.CenterVertically) {
                         CoverArt(cover, Modifier.size(62.dp).clip(RoundedCornerShape(11.dp)), animate)
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(server.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
+                            FitText(server.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FitText(
                                 "$visibleStatus · ${stringResource(server.software.shortLabelRes())}",
                                 color = colors.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -374,12 +374,12 @@ private fun WorldHeader(
         Column(
             Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(start = 16.dp, end = 14.dp, top = 58.dp, bottom = 11.dp),
         ) {
-            Text(
+            FitText(
                 server.name, fontFamily = PixelTitle, fontSize = 40.sp, lineHeight = 40.sp, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF0B1027), androidx.compose.ui.geometry.Offset(0f, 4f), 2f)),
             )
-            Text(subtitle, color = Color(0xFFE1E6FF), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(subtitle, color = Color(0xFFE1E6FF), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 13.dp, top = 6.dp, end = 7.dp),
@@ -399,7 +399,7 @@ private fun WorldHeader(
                         drawCircle(accent)
                     })
                     Spacer(Modifier.width(7.dp))
-                    Text(status, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(status, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(onClick = onMenu) {
@@ -461,7 +461,7 @@ private fun androidx.compose.foundation.layout.RowScope.Metric(icon: Int, label:
             Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FitText(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (action != null) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(14.dp))
         }
     }
@@ -512,7 +512,7 @@ private fun DashAction(
             Icon(icon, if (iconOnly) title else null, Modifier.size(if (iconOnly) 21.dp else 17.dp))
             if (!iconOnly) {
                 Spacer(Modifier.width(5.dp))
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FitText(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -559,7 +559,7 @@ private fun ServerMenuSheet(
             ServerInitialsTile(name = server.name, size = 40)
             Spacer(modifier = Modifier.width(12.dp))
             Column {
-                Text(
+                FitText(
                     server.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,

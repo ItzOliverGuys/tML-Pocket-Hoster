@@ -167,7 +167,7 @@ fun ServerConfigEditor(
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text(stringResource(Res.string.cfged_search_parameters)) },
+                    placeholder = { FitText(stringResource(Res.string.cfged_search_parameters)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
                         { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.files_search_clear)) } }
@@ -228,7 +228,7 @@ private fun CategoryChip(label: String, count: Int, selected: Boolean, onClick: 
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(if (count > 0) "$label · $count" else label) },
+        label = { FitText(if (count > 0) "$label · $count" else label) },
         shape = RoundedCornerShape(10.dp),
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -295,7 +295,7 @@ private fun ParameterCard(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
+                    FitText(
                         parameter.key,
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,

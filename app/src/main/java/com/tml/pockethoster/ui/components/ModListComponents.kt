@@ -282,7 +282,7 @@ fun ModItemCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = mod.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -301,7 +301,7 @@ fun ModItemCard(
                 } else {
                     stringResource(R.string.modlist_unreadable_tmod, formatModBytes(mod.sizeBytes))
                 }
-                Text(
+                FitText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -410,7 +410,7 @@ fun StatusBadgePill(
         shape = RoundedCornerShape(50),
         color = container,
     ) {
-        Text(
+        FitText(
             text = text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
@@ -589,7 +589,7 @@ fun ModSearchAndFilterBar(
                 null
             },
             placeholder = {
-                Text(
+                FitText(
                     text = stringResource(R.string.mods_search_placeholder),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -605,30 +605,30 @@ fun ModSearchAndFilterBar(
             FilterChip(
                 selected = selectedFilter == ModFilter.ALL,
                 onClick = { onSelectFilter(ModFilter.ALL) },
-                label = { Text(stringResource(R.string.modlist_all, mods.size)) },
+                label = { FitText(stringResource(R.string.modlist_all, mods.size)) },
             )
             FilterChip(
                 selected = selectedFilter == ModFilter.ENABLED,
                 onClick = { onSelectFilter(ModFilter.ENABLED) },
-                label = { Text(stringResource(R.string.public_ip_enabled_value, enabledCount)) },
+                label = { FitText(stringResource(R.string.public_ip_enabled_value, enabledCount)) },
             )
             FilterChip(
                 selected = selectedFilter == ModFilter.SERVER_SAFE,
                 onClick = { onSelectFilter(ModFilter.SERVER_SAFE) },
-                label = { Text(stringResource(R.string.modlist_server_safe, serverSafeCount)) },
+                label = { FitText(stringResource(R.string.modlist_server_safe, serverSafeCount)) },
             )
             if (clientOnlyCount > 0) {
                 FilterChip(
                     selected = selectedFilter == ModFilter.CLIENT_ONLY,
                     onClick = { onSelectFilter(ModFilter.CLIENT_ONLY) },
-                    label = { Text(stringResource(R.string.modlist_client_only_2, clientOnlyCount)) },
+                    label = { FitText(stringResource(R.string.modlist_client_only_2, clientOnlyCount)) },
                 )
             }
             if (issuesCount > 0) {
                 FilterChip(
                     selected = selectedFilter == ModFilter.ISSUES,
                     onClick = { onSelectFilter(ModFilter.ISSUES) },
-                    label = { Text(stringResource(R.string.modlist_issues, issuesCount)) },
+                    label = { FitText(stringResource(R.string.modlist_issues, issuesCount)) },
                 )
             }
         }
@@ -916,7 +916,7 @@ fun ModDetailBottomSheet(
                             ) {
                                 Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.modlist_edit, single.displayName), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                FitText(stringResource(R.string.modlist_edit, single.displayName), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -933,7 +933,7 @@ fun ModDetailBottomSheet(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(
+                                                FitText(
                                                     text = cfg.displayName,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.SemiBold,
@@ -1050,7 +1050,7 @@ fun ModPacksDialog(
                     OutlinedTextField(
                         value = newPackName,
                         onValueChange = { newPackName = it },
-                        label = { Text(stringResource(R.string.modlist_preset_name)) },
+                        label = { FitText(stringResource(R.string.modlist_preset_name)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -1082,7 +1082,7 @@ fun ModPacksDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    FitText(
                                         text = pack.name,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
@@ -1131,7 +1131,7 @@ private fun DetailRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
+        FitText(
             text = value,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,

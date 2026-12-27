@@ -1,6 +1,7 @@
 package com.tml.pockethoster.ui.pixel
 
 import com.tml.pockethoster.ui.components.*
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.navigation.*
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -113,7 +114,7 @@ internal fun MainTab.pixelIcon(): DrawableResource = when (this) {
 
 @Composable
 private fun NavLabel(res: StringResource, tint: Color) {
-    Text(
+    FitText(
         stringResource(res),
         Modifier.padding(bottom = 9.dp),
         color = tint,

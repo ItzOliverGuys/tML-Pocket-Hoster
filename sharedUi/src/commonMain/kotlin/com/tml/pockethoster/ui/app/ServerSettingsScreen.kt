@@ -103,6 +103,7 @@ import com.tml.pockethoster.domain.WorldDifficulty
 import com.tml.pockethoster.domain.WorldSize
 import com.tml.pockethoster.service.ServerRunState
 import com.tml.pockethoster.storage.ServerStorageLayout
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ServerConfigEditor
 import com.tml.pockethoster.ui.components.ServerInitialsTile
 import com.tml.pockethoster.ui.model.ServerSettingsLayout
@@ -372,8 +373,8 @@ private fun ServerHeaderCard(server: ServerConfig, onClick: () -> Unit) {
                 ServerInitialsTile(server.name, size = 48)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(softwareLabel(server), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    FitText(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(softwareLabel(server), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.files_action_rename), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -392,8 +393,8 @@ private fun ServerHeaderCard(server: ServerConfig, onClick: () -> Unit) {
 @Composable
 private fun HeaderStat(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(label, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        FitText(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -436,7 +437,7 @@ private fun SettingsNavRow(icon: ImageVector, title: String, summary: String, on
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -448,7 +449,7 @@ private fun SettingsTopBar(title: String, onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -519,7 +520,7 @@ private fun <T> ChoiceGroup(options: List<T>, selected: T, label: @Composable (T
         options.chunked(2).forEach { rowOptions ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowOptions.forEach { option ->
-                    FilterChip(selected = option == selected, onClick = { onSelected(option) }, label = { Text(label(option)) }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = option == selected, onClick = { onSelected(option) }, label = { FitText(label(option)) }, modifier = Modifier.weight(1f))
                 }
                 if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -539,7 +540,7 @@ private fun NamePage(server: ServerConfig, save: (ServerConfig) -> Boolean, onBa
         OutlinedTextField(
             value = name,
             onValueChange = { name = it; showErrors = false },
-            label = { Text(stringResource(Res.string.field_server_name)) },
+            label = { FitText(stringResource(Res.string.field_server_name)) },
             singleLine = true,
             isError = showErrors && issue != null,
             supportingText = {
@@ -707,7 +708,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
         OutlinedTextField(
             value = worldName,
             onValueChange = { worldName = it; showErrors = false },
-            label = { Text(stringResource(Res.string.field_world_name)) },
+            label = { FitText(stringResource(Res.string.field_world_name)) },
             singleLine = true,
             isError = showErrors && nameIssue != null,
             supportingText = {
@@ -721,7 +722,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
         OutlinedTextField(
             value = seed,
             onValueChange = { seed = it; showErrors = false },
-            label = { Text(stringResource(Res.string.field_seed)) },
+            label = { FitText(stringResource(Res.string.field_seed)) },
             singleLine = true,
             isError = showErrors && seedIssue != null,
             supportingText = {
@@ -861,7 +862,7 @@ private fun PerformancePage(server: ServerConfig, state: AppState, save: (Server
             Text(stringResource(Res.string.sset_sends_save_to_the_console_automatically), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ServerAutomationConfig.AUTO_SAVE_OPTIONS.forEach { mins ->
-                    FilterChip(selected = autoSave == mins, onClick = { autoSave = mins }, label = { Text(if (mins == 0) stringResource(Res.string.sset_off) else "${mins}m") })
+                    FilterChip(selected = autoSave == mins, onClick = { autoSave = mins }, label = { FitText(if (mins == 0) stringResource(Res.string.sset_off) else "${mins}m") })
                 }
             }
         }
@@ -957,7 +958,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         OutlinedTextField(
             value = portText,
             onValueChange = { portText = it; showErrors = false },
-            label = { Text(stringResource(Res.string.port_label)) },
+            label = { FitText(stringResource(Res.string.port_label)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             trailingIcon = if (publicIpEnabled) {
@@ -1057,7 +1058,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         OutlinedTextField(
             value = maxPlayersText,
             onValueChange = { maxPlayersText = it; showErrors = false },
-            label = { Text(stringResource(Res.string.max_players_label)) },
+            label = { FitText(stringResource(Res.string.max_players_label)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = showErrors && maxPlayersIssue != null,
@@ -1067,7 +1068,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         OutlinedTextField(
             value = password,
             onValueChange = { password = it; showErrors = false },
-            label = { Text(stringResource(Res.string.sset_server_password)) },
+            label = { FitText(stringResource(Res.string.sset_server_password)) },
             singleLine = true,
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1089,7 +1090,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
         OutlinedTextField(
             value = motd,
             onValueChange = { motd = it; showErrors = false },
-            label = { Text(stringResource(Res.string.sset_message_of_the_day)) },
+            label = { FitText(stringResource(Res.string.sset_message_of_the_day)) },
             singleLine = true,
             isError = showErrors && motdIssue != null,
             supportingText = {

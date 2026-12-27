@@ -86,6 +86,7 @@ import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.service.ConsoleLine
 import com.tml.pockethoster.service.ServerRunState
 import com.tml.pockethoster.service.ServerRunStatus
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.RunControls
 import com.tml.pockethoster.ui.res.*
 import com.tml.pockethoster.ui.theme.AppThemeStyle
@@ -230,7 +231,7 @@ internal fun EngineConsoleScreen(
                 )
             } else {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         text = if (isThisServerActive) (runStatus.statusDetail ?: stringResource(runState.labelRes())) else stringResource(Res.string.econsole_stopped),
                         style = MaterialTheme.typography.bodySmall,
@@ -376,7 +377,7 @@ internal fun EngineConsoleScreen(
             FilterChip(
                 selected = errorsOnly,
                 onClick = { errorsOnly = !errorsOnly },
-                label = { Text(stringResource(Res.string.econsole_errors_only), fontSize = 12.sp) },
+                label = { FitText(stringResource(Res.string.econsole_errors_only), fontSize = 12.sp) },
             )
             IconButton(onClick = {
                 showSearch = !showSearch
@@ -402,7 +403,7 @@ internal fun EngineConsoleScreen(
             OutlinedTextField(
                 value = filterQuery,
                 onValueChange = { filterQuery = it },
-                placeholder = { Text(stringResource(Res.string.econsole_filter_console_lines_e_g_error)) },
+                placeholder = { FitText(stringResource(Res.string.econsole_filter_console_lines_e_g_error)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
@@ -489,7 +490,7 @@ internal fun EngineConsoleScreen(
             OutlinedTextField(
                 value = commandText,
                 onValueChange = { commandText = it },
-                placeholder = { Text(stringResource(Res.string.econsole_type_command_and_press_enter_e)) },
+                placeholder = { FitText(stringResource(Res.string.econsole_type_command_and_press_enter_e)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { submitCommand() }),

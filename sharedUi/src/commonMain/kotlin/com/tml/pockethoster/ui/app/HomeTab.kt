@@ -99,6 +99,7 @@ import com.tml.pockethoster.domain.WorldSize
 import com.tml.pockethoster.service.ServerRunState
 import com.tml.pockethoster.service.ServerRunStatus
 import com.tml.pockethoster.service.TunnelState
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.RunControls
 import com.tml.pockethoster.ui.components.RunProgressLine
 import com.tml.pockethoster.ui.components.ServerInitialsTile
@@ -269,7 +270,7 @@ private fun MobileBrandBar(pixel: Boolean, motion: Boolean, onShared: (() -> Uni
         if (pixel) {
             FloatingPixelIsland(sizeDp = 42, animate = motion)
             val appName = stringResource(Res.string.app_name)
-            Text(
+            FitText(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("tML ") }
                     append(appName.removePrefix("tML "))
@@ -343,7 +344,7 @@ private fun OtherServersBar(count: Int, order: DesktopWorldSort, onChange: (Desk
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DesktopWorldSort.entries.forEach { value ->
                     DropdownMenuItem(
-                        text = { Text(stringResource(value.label)) },
+                        text = { FitText(stringResource(value.label)) },
                         onClick = {
                             open = false
                             onChange(value)
@@ -491,7 +492,7 @@ private fun FeaturedServerHeroCard(
                         .align(Alignment.BottomStart)
                         .padding(start = 18.dp, end = 16.dp, top = 56.dp, bottom = 12.dp),
                 ) {
-                    Text(
+                    FitText(
                         text = server.name,
                         fontFamily = pixelTitleFontFamily(),
                         fontSize = 38.sp,
@@ -503,7 +504,7 @@ private fun FeaturedServerHeroCard(
                             shadow = Shadow(Color(0xFF0B1027), Offset(0f, 4f), 2f),
                         ),
                     )
-                    Text(
+                    FitText(
                         text = softwareLabel,
                         color = Color(0xFFE1E6FF),
                         fontWeight = FontWeight.Medium,
@@ -546,7 +547,7 @@ private fun FeaturedServerHeroCard(
                                 },
                             )
                             Spacer(Modifier.width(7.dp))
-                            Text(
+                            FitText(
                                 text = statusLabel,
                                 color = Color.White,
                                 fontSize = 12.sp,
@@ -595,7 +596,7 @@ private fun FeaturedServerHeroCard(
                     ) {
                         PixelIcon(Res.drawable.pixel_cloud, Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
-                        Text(
+                        FitText(
                             text = stringResource(Res.string.htab_shared, syncBadge.groupName),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
@@ -797,7 +798,7 @@ private fun RowScope.MetricItem(
         }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            FitText(
                 text = value,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
@@ -844,7 +845,7 @@ private fun AddressBar(address: String, isPublic: Boolean) {
                 modifier = Modifier.size(19.dp),
                 tint = colors.primary,
             )
-            Text(
+            FitText(
                 text = if (copied) stringResource(Res.string.ss_public_ip_copied, address.toString()) else address,
                 modifier = Modifier.weight(1f),
                 fontSize = 13.sp,
@@ -896,7 +897,7 @@ private fun DashActionButton(
             Icon(icon, contentDescription = if (iconOnly) title else null, modifier = Modifier.size(if (iconOnly) 20.dp else 18.dp))
             if (!iconOnly) {
                 Spacer(Modifier.width(6.dp))
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -984,7 +985,7 @@ private fun CompactServerRowCard(
                         modifier = Modifier.weight(1f).padding(horizontal = 11.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
+                        FitText(
                             text = server.name,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
@@ -992,7 +993,7 @@ private fun CompactServerRowCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
+                        FitText(
                             text = "${friendHost?.let { stringResource(Res.string.dashboard_hosted_by, it) } ?: stringResource(status.label())} · $softwareShort" + (syncBadge?.let { " · ${it.groupName}" } ?: ""),
                             color = colors.onSurfaceVariant,
                             fontSize = 12.sp,
@@ -1000,7 +1001,7 @@ private fun CompactServerRowCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (!installed) {
-                            Text(
+                            FitText(
                                 text = if (key == TML_KEY) needsInstallText(TML_KEY) else stringResource(Res.string.platform_needs_install, server.version.orEmpty()),
                                 color = colors.onSurfaceVariant,
                                 fontSize = 11.sp,
@@ -1134,8 +1135,8 @@ private fun ServerMenuDialog(
                     ServerInitialsTile(server.name, size = 44)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
+                        FitText(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(
                             text = cardSubtitle(server) + " · " + stringResource(
                                 if (ServerCardStatus.of(runState) == ServerCardStatus.OFFLINE) Res.string.card_menu_status_offline else Res.string.card_menu_status_online,
                             ),

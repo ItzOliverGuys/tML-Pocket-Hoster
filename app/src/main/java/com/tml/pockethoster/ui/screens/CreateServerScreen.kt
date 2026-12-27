@@ -10,6 +10,7 @@ import com.tml.pockethoster.install.JobProgress
 import com.tml.pockethoster.install.InstallNotificationModel
 import com.tml.pockethoster.ui.components.DownloadProgressRow
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.WorldBanner
 import androidx.compose.foundation.BorderStroke
@@ -851,7 +852,7 @@ private fun BasicInfoStep(
     OutlinedTextField(
         value = name,
         onValueChange = onNameChange,
-        label = { Text(stringResource(R.string.field_server_name)) },
+        label = { FitText(stringResource(R.string.field_server_name)) },
         singleLine = true,
         trailingIcon = {
             IconButton(onClick = onRandomizeName) {
@@ -1351,7 +1352,7 @@ private fun WorldStep(
     OutlinedTextField(
         value = worldName,
         onValueChange = onWorldNameChange,
-        label = { Text(stringResource(R.string.field_world_name)) },
+        label = { FitText(stringResource(R.string.field_world_name)) },
         singleLine = true,
         trailingIcon = {
             IconButton(onClick = onRandomizeWorldName) {
@@ -1389,7 +1390,7 @@ private fun WorldStep(
             )
         },
         label = {
-            Text(
+            FitText(
                 if (worldNameLinked) stringResource(R.string.create_synced_with_server_name) else stringResource(R.string.create_link_to_server_name),
             )
         },
@@ -1405,7 +1406,7 @@ private fun WorldStep(
         OutlinedTextField(
             value = seed,
             onValueChange = onSeedChange,
-            label = { Text(stringResource(R.string.field_seed)) },
+            label = { FitText(stringResource(R.string.field_seed)) },
             singleLine = true,
             isError = showErrors && seedIssue != null,
             supportingText = if (showErrors && seedIssue != null) {
@@ -1426,7 +1427,7 @@ private fun WorldStep(
                 FilterChip(
                     selected = size == worldSize,
                     onClick = { onWorldSizeChange(size) },
-                    label = { Text(stringResource(size.labelRes())) },
+                    label = { FitText(stringResource(size.labelRes())) },
                 )
             }
         }
@@ -1443,7 +1444,7 @@ private fun WorldStep(
                         FilterChip(
                             selected = option == difficulty,
                             onClick = { onDifficultyChange(option) },
-                            label = { Text(stringResource(option.labelRes())) },
+                            label = { FitText(stringResource(option.labelRes())) },
                         )
                     }
                 }
@@ -1453,7 +1454,7 @@ private fun WorldStep(
             OutlinedTextField(
                 value = maxPlayersText,
                 onValueChange = onMaxPlayersChange,
-                label = { Text(stringResource(R.string.max_players_label)) },
+                label = { FitText(stringResource(R.string.max_players_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = showErrors && maxPlayersIssue != null,
@@ -1467,7 +1468,7 @@ private fun WorldStep(
             OutlinedTextField(
                 value = portText,
                 onValueChange = onPortChange,
-                label = { Text(stringResource(R.string.port_label)) },
+                label = { FitText(stringResource(R.string.port_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = showErrors && portIssue != null,

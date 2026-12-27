@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.LocalTabVisible
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -245,7 +246,7 @@ private fun AppearanceCard(
                     FilterChip(
                         selected = appearance.style == style,
                         onClick = { onAppearanceChange(appearance.copy(style = style)) },
-                        label = { Text(style.displayLabel()) },
+                        label = { FitText(style.displayLabel()) },
                     )
                 }
             }
@@ -281,7 +282,7 @@ private fun AppearanceCard(
                     FilterChip(
                         selected = appearance.mode == mode,
                         onClick = { onAppearanceChange(appearance.copy(mode = mode)) },
-                        label = { Text(mode.displayLabel()) },
+                        label = { FitText(mode.displayLabel()) },
                     )
                 }
             }
@@ -437,18 +438,18 @@ private fun CommunityAndSupportCard() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { open(COMMUNITY_DISCORD_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.community_discord), maxLines = 1)
+                    FitText(stringResource(R.string.community_discord), maxLines = 1)
                 }
                 OutlinedButton(onClick = { open(COMMUNITY_QQ_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.community_qq), maxLines = 1)
+                    FitText(stringResource(R.string.community_qq), maxLines = 1)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { open(SUPPORT_PATREON_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.support_us_patreon), maxLines = 1)
+                    FitText(stringResource(R.string.support_us_patreon), maxLines = 1)
                 }
                 OutlinedButton(onClick = { open(SUPPORT_AFDIAN_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.support_us_afdian), maxLines = 1)
+                    FitText(stringResource(R.string.support_us_afdian), maxLines = 1)
                 }
             }
         }
@@ -486,7 +487,7 @@ private fun LanguageCard() {
                             selected = current == tag,
                             onClick = { if (current != tag) com.tml.pockethoster.AppLanguage.select(context, tag) },
                             label = {
-                                Text(
+                                FitText(
                                     stringResource(
                                         if (tag == com.tml.pockethoster.AppLanguage.RUSSIAN) R.string.language_russian else R.string.language_english,
                                     ),

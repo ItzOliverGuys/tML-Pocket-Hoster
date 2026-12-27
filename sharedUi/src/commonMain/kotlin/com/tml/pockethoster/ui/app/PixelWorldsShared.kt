@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.domain.DependencyReport
 import com.tml.pockethoster.domain.MissingReason
 import com.tml.pockethoster.domain.ModDependencyResolver
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.navigation.MainTab
 import com.tml.pockethoster.ui.res.*
 import com.tml.pockethoster.ui.theme.AppThemeStyle
@@ -214,7 +215,7 @@ fun PixelToolHeading(
             PixelIcon(icon, Modifier.padding(6.dp).size(22.dp))
         }
         Column(Modifier.weight(1f, fill = false)) {
-            Text(
+            FitText(
                 text = title,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -230,7 +231,7 @@ fun PixelToolHeading(
                 },
             )
             if (!detail.isNullOrBlank()) {
-                Text(
+                FitText(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
@@ -293,7 +294,7 @@ fun WorldBannerCard(
             Column(
                 Modifier.fillMaxWidth(0.68f).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
             ) {
-                Text(
+                FitText(
                     text = title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -309,7 +310,7 @@ fun WorldBannerCard(
                     color = colors.onSurface,
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
+                FitText(
                     text = detail,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.primary,
@@ -412,7 +413,7 @@ fun WorldCoverPickerDialog(
                                 modifier = Modifier.fillMaxWidth().aspectRatio(224f / 120f),
                                 play = false,
                             )
-                            Text(
+                            FitText(
                                 text = stringResource(cover.title),
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
@@ -464,7 +465,7 @@ internal fun WorldBottomNav(
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(
+                        FitText(
                             text = stringResource(Res.string.nav_create),
                             modifier = Modifier.padding(bottom = 9.dp),
                             color = colors.onSurface,
@@ -508,7 +509,7 @@ internal fun WorldBottomNav(
                         },
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(
+                    FitText(
                         text = label,
                         modifier = Modifier.padding(bottom = 9.dp),
                         color = if (selected) colors.primary else colors.onSurfaceVariant,
@@ -621,7 +622,7 @@ internal fun PlayersModerationDialog(
                     OutlinedTextField(
                         value = broadcastText,
                         onValueChange = { broadcastText = it },
-                        placeholder = { Text(stringResource(Res.string.pixel_broadcast_message_say)) },
+                        placeholder = { FitText(stringResource(Res.string.pixel_broadcast_message_say)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -658,7 +659,7 @@ internal fun PlayersModerationDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
+                                FitText(
                                     text = player,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,

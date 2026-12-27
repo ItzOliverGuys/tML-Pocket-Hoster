@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.R
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.theme.UiTokens
 import com.tml.pockethoster.data.TmlServerCopier
 import com.tml.pockethoster.data.ServerFiles
@@ -127,7 +128,7 @@ fun AddToServerSheet(
         scope.launch { sheetState.hide() }.invokeOnCompletion { action() }
     }
     FilesBottomSheet(onDismiss = onDismiss, sheetState = sheetState) {
-        Text(
+        FitText(
             text = stringResource(R.string.files_add_title, serverName),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
@@ -188,7 +189,7 @@ private fun AddAction(
             SheetIcon(icon = icon)
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -196,7 +197,7 @@ private fun AddAction(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                FitText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +318,7 @@ fun NameInputSheet(
                 value = it
                 localError = null
             },
-            label = { Text(stringResource(R.string.files_new_name_label)) },
+            label = { FitText(stringResource(R.string.files_new_name_label)) },
             singleLine = true,
             isError = shownError != null,
             supportingText = { if (shownError != null) Text(shownError) },
@@ -402,14 +403,14 @@ fun ItemActionsSheet(
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitText(
                         text = name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
+                    FitText(
                         text = detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -486,7 +487,7 @@ private fun QuickAction(
                 modifier = Modifier.size(22.dp),
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
+            FitText(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
@@ -592,7 +593,7 @@ fun MoveDestinationSheet(
                     contentDescription = stringResource(R.string.files_up),
                 )
             }
-            Text(
+            FitText(
                 text = (listOf(serverName) + path).joinToString(" › "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -646,7 +647,7 @@ fun MoveDestinationSheet(
                                     },
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text(
+                                FitText(
                                     text = folder.name,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (blocked) {

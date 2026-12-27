@@ -74,6 +74,7 @@ import com.tml.pockethoster.ui.app.PixelSectionLabel
 import com.tml.pockethoster.ui.app.WorldBannerCard
 import com.tml.pockethoster.ui.app.WorldCoverId
 import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import com.tml.pockethoster.ui.components.FitText
 import java.awt.Desktop
 import java.io.File
 import java.net.InetAddress
@@ -354,7 +355,7 @@ fun DesktopCloudSyncTab(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text(stringResource(Res.string.ios_sync_server_url)) },
+                                label = { FitText(stringResource(Res.string.ios_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -419,7 +420,7 @@ fun DesktopCloudSyncTab(
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
+                                        label = { FitText(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -606,7 +607,7 @@ fun DesktopCloudSyncTab(
                                                     refreshTick++
                                                     onServersChanged()
                                                 },
-                                                label = { Text(if (mins == 0) stringResource(Res.string.sset_sync_on_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
+                                                label = { FitText(if (mins == 0) stringResource(Res.string.sset_sync_on_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
                                             )
                                         }
                                     }
@@ -707,10 +708,10 @@ fun DesktopCloudSyncTab(
             title = { Text(stringResource(Res.string.ios_create_sync_group)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text(stringResource(Res.string.ios_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { FitText(stringResource(Res.string.ios_group_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = isTml, onClick = { isTml = true }, label = { Text("tModLoader") })
-                        FilterChip(selected = !isTml, onClick = { isTml = false }, label = { Text(stringResource(Res.string.card_software_terraria)) })
+                        FilterChip(selected = isTml, onClick = { isTml = true }, label = { FitText("tModLoader") })
+                        FilterChip(selected = !isTml, onClick = { isTml = false }, label = { FitText(stringResource(Res.string.card_software_terraria)) })
                     }
                 }
             },
@@ -744,7 +745,7 @@ fun DesktopCloudSyncTab(
             containerColor = readableDialogContainerColor(),
             title = { Text(stringResource(Res.string.ios_join_sync_group)) },
             text = {
-                OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text(stringResource(Res.string.dsync_invite_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = code, onValueChange = { code = it }, label = { FitText(stringResource(Res.string.dsync_invite_code)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 Button(
@@ -814,7 +815,7 @@ fun DesktopCloudSyncTab(
                             val canRemove = isOwner && member.id != session?.user?.id
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("@${member.username}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    FitText("@${member.username}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(member.role, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (canRemove) {

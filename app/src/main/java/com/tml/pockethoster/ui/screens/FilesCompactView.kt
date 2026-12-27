@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.R
 import com.tml.pockethoster.data.DirectoryEntry
+import com.tml.pockethoster.ui.components.FitText
 
 /** The Files tab's "compact view" choice, kept across launches. */
 object FilesViewPreference {
@@ -126,7 +127,7 @@ internal fun CompactFileRow(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                FitText(
                     text = document.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
@@ -137,7 +138,7 @@ internal fun CompactFileRow(
                 )
                 if (detail.isNotEmpty()) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    FitText(
                         text = detail,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

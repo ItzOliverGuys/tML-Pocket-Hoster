@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.ui.components.EmptyState
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ServerInitialsTile
 import com.tml.pockethoster.ui.res.*
 import com.tml.pockethoster.ui.theme.AppThemeMode
@@ -319,8 +320,8 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
+                    FitText(server.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(
                         text = if (path.isEmpty()) "/" else "/" + path.joinToString("/"),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
@@ -352,7 +353,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(Res.string.ftab_search_files_in_this_folder)) },
+                placeholder = { FitText(stringResource(Res.string.ftab_search_files_in_this_folder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -465,7 +466,7 @@ private fun FileActionChip(icon: ImageVector, label: String, onClick: () -> Unit
         selected = false,
         onClick = onClick,
         leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) },
-        label = { Text(label) },
+        label = { FitText(label) },
     )
 }
 
@@ -510,7 +511,7 @@ private fun FileRow(
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = entry.name,
                     style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
@@ -646,14 +647,14 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
             Column(Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = file.fileName + if (dirty) " *" else "",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                FitText(
                     text = file.path.joinToString("/") + if (language != SyntaxLanguage.Plain) " · ${language.name}" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -713,14 +714,14 @@ internal fun FileEditorScreen(state: AppState, file: ServerFileRef, onClose: () 
                         OutlinedTextField(
                             value = findQuery,
                             onValueChange = { findQuery = it },
-                            placeholder = { Text(stringResource(Res.string.ftab_find)) },
+                            placeholder = { FitText(stringResource(Res.string.ftab_find)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
                             value = replaceText,
                             onValueChange = { replaceText = it },
-                            placeholder = { Text(stringResource(Res.string.ftab_replace_with)) },
+                            placeholder = { FitText(stringResource(Res.string.ftab_replace_with)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )

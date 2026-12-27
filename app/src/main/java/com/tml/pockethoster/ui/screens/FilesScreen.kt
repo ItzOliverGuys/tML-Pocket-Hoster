@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.LocalTabVisible
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.CoverArt
@@ -576,7 +577,7 @@ private fun ServerFolderCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = server.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -586,7 +587,7 @@ private fun ServerFolderCard(
                 )
                 val detail = summary?.let { folderDetail(context, it.childCount, it.document.lastModified) }
                     ?: stringResource(server.software.labelRes())
-                Text(
+                FitText(
                     text = detail,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1505,7 +1506,7 @@ private fun FilesSearchBar(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
-        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = { FitText(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Outlined.Search,
@@ -1553,7 +1554,7 @@ private fun Breadcrumbs(
     ) {
         all.forEachIndexed { index, label ->
             val current = index == all.lastIndex
-            Text(
+            FitText(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
@@ -1655,7 +1656,7 @@ private fun SelectionChipsRow(chips: List<ToolbarAction>) {
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(
+                    FitText(
                         text = stringResource(chip.label),
                         style = MaterialTheme.typography.labelLarge,
                         color = content,
@@ -1692,7 +1693,7 @@ private fun ClipboardBar(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = stringResource(
                         if (clipboard.mode == ClipboardMode.Copy) R.string.files_clipboard_copy else R.string.files_clipboard_cut,
                         clipboard.paths.size,
@@ -1702,7 +1703,7 @@ private fun ClipboardBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                FitText(
                     text = stringResource(R.string.files_clipboard_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1810,7 +1811,7 @@ private fun FileRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
+                FitText(
                     text = document.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -1818,7 +1819,7 @@ private fun FileRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                FitText(
                     text = detailOverride ?: itemDetail(context, entry, withDate = false),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

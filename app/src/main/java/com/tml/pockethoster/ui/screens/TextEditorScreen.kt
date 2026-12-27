@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import android.text.format.DateUtils
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.LocalTabVisible
 import com.tml.pockethoster.ui.components.ToolBadge
 import androidx.compose.foundation.BorderStroke
@@ -679,7 +680,7 @@ private fun FileTopBar(
         ToolBadge(R.drawable.pixel_scribe, small = true)
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            FitText(
                 text = fileName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -687,7 +688,7 @@ private fun FileTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
+            FitText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -772,7 +773,7 @@ private fun EditorInfoRow(
             if (format.hasBom) stringResource(R.string.editor_utf_8_bom) else stringResource(R.string.editor_utf_8),
             if (format.lineEnding == LineEnding.CrLf) "CRLF" else "LF",
         )
-        Text(
+        FitText(
             text = parts.joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -830,7 +831,7 @@ private fun SearchBar(
             modifier = Modifier.weight(1f),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium,
-            placeholder = { Text(stringResource(R.string.editor_search_placeholder)) },
+            placeholder = { FitText(stringResource(R.string.editor_search_placeholder)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {

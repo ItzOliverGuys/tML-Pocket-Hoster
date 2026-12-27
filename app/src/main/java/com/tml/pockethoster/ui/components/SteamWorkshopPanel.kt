@@ -335,7 +335,7 @@ fun SteamWorkshopPanel(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFEAF4FF),
                     )
-                    Text(
+                    FitText(
                         text = when {
                             activeAppId == WorkshopBridgeClient.APP_TMODLOADER -> stringResource(R.string.workshop_saves_to_shared_mod_library_toggle)
                             server != null -> stringResource(R.string.workshop_installs_directly_into_anonymous_steam_session, server.name.toString())
@@ -373,7 +373,7 @@ fun SteamWorkshopPanel(
                             pluginCategory = sub
                             page = 1
                         },
-                        label = { Text(stringResource(sub.label)) },
+                        label = { FitText(stringResource(sub.label)) },
                     )
                 }
             }
@@ -446,7 +446,7 @@ fun SteamWorkshopPanel(
                 }
             },
             placeholder = {
-                Text(
+                FitText(
                     text = if (mode == WorkshopBrowseMode.MODS) {
                         stringResource(R.string.workshop_search_steam_mods_or_paste_workshop)
                     } else {
@@ -483,7 +483,7 @@ fun SteamWorkshopPanel(
                             modifier = Modifier.size(16.dp),
                         )
                     },
-                    label = { Text(stringResource(R.string.workshop_collection)) },
+                    label = { FitText(stringResource(R.string.workshop_collection)) },
                 )
             }
             SortOptions.forEach { (key, label) ->
@@ -493,7 +493,7 @@ fun SteamWorkshopPanel(
                         selectedSort = key
                         page = 1
                     },
-                    label = { Text(stringResource(label)) },
+                    label = { FitText(stringResource(label)) },
                 )
             }
         }
@@ -517,7 +517,7 @@ fun SteamWorkshopPanel(
                         }
                     }
                     downloadStatus?.let {
-                        Text(
+                        FitText(
                             text = it,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -759,7 +759,7 @@ private fun WorkshopItemCard(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitText(
                         text = cleanTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
@@ -772,7 +772,7 @@ private fun WorkshopItemCard(
                         if (item.fileSizeBytes > 0) add(formatModBytes(item.fileSizeBytes))
                     }.joinToString(" · ")
                     if (metaLine.isNotEmpty()) {
-                        Text(
+                        FitText(
                             text = metaLine,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -782,7 +782,7 @@ private fun WorkshopItemCard(
                     }
                     if (cleanDesc.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
+                        FitText(
                             text = cleanDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1003,7 +1003,7 @@ private fun WorkshopDetailSheet(
                     ) {
                         Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        FitText(
                             if (targetLabel != null) {
                                 stringResource(R.string.workshop_install_dependency_s, item.dependencyIds.size)
                             } else {
@@ -1030,7 +1030,7 @@ private fun WorkshopDetailSheet(
                     ) {
                         Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        FitText(
                             when {
                                 targetLabel == null -> stringResource(R.string.workshop_create_a_server_to_install)
                                 isInstalled -> stringResource(R.string.workshop_reinstall_to, targetLabel.toString())
@@ -1133,7 +1133,7 @@ private fun WorkshopCollectionImportSheet(
                     enabled = !loading && !installing,
                     shape = RoundedCornerShape(UiTokens.InnerRadius),
                     placeholder = {
-                        Text(stringResource(R.string.workshop_collection_url_or_id), style = MaterialTheme.typography.bodySmall)
+                        FitText(stringResource(R.string.workshop_collection_url_or_id), style = MaterialTheme.typography.bodySmall)
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { loadCollection() }),
@@ -1245,7 +1245,7 @@ private fun WorkshopCollectionImportSheet(
                                     enabled = !installing,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    FitText(
                                         text = cleanTitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold,
@@ -1259,7 +1259,7 @@ private fun WorkshopCollectionImportSheet(
                                         if (entry.summary.fileSizeBytes > 0L) add(formatModBytes(entry.summary.fileSizeBytes))
                                     }.joinToString(" · ")
                                     if (metaBits.isNotEmpty()) {
-                                        Text(
+                                        FitText(
                                             text = metaBits,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,

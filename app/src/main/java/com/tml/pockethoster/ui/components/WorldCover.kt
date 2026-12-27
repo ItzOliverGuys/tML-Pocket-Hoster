@@ -220,7 +220,7 @@ internal fun CoverPicker(selected: WorldCover, onDismiss: () -> Unit, onSelect: 
                 ) {
                     Column {
                         CoverArt(cover, Modifier.fillMaxWidth().aspectRatio(224f / 120f))
-                        Text(
+                        FitText(
                             stringResource(cover.title), Modifier.padding(9.dp), style = MaterialTheme.typography.labelLarge,
                             color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,

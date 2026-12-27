@@ -3,6 +3,7 @@
 package com.tml.pockethoster.ui.pixel
 
 import com.tml.pockethoster.ui.components.*
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.navigation.*
 
 import androidx.compose.animation.Crossfade
@@ -281,7 +282,7 @@ internal fun CoverPicker(selected: WorldCover, onDismiss: () -> Unit, onSelect: 
                         ) {
                             Column {
                                 CoverArt(cover, Modifier.fillMaxWidth().aspectRatio(224f / 120f), play = chosen)
-                                Text(
+                                FitText(
                                     stringResource(cover.title),
                                     Modifier.padding(9.dp),
                                     style = MaterialTheme.typography.labelLarge,

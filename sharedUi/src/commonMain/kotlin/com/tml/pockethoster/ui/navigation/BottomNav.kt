@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -126,7 +127,7 @@ private fun BottomNavItem(
             },
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        FitText(
             text = stringResource(tab.label),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -173,7 +174,7 @@ private fun CreateNavButton(
                 )
             }
         }
-        Text(
+        FitText(
             text = stringResource(Res.string.nav_create),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
