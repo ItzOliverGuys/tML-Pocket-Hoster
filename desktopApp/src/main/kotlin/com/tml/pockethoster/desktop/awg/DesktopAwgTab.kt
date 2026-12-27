@@ -145,8 +145,9 @@ fun DesktopAwgTab(
     val recommendedTrack = selectedServer?.let { AwgReleaseTrack.recommendedFor(it) } ?: AwgReleaseTrack.V1_6_1
 
     var selectedTrack by remember(selectedServerId) { mutableStateOf(recommendedTrack) }
+    val defaultAwgWorldName = stringResource(Res.string.aawg_default_world_name)
     var config by remember(selectedServerId) {
-        mutableStateOf(selectedServer?.let { AwgGenerationConfig.fromServer(it) } ?: AwgGenerationConfig())
+        mutableStateOf(selectedServer?.let { AwgGenerationConfig.fromServer(it) } ?: AwgGenerationConfig(worldName = defaultAwgWorldName))
     }
     var customWidthText by remember(selectedServerId) { mutableStateOf(config.customWidth.toString()) }
     var customHeightText by remember(selectedServerId) { mutableStateOf(config.customHeight.toString()) }
@@ -1042,7 +1043,7 @@ fun DesktopAwgTab(
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
                                     Text(
-                                        text = config.renderIni(effectiveTrack),
+                                        text = config.renderIni(effectiveTrack, defaultAwgWorldName),
                                         modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(12.dp),
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,

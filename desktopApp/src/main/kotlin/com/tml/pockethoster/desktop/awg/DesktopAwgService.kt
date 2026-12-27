@@ -178,7 +178,7 @@ class DesktopAwgService(
         val bin = binaryFile(track)
         val runId = UUID.randomUUID().toString().take(8)
         val stageDir = paths.awgRunDir(runId).apply { mkdirs() }
-        val iniText = config.renderIni(track)
+        val iniText = config.renderIni(track, resString(Res.string.aawg_default_world_name))
         val startMs = System.currentTimeMillis()
 
         return try {
