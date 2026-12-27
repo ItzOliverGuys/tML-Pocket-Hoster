@@ -1,5 +1,6 @@
 package com.tml.pockethoster
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,6 +26,10 @@ class MainActivity : ComponentActivity() {
     private val openInstallationsJobId = mutableStateOf<String?>(null)
     /** One-time Discord OAuth exchange code delivered via `tmlhoster://auth/callback?code=...`. */
     private val pendingSyncAuthCode = mutableStateOf<String?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

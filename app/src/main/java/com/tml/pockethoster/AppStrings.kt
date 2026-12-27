@@ -23,6 +23,11 @@ object AppStrings {
         this.context = context.applicationContext ?: context
     }
 
+    /** Reads from [context] as is (a language-wrapped context after Settings → Language changes). */
+    fun installLocalized(context: Context) {
+        this.context = context
+    }
+
     fun get(@StringRes id: Int, vararg args: Any?): String {
         val ctx = context
         if (ctx != null) return ctx.getString(id, *args)
