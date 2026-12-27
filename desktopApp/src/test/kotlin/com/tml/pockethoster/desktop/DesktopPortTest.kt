@@ -384,6 +384,28 @@ class DesktopPortTest {
 
         val sameRes = DesktopAppUpdater.parseReleasesResponse(sampleJson, "1.14.42", DesktopOs.WINDOWS)
         assertTrue(sameRes is AppUpdateCheckResult.UpToDate)
+
+        // App-wide releases are tagged v1.0.0 etc.; the PC package version is the installer name's pkg number.
+        val appReleaseJson = """
+            [
+              {
+                "tag_name": "v1.0.0",
+                "name": "tML Pocket Hoster v1.0.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/tag/v1.0.0",
+                "body": "Release notes",
+                "assets": [
+                  { "name": "tML-Pocket-Hoster-v1.0.0-arm64-v8a.apk", "browser_download_url": "https://example.invalid/a.apk", "size": 1 },
+                  { "name": "tML-Pocket-Hoster-v1.0.0-windows-x64-pkg1.15.60.exe", "browser_download_url": "https://example.invalid/w.exe", "size": 2 }
+                ]
+              }
+            ]
+        """.trimIndent()
+        val appRes = DesktopAppUpdater.parseReleasesResponse(appReleaseJson, "1.15.41", DesktopOs.WINDOWS)
+        assertTrue(appRes is AppUpdateCheckResult.UpdateAvailable)
+        assertEquals("1.15.60", (appRes as AppUpdateCheckResult.UpdateAvailable).update.packageVersion)
+        assertTrue(DesktopAppUpdater.parseReleasesResponse(appReleaseJson, "1.15.60", DesktopOs.WINDOWS) is AppUpdateCheckResult.UpToDate)
     }
 
     @Test

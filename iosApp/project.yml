@@ -19,7 +19,11 @@ targets:
       - path: iosApp
     settings:
       base:
+        # Keep the bundle id fixed so every sideloaded IPA replaces the previous one (data kept).
         PRODUCT_BUNDLE_IDENTIFIER: com.tml.pockethoster.ios
+        # CFBundleShortVersionString / CFBundleVersion. CI overrides CURRENT_PROJECT_VERSION with the run number.
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
         PRODUCT_NAME: PocketHoster
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: iosApp/Info.plist

@@ -1,0 +1,180 @@
+name: Publish Release (Android, iOS & PC)
+
+# Manual only: Actions -> "Publish Release" -> Run workflow on main, with a tag such as v1.0.0.
+# Nothing is rebuilt. It takes the APKs, IPA and PC installers that the Android, iOS and PC
+# workflows already built and tested for the chosen commit, and publishes them as one release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.0.0"
+        required: true
+        type: string
+      notes:
+        description: "Release notes (Markdown). Empty = docs/releases/<tag>.md"
+        required: false
+        default: ""
+        type: string
+      allow_missing_ios:
+        description: "Publish without the IPA if no successful iOS build exists for this commit"
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    name: Publish ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check the tag
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Tag must look like v1.0.0 (got '$TAG')"; exit 1
+          fi
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "::error::Release $TAG already exists"; exit 1
+          fi
+          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Find the successful builds of this commit
+        run: |
+          # $1 workflow file, $2 "strict" (this commit only) or "main" (fall back to the newest green main build)
+          find_run() {
+            local id
+            id=$(gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$SHA&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+            if [ -z "$id" ] && [ "$2" = "main" ]; then
+              # The PC workflow only runs when PC code changes, so its newest green main build is current.
+              id=$(gh api "repos/$REPO/actions/workflows/$1/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+            fi
+            printf '%s' "$id"
+          }
+          ANDROID_RUN=$(find_run android-build.yml strict)
+          IOS_RUN=$(find_run ios-build.yml strict)
+          PC_RUN=$(find_run desktop-build.yml main)
+          echo "Android run: ${ANDROID_RUN:-none}  iOS run: ${IOS_RUN:-none}  PC run: ${PC_RUN:-none}"
+          if [ -z "$ANDROID_RUN" ]; then echo "::error::No successful Android build for $SHA"; exit 1; fi
+          if [ -z "$PC_RUN" ]; then echo "::error::No successful PC build on main"; exit 1; fi
+          if [ -z "$IOS_RUN" ]; then
+            if [ "${{ inputs.allow_missing_ios }}" = "true" ]; then
+              echo "::warning::No successful iOS build for $SHA; publishing without the IPA."
+            else
+              echo "::error::No successful iOS build for $SHA (set allow_missing_ios to publish without it)"; exit 1
+            fi
+          fi
+          {
+            echo "ANDROID_RUN=$ANDROID_RUN"
+            echo "IOS_RUN=$IOS_RUN"
+            echo "PC_RUN=$PC_RUN"
+          } >> "$GITHUB_ENV"
+
+      - name: Download the build artifacts
+        run: |
+          mkdir -p dl assets
+          # $1 run id, $2 jq filter on artifact name, $3 output dir. Handles zipped and unzipped (archive: false) artifacts.
+          fetch() {
+            local run=$1 filter=$2 out=$3 lines
+            mkdir -p "$out"
+            lines=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.expired | not) | select(.name | $filter) | \"\(.name)\t\(.archive_download_url)\"")
+            if [ -z "$lines" ]; then echo "::error::Run $run has no artifact matching $filter"; return 1; fi
+            while IFS=$'\t' read -r name url; do
+              curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$url" -o "dl/$name.download"
+              if unzip -Z1 "dl/$name.download" 2>/dev/null | grep -qx "$name"; then
+                unzip -q -o "dl/$name.download" "$name" -d "$out"          # zip wrapper around one file
+              elif [[ "$name" == *.apk || "$name" == *.ipa || "$name" == *.exe || "$name" == *.deb ]]; then
+                cp "dl/$name.download" "$out/$name"                         # uploaded unzipped
+              else
+                unzip -q -o "dl/$name.download" -d "$out"                   # zipped folder of files
+              fi
+            done <<< "$lines"
+          }
+          fetch "$ANDROID_RUN" 'endswith("-release.apk")' dl/android
+          # New PC runs upload the bare .exe / .deb; older ones zipped them (tML-Pocket-Hoster-Windows-x64 / -Linux-x64).
+          fetch "$PC_RUN" '(endswith("-windows-x64.exe") or endswith("-linux-amd64.deb") or startswith("tML-Pocket-Hoster-Windows") or startswith("tML-Pocket-Hoster-Linux"))' dl/pc
+          if [ -n "$IOS_RUN" ]; then fetch "$IOS_RUN" 'endswith(".ipa")' dl/ios; fi
+          find dl -type f ! -name '*.download' -exec ls -l {} \;
+
+          for abi in arm64-v8a armeabi-v7a; do
+            src=$(find dl/android -name "tML-Pocket-Hoster-$abi-release.apk" | head -n 1)
+            [ -n "$src" ] || { echo "::error::Missing $abi release APK"; exit 1; }
+            cp "$src" "assets/tML-Pocket-Hoster-$TAG-$abi.apk"
+          done
+          if [ -n "$IOS_RUN" ]; then
+            src=$(find dl/ios -name '*.ipa' | head -n 1)
+            [ -n "$src" ] || { echo "::error::Missing IPA"; exit 1; }
+            cp "$src" "assets/tML-Pocket-Hoster-$TAG-ios-unsigned.ipa"
+          fi
+          # PC installers carry their installer package version (1.15.N, kept above the old pc-v1.14.x builds so
+          # MSI/deb upgrade in place) as "pkg1.15.N"; the desktop app's updater reads that number.
+          exe=$(find dl/pc -name '*-windows-x64.exe' | head -n 1)
+          deb=$(find dl/pc -name '*-linux-amd64.deb' | head -n 1)
+          [ -n "$exe" ] || { echo "::error::Missing Windows .exe"; exit 1; }
+          [ -n "$deb" ] || { echo "::error::Missing Linux .deb"; exit 1; }
+          PKG=$(basename "$exe" | sed -E 's/^tML-Pocket-Hoster-([0-9.]+)-windows-x64\.exe$/\1/')
+          PKG_DEB=$(basename "$deb" | sed -E 's/^tML-Pocket-Hoster-([0-9.]+)-linux-amd64\.deb$/\1/')
+          printf '%s' "$PKG" | grep -Eq '^[0-9]+(\.[0-9]+){2}$' || { echo "::error::Unexpected installer name $exe"; exit 1; }
+          cp "$exe" "assets/tML-Pocket-Hoster-$TAG-windows-x64-pkg$PKG.exe"
+          cp "$deb" "assets/tML-Pocket-Hoster-$TAG-linux-amd64-pkg$PKG_DEB.deb"
+
+      - name: Check the APK signatures
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          EXPECTED=$(grep '^certSha256=' app/signing/shared-signing.properties | cut -d= -f2)
+          for apk in assets/*.apk; do
+            "$APKSIGNER" verify --print-certs "$apk" | grep 'SHA-256 digest' | tee /tmp/cert.txt
+            if ! grep -qi "$EXPECTED" /tmp/cert.txt; then
+              echo "::warning::$apk is not signed with the shared key (a CI secret key may be configured)."
+            fi
+          done
+
+      - name: Write the release notes
+        env:
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          if [ -n "$NOTES_INPUT" ]; then
+            printf '%s\n' "$NOTES_INPUT" > notes.md
+          elif [ -f "docs/releases/$TAG.md" ]; then
+            cp "docs/releases/$TAG.md" notes.md
+          else
+            printf 'tML Pocket Hoster %s\n' "$TAG" > notes.md
+          fi
+          (cd assets && sha256sum * > SHA256SUMS.txt)
+          {
+            echo
+            echo "---"
+            echo "Built from commit \`${SHA:0:7}\`: [Android]($GITHUB_SERVER_URL/$REPO/actions/runs/$ANDROID_RUN), [PC]($GITHUB_SERVER_URL/$REPO/actions/runs/$PC_RUN)${IOS_RUN:+, [iOS]($GITHUB_SERVER_URL/$REPO/actions/runs/$IOS_RUN)}. Checksums are in \`SHA256SUMS.txt\`."
+          } >> notes.md
+          cat notes.md
+          ls -l assets
+
+      - name: Publish the release
+        run: |
+          FLAGS="--latest"
+          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "$TAG" assets/* \
+            --repo "$REPO" \
+            --target "$SHA" \
+            --title "tML Pocket Hoster $TAG" \
+            --notes-file notes.md \
+            $FLAGS
+          gh release view "$TAG" --repo "$REPO" --json url,assets --jq '.url, (.assets[] | "\(.name)  \(.size)")'

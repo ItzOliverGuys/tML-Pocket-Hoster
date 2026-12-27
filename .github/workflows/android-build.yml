@@ -417,7 +417,7 @@ jobs:
             chmod 600 "$RUNNER_TEMP/release-signing.jks"
             echo "POCKETHOSTER_KEYSTORE_PATH=$RUNNER_TEMP/release-signing.jks" >> "$GITHUB_ENV"
           else
-            echo "No RELEASE_KEYSTORE_B64 secret configured; release APK will use debug signing."
+            echo "No RELEASE_KEYSTORE_B64 secret configured; APKs are signed with the shared key in app/signing/."
           fi
 
       - name: Build smooth ${{ matrix.abi }} Release APK (non-debuggable, fast Compose)
@@ -429,6 +429,23 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease -PtargetAbi=${{ matrix.abi }}
+
+      - name: Verify every APK carries the one shared signature
+        if: matrix.abi == 'arm64-v8a' || matrix.abi == 'armeabi-v7a'
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          EXPECTED=$(grep '^certSha256=' app/signing/shared-signing.properties | cut -d= -f2)
+          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+            [ -f "$apk" ] || continue
+            "$APKSIGNER" verify --print-certs "$apk" | tee /tmp/certs.txt
+            aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+            "$aapt" dump badging "$apk" | head -n 1
+            if [ -n "${RELEASE_KEYSTORE_B64_SET:-}" ]; then continue; fi
+            grep -qi "certificate SHA-256 digest: $EXPECTED" /tmp/certs.txt
+            echo "Signed with the shared tML Pocket Hoster key ($EXPECTED): $apk"
+          done
+        env:
+          RELEASE_KEYSTORE_B64_SET: ${{ secrets.RELEASE_KEYSTORE_B64 != '' && '1' || '' }}
 
       - name: Wipe temporary release keystore
         if: always()

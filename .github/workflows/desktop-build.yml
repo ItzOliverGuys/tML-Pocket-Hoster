@@ -22,14 +22,17 @@ on:
       - 'workshop-bridge/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
+      - '.github/workflows/desktop-build.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
+  # Installer (MSI/deb) version: must stay above every PC build ever shipped (pc-v1.14.x, 1.15.x) so each
+  # new .exe/.deb upgrades in place. It is not the app version: app releases are v1.0.0+ (see release.yml).
   PC_PKG_VERSION: 1.15.${{ github.run_number }}
-  PC_DISPLAY_VERSION: v0.15.1-awg-b${{ github.run_number }}
+  PC_DISPLAY_VERSION: v1.0.0-b${{ github.run_number }}
 
 jobs:
   test:
@@ -70,7 +73,7 @@ jobs:
           path: awg-bridge/publish/PocketHosterAwgBridge.tmod
 
   build-windows:
-    name: Build Windows x64 (.exe installer + portable zip)
+    name: Build Windows x64 (.exe installer)
     needs: [test, build-awg-bridge]
     runs-on: windows-latest
     steps:
@@ -85,7 +88,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Download PocketHosterAwgBridge.tmod
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: awg-bridge-tmod
           path: awg-bridge/publish
@@ -95,35 +98,34 @@ jobs:
         run: |
           dotnet publish workshop-bridge/PocketHoster.Workshop.csproj -c Release -o workshop-bridge/publish
 
-      - name: Build Windows .exe installer and portable app image
+      - name: Build Windows .exe installer
         shell: pwsh
         run: |
-          .\gradlew.bat :desktopApp:packageExe :desktopApp:createDistributable `
+          .\gradlew.bat :desktopApp:packageExe `
             "-PdesktopPackageVersion=$env:PC_PKG_VERSION" `
             "-PdesktopDisplayVersion=$env:PC_DISPLAY_VERSION" `
             "-PdesktopRepoSlug=${{ github.repository }}" `
             --stacktrace
 
-      - name: Package Windows release artifacts
+      - name: Name the Windows installer
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-win | Out-Null
           $exe = Get-ChildItem -Path "desktopApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
           if (-not $exe) { throw "No .exe installer found!" }
           Copy-Item $exe.FullName -Destination "dist-win/tML-Pocket-Hoster-${env:PC_PKG_VERSION}-windows-x64.exe"
-          $appDir = Get-ChildItem -Path "desktopApp/build/compose/binaries/main/app" -Directory | Select-Object -First 1
-          if (-not $appDir) { throw "No portable app image found!" }
-          Compress-Archive -Path "$($appDir.FullName)\*" -DestinationPath "dist-win/tML-Pocket-Hoster-${env:PC_PKG_VERSION}-windows-x64-portable.zip" -Force
           Get-ChildItem dist-win
 
-      - name: Upload Windows artifacts
+      # The installer itself, not zipped (the artifact is the .exe).
+      - name: Upload Windows .exe installer (not zipped)
         uses: actions/upload-artifact@v7
         with:
-          name: tML-Pocket-Hoster-Windows-x64
-          path: dist-win/*
+          path: dist-win/tML-Pocket-Hoster-${{ env.PC_PKG_VERSION }}-windows-x64.exe
+          archive: false
+          if-no-files-found: error
 
   build-linux:
-    name: Build Linux x64 (.deb + portable tar.gz)
+    name: Build Linux x64 (.deb)
     needs: [test, build-awg-bridge]
     runs-on: ubuntu-latest
     steps:
@@ -138,7 +140,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Download PocketHosterAwgBridge.tmod
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: awg-bridge-tmod
           path: awg-bridge/publish
@@ -150,28 +152,28 @@ jobs:
         run: |
           dotnet publish workshop-bridge/PocketHoster.Workshop.csproj -c Release -o workshop-bridge/publish
 
-      - name: Build Linux .deb package and portable app image
+      - name: Build Linux .deb package
         run: |
-          ./gradlew :desktopApp:packageDeb :desktopApp:createDistributable \
+          ./gradlew :desktopApp:packageDeb \
             -PdesktopPackageVersion="${PC_PKG_VERSION}" \
             -PdesktopDisplayVersion="${PC_DISPLAY_VERSION}" \
             -PdesktopRepoSlug="${{ github.repository }}" \
             --stacktrace
 
-      - name: Package Linux release artifacts
+      - name: Name the Linux .deb
         run: |
           mkdir -p dist-linux
           DEB=$(ls desktopApp/build/compose/binaries/main/deb/*.deb | head -n 1)
           cp "$DEB" "dist-linux/tML-Pocket-Hoster-${PC_PKG_VERSION}-linux-amd64.deb"
-          APP_DIR=$(find desktopApp/build/compose/binaries/main/app -mindepth 1 -maxdepth 1 -type d | head -n 1)
-          tar -C "$APP_DIR" -czf "dist-linux/tML-Pocket-Hoster-${PC_PKG_VERSION}-linux-x64-portable.tar.gz" .
           ls -lh dist-linux
 
-      - name: Upload Linux artifacts
+      # The package itself, not zipped (the artifact is the .deb).
+      - name: Upload Linux .deb (not zipped)
         uses: actions/upload-artifact@v7
         with:
-          name: tML-Pocket-Hoster-Linux-x64
-          path: dist-linux/*
+          path: dist-linux/tML-Pocket-Hoster-${{ env.PC_PKG_VERSION }}-linux-amd64.deb
+          archive: false
+          if-no-files-found: error
 
   publish-release:
     name: Publish GitHub Release for In-App Updater
@@ -180,17 +182,12 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Download Windows artifacts
+      - name: Download the .exe and .deb installers
         uses: actions/download-artifact@v8
         with:
-          name: tML-Pocket-Hoster-Windows-x64
+          pattern: tML-Pocket-Hoster-${{ env.PC_PKG_VERSION }}-*
           path: release-assets
-
-      - name: Download Linux artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: tML-Pocket-Hoster-Linux-x64
-          path: release-assets
+          merge-multiple: true
 
       - name: Create GitHub Release (picked up automatically by in-app updater)
         env:
@@ -202,7 +199,7 @@ jobs:
 
           - **Terra AWG + Mod World Studio:** Customize base worlds (presets, custom dimensions, multipliers) and optionally inject selected tModLoader mods' WorldGen passes via bundled \`PocketHosterAwgBridge.tmod\`.
           - **Windows (.exe):** Upgrades over existing installs in-place automatically.
-          - **Linux (.deb / .tar.gz):** Debian/Ubuntu package and portable tarball.
+          - **Linux (.deb):** Debian/Ubuntu package.
           EOF
           )
           gh release create "$TAG" release-assets/* \

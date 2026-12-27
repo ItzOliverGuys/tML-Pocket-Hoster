@@ -28,8 +28,8 @@ val desktopPackageVersion: String = (
 val desktopDisplayVersion: String = (
     providers.gradleProperty("desktopDisplayVersion").orNull
         ?: System.getenv("DESKTOP_DISPLAY_VERSION")
-        ?: "v0.15.1-awg"
-    ).trim().ifEmpty { "v0.15.1-awg" }
+        ?: "v1.0.0"
+    ).trim().ifEmpty { "v1.0.0" }
 
 val desktopRepoSlug: String = (
     providers.gradleProperty("desktopRepoSlug").orNull
