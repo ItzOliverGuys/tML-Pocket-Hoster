@@ -129,6 +129,7 @@ class AptDependencyInstaller(
         onProgress(DependencyProgress(DependencyPhase.PREPARING, null, null))
         val prepared = RootfsPreparer.prepare(rootfs)
         if (prepared.changed.isNotEmpty()) log("Prepared ${prepared.changed.joinToString()}")
+        DebianHttps.ensure(rootfs, log)
         checkArchitecture(cancel)
 
         repairIfInterrupted(cancel, onProgress)
@@ -211,10 +212,18 @@ class AptDependencyInstaller(
         onProgress(DependencyProgress(DependencyPhase.UPDATING_INDEXES, null, null))
         val marker = updateMarker(rootfs)
         if (marker.isFile && !marker.delete()) throw DependencyInstallException("Could not invalidate the package index timestamp")
+        // A stale index ("Release file ... is expired", "File has unexpected size", "Hash Sum mismatch") comes
+        // from a caching proxy between the phone and the Debian mirror on plain HTTP, not from the clock.
+        // First ask caches for a fresh copy; if a proxy ignores that, switch the mirrors to HTTPS, which
+        // no proxy can cache (using Android's own CA certificates until Debian's ca-certificates is installed).
+        var staleRetry = emptyList<String>()
+        var staleAttempts = 0
+        var httpsReverted = false
+        DebianHttps.ensure(rootfs, log)
         while (true) {
             if (abort.isCancelled()) throw DependencyInterruptedException("stopped before updating indexes")
             if (cancel.isCancelled()) throw DependencyCancelledException()
-            val r = runner.run(aptCommand + UPDATE_OPTIONS + "update", timeoutMillis = 15 * 60_000L, cancel = withAbort(cancel)) { _, line ->
+            val r = runner.run(aptCommand + UPDATE_OPTIONS + staleRetry + "update", timeoutMillis = 15 * 60_000L, cancel = withAbort(cancel)) { _, line ->
                 logLine(line)
                 if (line.startsWith("Get:") || line.startsWith("Hit:")) {
                     onProgress(DependencyProgress(DependencyPhase.UPDATING_INDEXES, null, AptDiagnostics.sanitize(line).take(120)))
@@ -222,6 +231,32 @@ class AptDependencyInstaller(
             }
             if (r.cancelled) stopped(r)
             if (!AptDiagnostics.updateFailed(r)) break
+            if (!httpsReverted && AptDiagnostics.tlsVerifyFailed(r)) {
+                httpsReverted = true
+                DebianHttps.disable(rootfs, log)
+                staleRetry = NO_CACHE
+                continue
+            }
+            if (AptDiagnostics.staleIndex(r) && staleAttempts < 3) {
+                staleAttempts++
+                if (staleAttempts == 1) {
+                    // apt sends If-Modified-Since from the local file's mtime. Files unpacked with the rootfs carry
+                    // the unpack time, which is newer than the mirror's copy, so the mirror answers 304 and apt keeps
+                    // the old, expired index. Deleting the local lists forces a full fresh download.
+                    val cleared = clearAptLists()
+                    staleRetry = NO_CACHE
+                    log("Package index was stale; cleared $cleared cached index files and retrying")
+                } else if (staleAttempts == 2 && DebianHttps.enable(rootfs, log)) {
+                    staleRetry = NO_CACHE + listOf("-o", "Acquire::https::CAInfo=${DebianHttps.BUNDLE_GUEST_PATH}")
+                    log("Still stale; retrying over HTTPS")
+                } else {
+                    // What worked before: accept an expired Release file (signatures are still verified).
+                    staleAttempts = 3
+                    staleRetry = staleRetry.ifEmpty { NO_CACHE } + listOf("-o", "Acquire::Check-Valid-Until=false")
+                    log("Still stale; retrying without the Valid-Until check")
+                }
+                continue
+            }
             if (ipv4Only || !AptDiagnostics.ipv6RouteFailed(r)) throw AptDiagnostics.failure("apt-get update failed", r)
             log("IPv6 route unreachable; retrying once over IPv4")
             ipv4Only = true
@@ -229,6 +264,15 @@ class AptDependencyInstaller(
         marker.parentFile?.mkdirs()
         marker.writeText(clock().toString())
         marker.setLastModified(clock())
+    }
+
+    /** Deletes apt's downloaded index files (keeps the lock and partial/ directory). Returns how many went. */
+    private fun clearAptLists(): Int {
+        val lists = File(rootfs, "var/lib/apt/lists")
+        var n = 0
+        lists.listFiles()?.forEach { f -> if (f.isFile && f.name != "lock" && f.delete()) n++ }
+        File(lists, "partial").listFiles()?.forEach { it.delete() }
+        return n
     }
 
     /** Package name to the reason it cannot be installed; empty when all are fine. */
@@ -378,6 +422,8 @@ class AptDependencyInstaller(
 
         val APT_GET = listOf("apt-get", "-o", "APT::Sandbox::User=root", "-o", "Dpkg::Use-Pty=0", "-o", "Acquire::Retries=3")
         val UPDATE_OPTIONS = listOf("-o", "APT::Update::Error-Mode=any", "-o", "Acquire::Languages=none")
+        /** Asks HTTP caches between the phone and the mirror for a fresh copy. */
+        val NO_CACHE = listOf("-o", "Acquire::http::No-Cache=true")
         val DPKG_OPTIONS = listOf("-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
     }
 }

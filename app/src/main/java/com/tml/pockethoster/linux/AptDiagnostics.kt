@@ -22,6 +22,18 @@ object AptDiagnostics {
 
     fun updateFailed(r: GuestResult): Boolean = !r.ok || failedList.containsMatchIn(r.stderr) || failedList.containsMatchIn(r.stdout)
 
+    private val stale = Regex("""(?i)(release file .* is expired|file has unexpected size|hash sum mismatch|mirror sync in progress)""")
+
+    private val tls = Regex("""(?i)(certificate verify failed|ssl connection failed|server certificate verification failed)""")
+
+    /** apt could not verify an HTTPS mirror's certificate. */
+    fun tlsVerifyFailed(r: GuestResult): Boolean = !r.timedOut && !r.cancelled && r.startError == null &&
+        (tls.containsMatchIn(r.stderr) || tls.containsMatchIn(r.stdout))
+
+    /** apt got an out-of-date index from the mirror path (usually a caching proxy on plain HTTP). */
+    fun staleIndex(r: GuestResult): Boolean = !r.timedOut && !r.cancelled && r.startError == null &&
+        (stale.containsMatchIn(r.stderr) || stale.containsMatchIn(r.stdout))
+
     fun ipv6RouteFailed(r: GuestResult): Boolean = !r.timedOut && !r.cancelled && r.startError == null &&
         (r.stderr.lineSequence() + r.stdout.lineSequence()).any { ipv6Unreachable.containsMatchIn(it) && ipv6Address.containsMatchIn(it) }
 
