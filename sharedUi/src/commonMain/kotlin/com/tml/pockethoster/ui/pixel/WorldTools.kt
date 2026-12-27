@@ -1,6 +1,7 @@
 package com.tml.pockethoster.ui.pixel
 
 import com.tml.pockethoster.ui.components.*
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.navigation.*
 
 import androidx.compose.foundation.BorderStroke
@@ -60,7 +61,7 @@ internal fun ToolHeading(title: String, icon: DrawableResource, modifier: Modifi
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ToolBadge(icon, small = true)
         Column(Modifier.weight(1f, fill = false)) {
-            Text(
+            FitText(
                 title,
                 Modifier.semantics { heading() },
                 maxLines = 2,
@@ -73,7 +74,7 @@ internal fun ToolHeading(title: String, icon: DrawableResource, modifier: Modifi
                 },
             )
             if (!detail.isNullOrEmpty()) {
-                Text(
+                FitText(
                     detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,7 +104,7 @@ internal fun WorldBanner(title: String, detail: String, cover: WorldCover, modif
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to base, .43f to base, .79f to Color.Transparent)))
             }
             Column(Modifier.fillMaxWidth(.68f).padding(start = 16.dp, end = 8.dp, top = 15.dp, bottom = 15.dp)) {
-                Text(
+                FitText(
                     title,
                     Modifier.semantics { heading() },
                     maxLines = 2,
@@ -116,7 +117,7 @@ internal fun WorldBanner(title: String, detail: String, cover: WorldCover, modif
                     },
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(detail, style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FitText(detail, style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

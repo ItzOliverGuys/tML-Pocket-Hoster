@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.R
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.PixelIcon
 import com.tml.pockethoster.ui.components.worldMotion
 
@@ -90,7 +91,7 @@ internal fun WorldNavigation(selectedTab: MainTab, onCreate: () -> Unit, onSelec
 
 @Composable
 private fun NavLabel(res: Int, tint: Color) {
-    Text(
+    FitText(
         stringResource(res), Modifier.padding(bottom = 9.dp), color = tint, fontSize = 12.sp, lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )

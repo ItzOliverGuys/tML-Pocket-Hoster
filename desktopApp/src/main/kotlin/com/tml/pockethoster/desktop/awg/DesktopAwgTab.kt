@@ -95,6 +95,7 @@ import com.tml.pockethoster.ui.app.LocalIsWideLayout
 import com.tml.pockethoster.ui.app.PixelIcon
 import com.tml.pockethoster.ui.app.pixelTitleFontFamily
 import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.res.Res
 import com.tml.pockethoster.ui.res.pixel_isle
 import com.tml.pockethoster.ui.theme.AppThemeStyle
@@ -388,7 +389,7 @@ fun DesktopAwgTab(
                                     selected = effectiveTrack == track,
                                     onClick = { selectedTrack = track },
                                     enabled = !isGenerating && !isInstalling && !lockedOut,
-                                    label = { Text(track.shortLabel) },
+                                    label = { FitText(track.shortLabel) },
                                 )
                             }
                             Spacer(Modifier.weight(1f))
@@ -468,7 +469,7 @@ fun DesktopAwgTab(
                                     selected = srv.id == selectedServerId,
                                     onClick = { selectedServerId = srv.id },
                                     enabled = !isGenerating,
-                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    label = { FitText(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 )
                             }
                         }
@@ -522,7 +523,7 @@ fun DesktopAwgTab(
                                 leadingIcon = if (preset.v2Highlight) {
                                     { Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(14.dp)) }
                                 } else null,
-                                label = { Text(stringResource(preset.label)) },
+                                label = { FitText(stringResource(preset.label)) },
                             )
                         }
                     }
@@ -539,7 +540,7 @@ fun DesktopAwgTab(
                         OutlinedTextField(
                             value = config.worldName,
                             onValueChange = { config = config.copy(worldName = it) },
-                            label = { Text(stringResource(Res.string.awg_world_name_label)) },
+                            label = { FitText(stringResource(Res.string.awg_world_name_label)) },
                             singleLine = true,
                             enabled = !isGenerating,
                             modifier = Modifier.weight(1f),
@@ -547,7 +548,7 @@ fun DesktopAwgTab(
                         OutlinedTextField(
                             value = config.seed,
                             onValueChange = { config = config.copy(seed = it) },
-                            label = { Text(stringResource(Res.string.awg_seed_label)) },
+                            label = { FitText(stringResource(Res.string.awg_seed_label)) },
                             singleLine = true,
                             enabled = !isGenerating,
                             trailingIcon = {
@@ -572,7 +573,7 @@ fun DesktopAwgTab(
                                     config = config.copy(size = sz)
                                 },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(sz.label)) },
+                                label = { FitText(stringResource(sz.label)) },
                             )
                         }
                     }
@@ -588,7 +589,7 @@ fun DesktopAwgTab(
                                         config = config.copy(customWidth = w)
                                     }
                                 },
-                                label = { Text(stringResource(Res.string.awg_width_range, AwgWorldSize.MIN_CUSTOM_WIDTH, AwgWorldSize.MAX_CUSTOM_WIDTH)) },
+                                label = { FitText(stringResource(Res.string.awg_width_range, AwgWorldSize.MIN_CUSTOM_WIDTH, AwgWorldSize.MAX_CUSTOM_WIDTH)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -602,7 +603,7 @@ fun DesktopAwgTab(
                                         config = config.copy(customHeight = h)
                                     }
                                 },
-                                label = { Text(stringResource(Res.string.awg_height_range, AwgWorldSize.MIN_CUSTOM_HEIGHT, AwgWorldSize.MAX_CUSTOM_HEIGHT)) },
+                                label = { FitText(stringResource(Res.string.awg_height_range, AwgWorldSize.MIN_CUSTOM_HEIGHT, AwgWorldSize.MAX_CUSTOM_HEIGHT)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -622,7 +623,7 @@ fun DesktopAwgTab(
                                 selected = config.difficulty == diff,
                                 onClick = { config = config.copy(difficulty = diff) },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(diff.label)) },
+                                label = { FitText(stringResource(diff.label)) },
                             )
                         }
                     }
@@ -634,7 +635,7 @@ fun DesktopAwgTab(
                                 selected = config.evil == ev,
                                 onClick = { config = config.copy(evil = ev) },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(ev.label)) },
+                                label = { FitText(stringResource(ev.label)) },
                             )
                         }
                     }
@@ -659,7 +660,7 @@ fun DesktopAwgTab(
                                 selected = config.biomes == b,
                                 onClick = { activePreset = null; config = config.copy(biomes = b) },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(b.label)) },
+                                label = { FitText(stringResource(b.label)) },
                             )
                         }
                     }
@@ -671,7 +672,7 @@ fun DesktopAwgTab(
                                 selected = config.spawn == sp,
                                 onClick = { activePreset = null; config = config.copy(spawn = sp) },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(sp.label)) },
+                                label = { FitText(stringResource(sp.label)) },
                             )
                         }
                     }
@@ -683,7 +684,7 @@ fun DesktopAwgTab(
                                 selected = config.equipment == eq,
                                 onClick = { activePreset = null; config = config.copy(equipment = eq) },
                                 enabled = !isGenerating,
-                                label = { Text(stringResource(eq.label)) },
+                                label = { FitText(stringResource(eq.label)) },
                             )
                         }
                     }
@@ -728,7 +729,7 @@ fun DesktopAwgTab(
                                     selected = config.aether == ae,
                                     onClick = { config = config.copy(aether = ae) },
                                     enabled = !isGenerating,
-                                    label = { Text(stringResource(ae.label)) },
+                                    label = { FitText(stringResource(ae.label)) },
                                 )
                             }
                         }
@@ -794,8 +795,8 @@ fun DesktopAwgTab(
                             OutlinedTextField(
                                 value = skipPassesText,
                                 onValueChange = { skipPassesText = it },
-                                label = { Text(stringResource(Res.string.awg_skip_passes_label)) },
-                                placeholder = { Text(stringResource(Res.string.awg_skip_passes_placeholder)) },
+                                label = { FitText(stringResource(Res.string.awg_skip_passes_label)) },
+                                placeholder = { FitText(stringResource(Res.string.awg_skip_passes_placeholder)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.fillMaxWidth(),
@@ -848,7 +849,7 @@ fun DesktopAwgTab(
                             OutlinedTextField(
                                 value = modSearch,
                                 onValueChange = { modSearch = it },
-                                label = { Text(stringResource(Res.string.awg_filter_mods)) },
+                                label = { FitText(stringResource(Res.string.awg_filter_mods)) },
                                 leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
                                 singleLine = true,
                                 enabled = !isGenerating,
@@ -945,7 +946,7 @@ fun DesktopAwgTab(
                                             )
                                             Spacer(Modifier.width(8.dp))
                                             Column(Modifier.weight(1f)) {
-                                                Text(
+                                                FitText(
                                                     text = item.displayName,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
@@ -957,7 +958,7 @@ fun DesktopAwgTab(
                                                     if (item.version.isNotBlank()) add("v${item.version}")
                                                     add(if (item.inServerDir) stringResource(Res.string.awg_mod_source_server) else stringResource(Res.string.awg_mod_source_library))
                                                 }.joinToString(" · ")
-                                                Text(
+                                                FitText(
                                                     text = metaLine,
                                                     fontSize = 10.sp,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1019,7 +1020,7 @@ fun DesktopAwgTab(
                             OutlinedTextField(
                                 value = config.extraIniOverrides,
                                 onValueChange = { config = config.copy(extraIniOverrides = it) },
-                                label = { Text(stringResource(Res.string.awg_extra_lines_label)) },
+                                label = { FitText(stringResource(Res.string.awg_extra_lines_label)) },
                                 placeholder = { Text("dungeonSize = 1.4\nlivingTrees = 2.0\ngems = 1.5") },
                                 enabled = !isGenerating,
                                 minLines = 3,
@@ -1275,7 +1276,7 @@ private fun AwgBoolChip(label: String, selected: Boolean, enabled: Boolean, onTo
         selected = selected,
         onClick = { onToggle(!selected) },
         enabled = enabled,
-        label = { Text(label) },
+        label = { FitText(label) },
     )
 }
 
@@ -1338,15 +1339,15 @@ private fun QuickCreateAwgServerDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(Res.string.awg_server_world_name)) },
+                    label = { FitText(stringResource(Res.string.awg_server_world_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(stringResource(Res.string.awg_server_software), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = useTml, onClick = { useTml = true }, label = { Text("tModLoader (1.4.4.9)") })
-                    FilterChip(selected = !useTml && vanillaVersion == "1.4.4.9", onClick = { useTml = false; vanillaVersion = "1.4.4.9" }, label = { Text("Terraria 1.4.4.9") })
-                    FilterChip(selected = !useTml && vanillaVersion == "1.4.5", onClick = { useTml = false; vanillaVersion = "1.4.5" }, label = { Text("Terraria 1.4.5") })
+                    FilterChip(selected = useTml, onClick = { useTml = true }, label = { FitText("tModLoader (1.4.4.9)") })
+                    FilterChip(selected = !useTml && vanillaVersion == "1.4.4.9", onClick = { useTml = false; vanillaVersion = "1.4.4.9" }, label = { FitText("Terraria 1.4.4.9") })
+                    FilterChip(selected = !useTml && vanillaVersion == "1.4.5", onClick = { useTml = false; vanillaVersion = "1.4.5" }, label = { FitText("Terraria 1.4.5") })
                 }
                 if (useTml) {
                     AwgNoticeBanner(isWarning = true, text = stringResource(Res.string.awg_tml_vanilla_world_notice_upcoming))
@@ -1354,13 +1355,13 @@ private fun QuickCreateAwgServerDialog(
                 Text(stringResource(Res.string.files_details_size), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(AwgWorldSize.SMALL, AwgWorldSize.MEDIUM, AwgWorldSize.LARGE).forEach { sz ->
-                        FilterChip(selected = size == sz, onClick = { size = sz }, label = { Text(stringResource(when (sz) { AwgWorldSize.SMALL -> Res.string.world_size_small; AwgWorldSize.LARGE -> Res.string.world_size_large; else -> Res.string.world_size_medium })) })
+                        FilterChip(selected = size == sz, onClick = { size = sz }, label = { FitText(stringResource(when (sz) { AwgWorldSize.SMALL -> Res.string.world_size_small; AwgWorldSize.LARGE -> Res.string.world_size_large; else -> Res.string.world_size_medium })) })
                     }
                 }
                 Text(stringResource(Res.string.difficulty_label), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AwgDifficulty.entries.forEach { d ->
-                        FilterChip(selected = diff == d, onClick = { diff = d }, label = { Text(stringResource(d.label)) })
+                        FilterChip(selected = diff == d, onClick = { diff = d }, label = { FitText(stringResource(d.label)) })
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

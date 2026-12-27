@@ -61,6 +61,7 @@ import com.tml.pockethoster.service.ServerRunState
 import com.tml.pockethoster.service.ServerRunStatus
 import com.tml.pockethoster.sync.ServerSyncLink
 import com.tml.pockethoster.sync.SyncGroup
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.PixelIcon
 import com.tml.pockethoster.ui.components.PixelTitle
 import com.tml.pockethoster.ui.components.worldMotion
@@ -228,7 +229,7 @@ private fun Island(size: Int, motion: Boolean) {
 private fun ServersTopBar(motion: Boolean, onShared: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Island(42, motion)
-        Text(
+        FitText(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("tML ") }
                 append(stringResource(R.string.app_name).removePrefix("tML "))
@@ -262,7 +263,7 @@ private fun OtherServers(count: Int, order: WorldSort, change: (WorldSort) -> Un
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 WorldSort.entries.forEach { value ->
-                    DropdownMenuItem(text = { Text(stringResource(value.title)) }, onClick = { open = false; change(value) })
+                    DropdownMenuItem(text = { FitText(stringResource(value.title)) }, onClick = { open = false; change(value) })
                 }
             }
         }

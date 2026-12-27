@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ServerConfigEditor
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -163,7 +164,7 @@ internal fun ProfileTab(
                     Text(stringResource(Res.string.platform_theme_style), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AppThemeStyle.entries.forEach { style ->
-                            FilterChip(selected = appearance.style == style, onClick = { onAppearanceChange(appearance.copy(style = style)) }, label = { Text(style.displayLabel()) })
+                            FilterChip(selected = appearance.style == style, onClick = { onAppearanceChange(appearance.copy(style = style)) }, label = { FitText(style.displayLabel()) })
                         }
                     }
                     Text(appearance.style.displayDescription(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,7 +184,7 @@ internal fun ProfileTab(
                     Text(stringResource(Res.string.platform_theme_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppThemeMode.entries.forEach { mode ->
-                            FilterChip(selected = appearance.mode == mode, onClick = { onAppearanceChange(appearance.copy(mode = mode)) }, label = { Text(mode.displayLabel()) })
+                            FilterChip(selected = appearance.mode == mode, onClick = { onAppearanceChange(appearance.copy(mode = mode)) }, label = { FitText(mode.displayLabel()) })
                         }
                     }
                     Text(stringResource(Res.string.otab_accent_color), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -195,7 +196,7 @@ internal fun ProfileTab(
                                 leadingIcon = {
                                     Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(preset.darkAccent))
                                 },
-                                label = { Text(preset.displayLabel()) },
+                                label = { FitText(preset.displayLabel()) },
                             )
                         }
                     }
@@ -364,7 +365,7 @@ private fun AppUpdaterSettingsCard(state: AppState) {
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         val sizeLabel = if (update.sizeBytes > 0L) " (${mb(update.sizeBytes)})" else ""
-                        Text(if (dl != null) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.otab_download_install, sizeLabel), maxLines = 1)
+                        FitText(if (dl != null) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.otab_download_install, sizeLabel), maxLines = 1)
                     }
                     if (update.releaseUrl.isNotBlank()) {
                         OutlinedButton(
@@ -418,18 +419,18 @@ private fun CommunityAndSupportCard() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { open(COMMUNITY_DISCORD_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.community_discord), maxLines = 1)
+                    FitText(stringResource(Res.string.community_discord), maxLines = 1)
                 }
                 OutlinedButton(onClick = { open(COMMUNITY_QQ_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.community_qq), maxLines = 1)
+                    FitText(stringResource(Res.string.community_qq), maxLines = 1)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { open(SUPPORT_PATREON_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.support_us_patreon), maxLines = 1)
+                    FitText(stringResource(Res.string.support_us_patreon), maxLines = 1)
                 }
                 OutlinedButton(onClick = { open(SUPPORT_AFDIAN_URL) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.support_us_afdian), maxLines = 1)
+                    FitText(stringResource(Res.string.support_us_afdian), maxLines = 1)
                 }
             }
         }
@@ -771,7 +772,7 @@ private fun LanguageSettingsCard() {
                     selected = selected == language,
                     onClick = { AppLanguageSettings.select(language) },
                     label = {
-                        Text(
+                        FitText(
                             stringResource(
                                 when (language) {
                                     AppLanguage.ENGLISH -> Res.string.language_english
@@ -832,7 +833,7 @@ internal fun ListRow(
             Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) { leading() }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onClick != null && enabled) {

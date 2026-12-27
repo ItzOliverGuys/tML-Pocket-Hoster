@@ -77,6 +77,7 @@ import com.tml.pockethoster.ui.app.PixelSectionLabel
 import com.tml.pockethoster.ui.app.WorldBannerCard
 import com.tml.pockethoster.ui.app.WorldCoverId
 import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import com.tml.pockethoster.ui.components.FitText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -299,7 +300,7 @@ fun IosCloudSyncScreen(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text(stringResource(Res.string.ios_sync_server_url)) },
+                                label = { FitText(stringResource(Res.string.ios_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -370,7 +371,7 @@ fun IosCloudSyncScreen(
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
+                                        label = { FitText(stringResource(Res.string.ios_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -490,7 +491,7 @@ fun IosCloudSyncScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(
+                                    FitText(
                                         group.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
@@ -628,7 +629,7 @@ fun IosCloudSyncScreen(
                                                 links = store.loadAllLinks()
                                                 onServersChanged()
                                             },
-                                            label = { Text(if (mins == 0) stringResource(Res.string.ios_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
+                                            label = { FitText(if (mins == 0) stringResource(Res.string.ios_stop_only) else stringResource(Res.string.duration_minutes, mins)) },
                                         )
                                     }
                                 }
@@ -690,8 +691,8 @@ fun IosCloudSyncScreen(
             title = { Text(stringResource(Res.string.ios_create_sync_group)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(Res.string.ios_group_name)) }, singleLine = true)
-                    OutlinedTextField(value = worldName, onValueChange = { worldName = it }, label = { Text(stringResource(Res.string.ios_world_name_optional)) }, singleLine = true)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { FitText(stringResource(Res.string.ios_group_name)) }, singleLine = true)
+                    OutlinedTextField(value = worldName, onValueChange = { worldName = it }, label = { FitText(stringResource(Res.string.ios_world_name_optional)) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -727,7 +728,7 @@ fun IosCloudSyncScreen(
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.uppercase() },
-                    label = { Text(stringResource(Res.string.ios_t_8_character_invite_code)) },
+                    label = { FitText(stringResource(Res.string.ios_t_8_character_invite_code)) },
                     singleLine = true,
                 )
             },

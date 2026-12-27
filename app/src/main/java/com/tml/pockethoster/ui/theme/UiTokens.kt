@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.R
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.PixelIcon
 
 /**
@@ -122,7 +123,7 @@ fun UiStatusPill(
                     .background(accentColor),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
+            FitText(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,

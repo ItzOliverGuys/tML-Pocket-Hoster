@@ -99,6 +99,7 @@ import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaServerConfigGenerator
+import com.tml.pockethoster.ui.components.FitText
 import java.io.File
 import java.util.Locale
 import kotlin.random.Random
@@ -226,7 +227,7 @@ fun AndroidAwgScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Terra AWG World Studio", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText("Terra AWG World Studio", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("Native Android alternative worldgen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
@@ -256,7 +257,7 @@ fun AndroidAwgScreen(
                                 selected = selectedTrack == track,
                                 onClick = { selectedTrack = track },
                                 enabled = !isGenerating,
-                                label = { Text(track.shortLabel) },
+                                label = { FitText(track.shortLabel) },
                             )
                         }
                     }
@@ -295,7 +296,7 @@ fun AndroidAwgScreen(
                                     selected = srv.id == selectedServerId,
                                     onClick = { selectedServerId = srv.id },
                                     enabled = !isGenerating,
-                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    label = { FitText(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 )
                             }
                         }
@@ -345,7 +346,7 @@ fun AndroidAwgScreen(
                                 leadingIcon = if (preset.v2Highlight) {
                                     { Icon(Icons.Outlined.AutoAwesome, null, modifier = Modifier.size(14.dp)) }
                                 } else null,
-                                label = { Text(preset.label) },
+                                label = { FitText(preset.label) },
                             )
                         }
                     }
@@ -361,7 +362,7 @@ fun AndroidAwgScreen(
                     OutlinedTextField(
                         value = config.worldName,
                         onValueChange = { config = config.copy(worldName = it) },
-                        label = { Text("World Name") },
+                        label = { FitText("World Name") },
                         singleLine = true,
                         enabled = !isGenerating,
                         modifier = Modifier.fillMaxWidth(),
@@ -369,7 +370,7 @@ fun AndroidAwgScreen(
                     OutlinedTextField(
                         value = config.seed,
                         onValueChange = { config = config.copy(seed = it) },
-                        label = { Text("Seed (blank = RANDOM)") },
+                        label = { FitText("Seed (blank = RANDOM)") },
                         singleLine = true,
                         enabled = !isGenerating,
                         trailingIcon = {
@@ -390,7 +391,7 @@ fun AndroidAwgScreen(
                                 selected = config.size == sz,
                                 onClick = { activePreset = null; config = config.copy(size = sz) },
                                 enabled = !isGenerating,
-                                label = { Text(sz.label) },
+                                label = { FitText(sz.label) },
                             )
                         }
                     }
@@ -403,7 +404,7 @@ fun AndroidAwgScreen(
                                     customWidthText = digits
                                     digits.toIntOrNull()?.let { config = config.copy(customWidth = it) }
                                 },
-                                label = { Text("Width") },
+                                label = { FitText("Width") },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -415,7 +416,7 @@ fun AndroidAwgScreen(
                                     customHeightText = digits
                                     digits.toIntOrNull()?.let { config = config.copy(customHeight = it) }
                                 },
-                                label = { Text("Height") },
+                                label = { FitText("Height") },
                                 singleLine = true,
                                 enabled = !isGenerating,
                                 modifier = Modifier.weight(1f),
@@ -426,14 +427,14 @@ fun AndroidAwgScreen(
                     Text("Difficulty", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgDifficulty.entries.forEach { d ->
-                            FilterChip(selected = config.difficulty == d, onClick = { config = config.copy(difficulty = d) }, enabled = !isGenerating, label = { Text(d.label) })
+                            FilterChip(selected = config.difficulty == d, onClick = { config = config.copy(difficulty = d) }, enabled = !isGenerating, label = { FitText(d.label) })
                         }
                     }
 
                     Text("World Evil", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgEvil.entries.forEach { ev ->
-                            FilterChip(selected = config.evil == ev, onClick = { config = config.copy(evil = ev) }, enabled = !isGenerating, label = { Text(ev.label) })
+                            FilterChip(selected = config.evil == ev, onClick = { config = config.copy(evil = ev) }, enabled = !isGenerating, label = { FitText(ev.label) })
                         }
                     }
 
@@ -449,19 +450,19 @@ fun AndroidAwgScreen(
                     Text("Biome Layout", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgBiomeLayout.entries.forEach { b ->
-                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { Text(b.label) })
+                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { FitText(b.label) })
                         }
                     }
                     Text("Spawn Location", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgSpawn.entries.forEach { sp ->
-                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { Text(sp.label) })
+                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { FitText(sp.label) })
                         }
                     }
                     Text("Starter Equipment", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AndroidAwgEquipment.entries.forEach { eq ->
-                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { Text(eq.label) })
+                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { FitText(eq.label) })
                         }
                     }
                     Text("Modifiers & Secret Seeds", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -497,7 +498,7 @@ fun AndroidAwgScreen(
                         Text("Aether Layout", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AndroidAwgAetherStyle.entries.forEach { ae ->
-                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { Text(ae.label) })
+                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { FitText(ae.label) })
                             }
                         }
                         MobileAwgSlider("Loot Randomizer", config.lootRandomizer, 0f..4f, String.format(Locale.US, "%.1f", config.lootRandomizer), !isGenerating) {
@@ -548,7 +549,7 @@ fun AndroidAwgScreen(
                             OutlinedTextField(
                                 value = config.extraIniOverrides,
                                 onValueChange = { config = config.copy(extraIniOverrides = it) },
-                                label = { Text("Extra [variation] key = value lines") },
+                                label = { FitText("Extra [variation] key = value lines") },
                                 enabled = !isGenerating,
                                 minLines = 2,
                                 maxLines = 5,
@@ -720,7 +721,7 @@ private fun MobileAwgNotice(isWarning: Boolean, text: String) {
 
 @Composable
 private fun MobileAwgChip(label: String, selected: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
-    FilterChip(selected = selected, onClick = { onToggle(!selected) }, enabled = enabled, label = { Text(label) })
+    FilterChip(selected = selected, onClick = { onToggle(!selected) }, enabled = enabled, label = { FitText(label) })
 }
 
 @Composable

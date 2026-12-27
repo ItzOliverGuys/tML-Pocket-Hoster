@@ -81,6 +81,7 @@ import com.tml.pockethoster.service.ConsoleLine
 import com.tml.pockethoster.service.ServerRunState
 import com.tml.pockethoster.service.ServerRunStatus
 import com.tml.pockethoster.service.TunnelState
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.GridBackground
 import com.tml.pockethoster.ui.components.LocalHasRootBackdrop
 import com.tml.pockethoster.ui.navigation.FloatingBottomNav
@@ -422,7 +423,7 @@ private fun DesktopSidebar(
                 Column(modifier = Modifier.weight(1f)) {
                     if (pixel) {
                         val appName = stringResource(Res.string.app_name)
-                        Text(
+                        FitText(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("tML ") }
                                 append(appName.removePrefix("tML "))
@@ -435,7 +436,7 @@ private fun DesktopSidebar(
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else {
-                        Text(
+                        FitText(
                             text = stringResource(Res.string.app_name),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
@@ -563,7 +564,7 @@ private fun DesktopSidebar(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(accent))
                             Spacer(Modifier.width(8.dp))
-                            Text(
+                            FitText(
                                 text = activeServer.name,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
@@ -583,7 +584,7 @@ private fun DesktopSidebar(
                             if (isOnline) add(stringResource(Res.string.app_players_online, runStatus.onlinePlayers, activeServer.world.maxPlayers))
                             else add(runStatus.statusDetail ?: stringResource(Res.string.status_starting))
                         }.joinToString(" · ")
-                        Text(
+                        FitText(
                             text = sub,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -644,7 +645,7 @@ private fun SidebarNavItem(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Text(
+            FitText(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,

@@ -46,10 +46,10 @@ internal fun ToolHeading(title: String, @DrawableRes icon: Int, modifier: Modifi
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ToolBadge(icon, small = true)
         Column(Modifier.weight(1f, fill = false)) {
-            Text(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            FitText(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = if (pixel) MaterialTheme.typography.titleLarge.copy(fontFamily = PixelTitle, fontSize = 26.sp, lineHeight = 25.sp)
                 else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-            if (!detail.isNullOrEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall,
+            if (!detail.isNullOrEmpty()) FitText(detail, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -69,11 +69,11 @@ internal fun WorldBanner(title: String, detail: String, cover: WorldCover, modif
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to base, .43f to base, .79f to Color.Transparent)))
             }
             Column(Modifier.fillMaxWidth(.68f).padding(start = 16.dp, end = 8.dp, top = 15.dp, bottom = 15.dp)) {
-                Text(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                FitText(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = if (pixel) MaterialTheme.typography.titleLarge.copy(fontFamily = PixelTitle, fontSize = 32.sp, lineHeight = 31.sp)
                     else MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
                 Spacer(Modifier.height(3.dp))
-                Text(detail, style = MaterialTheme.typography.labelMedium, color = colors.primary,
+                FitText(detail, style = MaterialTheme.typography.labelMedium, color = colors.primary,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }

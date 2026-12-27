@@ -1,6 +1,7 @@
 package com.tml.pockethoster.ui.screens
 
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.CoverArt
 import com.tml.pockethoster.ui.components.rememberCover
@@ -483,7 +484,7 @@ private fun ServerIdentityCard(server: ServerConfig, state: ServerRunState, setu
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitText(
                         text = server.name,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
@@ -491,7 +492,7 @@ private fun ServerIdentityCard(server: ServerConfig, state: ServerRunState, setu
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
+                    FitText(
                         text = stringResource(server.software.labelRes()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -707,7 +708,7 @@ private fun EditServerScreen(
                         name = it
                         showErrors = false
                     },
-                    label = { Text(stringResource(R.string.field_server_name)) },
+                    label = { FitText(stringResource(R.string.field_server_name)) },
                     singleLine = true,
                     isError = showErrors && nameIssue != null,
                     supportingText = if (showErrors && nameIssue != null) {
@@ -771,7 +772,7 @@ private fun EditServerScreen(
                         worldName = it
                         showErrors = false
                     },
-                    label = { Text(stringResource(R.string.field_world_name)) },
+                    label = { FitText(stringResource(R.string.field_world_name)) },
                     singleLine = true,
                     isError = showErrors && worldNameIssue != null,
                     supportingText = if (showErrors && worldNameIssue != null) {
@@ -787,7 +788,7 @@ private fun EditServerScreen(
                         seed = it
                         showErrors = false
                     },
-                    label = { Text(stringResource(R.string.field_seed)) },
+                    label = { FitText(stringResource(R.string.field_seed)) },
                     singleLine = true,
                     isError = showErrors && seedIssue != null,
                     supportingText = if (showErrors && seedIssue != null) {
@@ -810,7 +811,7 @@ private fun EditServerScreen(
                             onClick = {
                                 if (!isSaving) worldSize = size
                             },
-                            label = { Text(stringResource(size.labelRes())) },
+                            label = { FitText(stringResource(size.labelRes())) },
                         )
                     }
                 }
@@ -829,7 +830,7 @@ private fun EditServerScreen(
                                     onClick = {
                                         if (!isSaving) difficulty = option
                                     },
-                                    label = { Text(stringResource(option.labelRes())) },
+                                    label = { FitText(stringResource(option.labelRes())) },
                                 )
                             }
                         }
@@ -842,7 +843,7 @@ private fun EditServerScreen(
                             maxPlayersText = it
                             showErrors = false
                         },
-                        label = { Text(stringResource(R.string.max_players_label)) },
+                        label = { FitText(stringResource(R.string.max_players_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = showErrors && maxPlayersIssue != null,
@@ -859,7 +860,7 @@ private fun EditServerScreen(
                             portText = it
                             showErrors = false
                         },
-                        label = { Text(stringResource(R.string.port_label)) },
+                        label = { FitText(stringResource(R.string.port_label)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = showErrors && portIssue != null,

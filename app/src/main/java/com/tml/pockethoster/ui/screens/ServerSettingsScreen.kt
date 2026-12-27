@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.ToolBadge
 import androidx.compose.foundation.clickable
@@ -641,14 +642,14 @@ private fun ServerHeaderCard(server: ServerConfig, memory: String, memoryIsLive:
                 ToolBadge(R.drawable.pixel_servers)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    FitText(
                         text = server.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
+                    FitText(
                         text = listOfNotNull(stringResource(server.software.shortLabelRes()), server.version).joinToString(" "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
@@ -677,14 +678,14 @@ private fun ServerHeaderCard(server: ServerConfig, memory: String, memoryIsLive:
 @Composable
 private fun HeaderStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(
+        FitText(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             letterSpacing = 1.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Text(
+        FitText(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
@@ -713,7 +714,7 @@ private fun SettingsNavRow(icon: Int, title: String, summary: String, onClick: (
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
+            FitText(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -904,7 +905,7 @@ private fun NamePage(
                 name = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.field_server_name)) },
+            label = { FitText(stringResource(R.string.field_server_name)) },
             singleLine = true,
             enabled = !saver.saving,
             isError = showErrors && nameIssue != null,
@@ -1189,7 +1190,7 @@ private fun WorldPage(
                 worldName = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.field_world_name)) },
+            label = { FitText(stringResource(R.string.field_world_name)) },
             singleLine = true,
             enabled = !saver.saving,
             isError = showErrors && worldNameIssue != null,
@@ -1218,7 +1219,7 @@ private fun WorldPage(
                 seed = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.field_seed)) },
+            label = { FitText(stringResource(R.string.field_seed)) },
             singleLine = true,
             enabled = !saver.saving,
             isError = showErrors && seedIssue != null,
@@ -1431,7 +1432,7 @@ private fun PerformancePage(
                                 selected = autoSaveMinutes == mins,
                                 onClick = { autoSaveMinutes = mins },
                                 enabled = !saver.saving,
-                                label = { Text(if (mins == 0) stringResource(R.string.ss_off) else "${mins}m") },
+                                label = { FitText(if (mins == 0) stringResource(R.string.ss_off) else "${mins}m") },
                             )
                         }
                     }
@@ -1885,7 +1886,7 @@ private fun NetworkPage(
                 maxPlayersText = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.max_players_label)) },
+            label = { FitText(stringResource(R.string.max_players_label)) },
             singleLine = true,
             enabled = !saver.saving,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1903,7 +1904,7 @@ private fun NetworkPage(
                 password = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.ss_password_label)) },
+            label = { FitText(stringResource(R.string.ss_password_label)) },
             singleLine = true,
             enabled = !saver.saving,
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1932,7 +1933,7 @@ private fun NetworkPage(
                 motd = it
                 showErrors = false
             },
-            label = { Text(stringResource(R.string.ss_motd_label)) },
+            label = { FitText(stringResource(R.string.ss_motd_label)) },
             singleLine = true,
             enabled = !saver.saving,
             isError = showErrors && motdIssue != null,
@@ -1963,7 +1964,7 @@ private fun SinglePortField(
     OutlinedTextField(
         value = portText,
         onValueChange = onPortTextChange,
-        label = { Text(stringResource(R.string.port_label)) },
+        label = { FitText(stringResource(R.string.port_label)) },
         singleLine = true,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2070,7 +2071,7 @@ private fun <T> SettingsChoiceGroup(
                         selected = option == selected,
                         onClick = { onSelected(option) },
                         enabled = enabled,
-                        label = { Text(stringResource(labelRes(option))) },
+                        label = { FitText(stringResource(labelRes(option))) },
                         modifier = Modifier.weight(1f),
                     )
                 }

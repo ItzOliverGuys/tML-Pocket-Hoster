@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolBadge
 import com.tml.pockethoster.ui.components.PixelIcon
 import androidx.compose.foundation.BorderStroke
@@ -277,7 +278,7 @@ fun ConsoleScreen(
                                 .background(statusDotColor),
                         )
                         Spacer(modifier = Modifier.width(7.dp))
-                        Text(
+                        FitText(
                             text = server.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
@@ -285,7 +286,7 @@ fun ConsoleScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
+                    FitText(
                         text = when {
                             archivedWhileRunning -> stringResource(R.string.console_saved_log_read_only)
                             viewingLive -> runStatus.statusDetail ?: stringResource(R.string.console_live_console)
@@ -359,7 +360,7 @@ fun ConsoleScreen(
                         onDismissRequest = { showOverflowMenu = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.files_copy)) },
+                            text = { FitText(stringResource(R.string.files_copy)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             enabled = displayLines.isNotEmpty(),
                             onClick = {
@@ -373,7 +374,7 @@ fun ConsoleScreen(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text(if (viewingLive) stringResource(R.string.console_clear) else stringResource(R.string.console_delete_saved_session)) },
+                            text = { FitText(if (viewingLive) stringResource(R.string.console_clear) else stringResource(R.string.console_delete_saved_session)) },
                             leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             enabled = displayLines.isNotEmpty() || (!viewingLive && selectedSessionId.isNotEmpty()),
                             onClick = {
@@ -387,7 +388,7 @@ fun ConsoleScreen(
                         )
                         if (onOpenSettings != null) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.server_settings_title)) },
+                                text = { FitText(stringResource(R.string.server_settings_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -397,7 +398,7 @@ fun ConsoleScreen(
                         }
                         if (server.software.hostable && controls.showForceStop) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.force_stop), color = DangerRed) },
+                                text = { FitText(stringResource(R.string.force_stop), color = DangerRed) },
                                 leadingIcon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = DangerRed, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -531,7 +532,7 @@ fun ConsoleScreen(
                                     modifier = Modifier.size(13.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
-                                Text(
+                                FitText(
                                     text = ramText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium,
@@ -545,12 +546,12 @@ fun ConsoleScreen(
                                     modifier = Modifier.size(13.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
-                                Text(
+                                FitText(
                                     text = "${runStatus.onlinePlayers}/${server.world.maxPlayers}",
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                 )
-                                Text(
+                                FitText(
                                     text = "· $uptimeText",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -623,7 +624,7 @@ fun ConsoleScreen(
                         tint = tunnelColor,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
+                    FitText(
                         text = tunnelLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = tunnelColor,
@@ -657,14 +658,14 @@ fun ConsoleScreen(
                         FilterChip(
                             selected = selectedSessionId == LIVE_SESSION_KEY,
                             onClick = { selectedSessionId = LIVE_SESSION_KEY },
-                            label = { Text(stringResource(R.string.console_live), style = MaterialTheme.typography.labelSmall) },
+                            label = { FitText(stringResource(R.string.console_live), style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                     pastSessions.forEach { session ->
                         FilterChip(
                             selected = selectedSessionId == session.id,
                             onClick = { selectedSessionId = session.id },
-                            label = { Text(session.formatLabel(), style = MaterialTheme.typography.labelSmall) },
+                            label = { FitText(session.formatLabel(), style = MaterialTheme.typography.labelSmall) },
                         )
                     }
                 }
@@ -752,7 +753,7 @@ fun ConsoleScreen(
                         onClick = { onSendCommand(cmd) },
                         enabled = viewingLive && runStatus.state == ServerRunState.RUNNING,
                         label = {
-                            Text(
+                            FitText(
                                 text = cmd,
                                 fontFamily = FontFamily.Monospace,
                                 style = MaterialTheme.typography.labelSmall,
@@ -809,7 +810,7 @@ fun ConsoleScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     placeholder = {
-                        Text(
+                        FitText(
                             text = if (archivedWhileRunning) stringResource(R.string.console_select_live_to_send_commands) else stringResource(R.string.console_command_placeholder),
                             style = MaterialTheme.typography.bodySmall,
                         )

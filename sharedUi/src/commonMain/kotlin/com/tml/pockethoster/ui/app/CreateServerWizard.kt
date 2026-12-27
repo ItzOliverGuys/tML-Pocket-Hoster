@@ -2,6 +2,7 @@
 
 package com.tml.pockethoster.ui.app
 
+import com.tml.pockethoster.ui.components.FitText
 import kotlin.random.Random
 import com.tml.pockethoster.domain.PublicIpConfig
 import com.tml.pockethoster.domain.FreeFrpRelay
@@ -252,7 +253,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text(stringResource(Res.string.field_server_name)) },
+                            label = { FitText(stringResource(Res.string.field_server_name)) },
                             supportingText = { Text(stringResource(Res.string.name_length_hint, ServerConfigValidator.MAX_NAME_LENGTH)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -323,29 +324,29 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                     }
                     3 -> {
                         StepHeading(Res.string.step_world_title, stringResource(Res.string.step_world_description))
-                        OutlinedTextField(worldName, { worldName = it }, label = { Text(stringResource(Res.string.field_world_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(seed, { seed = it }, label = { Text(stringResource(Res.string.field_seed)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(worldName, { worldName = it }, label = { FitText(stringResource(Res.string.field_world_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(seed, { seed = it }, label = { FitText(stringResource(Res.string.field_seed)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         SectionLabel(stringResource(Res.string.world_size_label))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WorldSize.entries.forEach { size ->
-                                FilterChip(selected = worldSize == size, onClick = { worldSize = size }, label = { Text(stringResource(size.label())) })
+                                FilterChip(selected = worldSize == size, onClick = { worldSize = size }, label = { FitText(stringResource(size.label())) })
                             }
                         }
                         SectionLabel(stringResource(Res.string.difficulty_label))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             WorldDifficulty.entries.forEach { d ->
-                                FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(stringResource(d.label())) })
+                                FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { FitText(stringResource(d.label())) })
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
                                 maxPlayers, { maxPlayers = it.filter(Char::isDigit).take(3) },
-                                label = { Text(stringResource(Res.string.max_players_label)) }, singleLine = true,
+                                label = { FitText(stringResource(Res.string.max_players_label)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
                             )
                             OutlinedTextField(
                                 port, { port = it.filter(Char::isDigit).take(5) },
-                                label = { Text(stringResource(Res.string.port_label)) }, singleLine = true,
+                                label = { FitText(stringResource(Res.string.port_label)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
                             )
                         }

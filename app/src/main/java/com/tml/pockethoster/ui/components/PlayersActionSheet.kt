@@ -150,7 +150,7 @@ fun PlayersActionSheet(
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
+                                FitText(
                                     text = player,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -223,7 +223,7 @@ fun PlayersActionSheet(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     placeholder = {
-                        Text(stringResource(R.string.players_broadcast_server_message_say), style = MaterialTheme.typography.bodySmall)
+                        FitText(stringResource(R.string.players_broadcast_server_message_say), style = MaterialTheme.typography.bodySmall)
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { sendBroadcast() }),
@@ -272,7 +272,7 @@ fun PlayersActionSheet(
                         value = kickReason,
                         onValueChange = { kickReason = it },
                         singleLine = true,
-                        label = { Text(stringResource(R.string.players_reason_optional)) },
+                        label = { FitText(stringResource(R.string.players_reason_optional)) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -335,7 +335,7 @@ fun PlayersActionSheet(
                     value = directMessage,
                     onValueChange = { directMessage = it },
                     singleLine = true,
-                    label = { Text(stringResource(R.string.players_server_chat_message)) },
+                    label = { FitText(stringResource(R.string.players_server_chat_message)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             },

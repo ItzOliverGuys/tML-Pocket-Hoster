@@ -98,6 +98,7 @@ import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.ui.app.LocalIsWideLayout
 import com.tml.pockethoster.ui.app.readableDialogContainerColor
+import com.tml.pockethoster.ui.components.FitText
 import java.io.File
 import java.io.FileInputStream
 import java.util.Locale
@@ -283,7 +284,7 @@ fun DesktopModsTab(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
+                                FitText(
                                     text = stringResource(Res.string.dmods_active, selectedServer.name.toString(), enabledCount, mods.size),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
@@ -299,7 +300,7 @@ fun DesktopModsTab(
                             tmlServers.forEach { srv ->
                                 DropdownMenuItem(
                                     text = {
-                                        Text(
+                                        FitText(
                                             srv.name,
                                             fontWeight = if (srv.id == selectedServer.id) FontWeight.Bold else FontWeight.Normal,
                                             color = if (srv.id == selectedServer.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -333,7 +334,7 @@ fun DesktopModsTab(
                     DropdownMenu(expanded = showActionsMenu, onDismissRequest = { showActionsMenu = false }) {
                         if (hasWorkshopMods) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.dmods_check_steam_workshop_updates)) },
+                                text = { FitText(stringResource(Res.string.dmods_check_steam_workshop_updates)) },
                                 leadingIcon = { Icon(Icons.Outlined.SystemUpdateAlt, null, Modifier.size(18.dp)) },
                                 enabled = busyMessage == null,
                                 onClick = {
@@ -357,19 +358,19 @@ fun DesktopModsTab(
                         }
                         if (selectedServer != null) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.dmods_mod_packs, packs.size)) },
+                                text = { FitText(stringResource(Res.string.dmods_mod_packs, packs.size)) },
                                 leadingIcon = { Icon(Icons.Outlined.Inventory2, null, Modifier.size(18.dp)) },
                                 onClick = { showActionsMenu = false; showPacksDialog = true },
                             )
                             if (tmlServers.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.dmods_copy_active_mods_from_server)) },
+                                    text = { FitText(stringResource(Res.string.dmods_copy_active_mods_from_server)) },
                                     leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)) },
                                     onClick = { showActionsMenu = false; showCopyDialog = true },
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.dmods_enable_all_server_safe)) },
+                                text = { FitText(stringResource(Res.string.dmods_enable_all_server_safe)) },
                                 leadingIcon = { Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp)) },
                                 enabled = mods.isNotEmpty(),
                                 onClick = {
@@ -382,7 +383,7 @@ fun DesktopModsTab(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.dmods_disable_all_mods)) },
+                                text = { FitText(stringResource(Res.string.dmods_disable_all_mods)) },
                                 leadingIcon = { Icon(Icons.Outlined.ClearAll, null, Modifier.size(18.dp)) },
                                 enabled = enabledCount > 0,
                                 onClick = {
@@ -395,7 +396,7 @@ fun DesktopModsTab(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.dmods_open_mods_folder)) },
+                                text = { FitText(stringResource(Res.string.dmods_open_mods_folder)) },
                                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)) },
                                 onClick = {
                                     showActionsMenu = false
@@ -404,7 +405,7 @@ fun DesktopModsTab(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.dmods_open_shared_library_folder)) },
+                            text = { FitText(stringResource(Res.string.dmods_open_shared_library_folder)) },
                             leadingIcon = { Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)) },
                             onClick = {
                                 showActionsMenu = false
@@ -621,7 +622,7 @@ fun DesktopModsTab(
                                 trailingIcon = if (searchQuery.isNotEmpty()) {
                                     { IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.console_clear)) } }
                                 } else null,
-                                placeholder = { Text(stringResource(Res.string.dmods_search_installed_mods), style = MaterialTheme.typography.bodySmall) },
+                                placeholder = { FitText(stringResource(Res.string.dmods_search_installed_mods), style = MaterialTheme.typography.bodySmall) },
                             )
                         }
                         Row(
@@ -640,7 +641,7 @@ fun DesktopModsTab(
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
-                                        label = { Text(stringResource(Res.string.cfgval_option, stringResource(f.label), count)) },
+                                        label = { FitText(stringResource(Res.string.cfgval_option, stringResource(f.label), count)) },
                                     )
                                 }
                             }
@@ -854,7 +855,7 @@ fun DesktopModsTab(
                             value = newPackName,
                             onValueChange = { newPackName = it },
                             singleLine = true,
-                            label = { Text(stringResource(Res.string.dmods_save_current_mods, enabledCount)) },
+                            label = { FitText(stringResource(Res.string.dmods_save_current_mods, enabledCount)) },
                             modifier = Modifier.weight(1f),
                         )
                         Button(
@@ -988,13 +989,13 @@ private fun DesktopModCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(mod.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(mod.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = buildList {
                     mod.metadata?.version?.takeIf { it.isNotBlank() }?.let { add("v$it") }
                     mod.metadata?.author?.takeIf { it.isNotBlank() }?.let { add(it) }
                     add(formatBytes(mod.sizeBytes))
                 }.joinToString(" · ")
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SmallTagPill(
                         text = when (mod.side) {
@@ -1253,7 +1254,7 @@ private fun DesktopWorkshopBrowser(
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                placeholder = { Text(stringResource(Res.string.dmods_search_steam_workshop_or_paste_mod), style = MaterialTheme.typography.bodySmall) },
+                placeholder = { FitText(stringResource(Res.string.dmods_search_steam_workshop_or_paste_mod), style = MaterialTheme.typography.bodySmall) },
                 trailingIcon = {
                     Row {
                         if (searchInput.isNotEmpty()) {
@@ -1289,7 +1290,7 @@ private fun DesktopWorkshopBrowser(
                 FilterChip(
                     selected = selectedSort == key,
                     onClick = { selectedSort = key; page = 1 },
-                    label = { Text(label) },
+                    label = { FitText(label) },
                 )
             }
             if (total > 0) {
@@ -1430,7 +1431,7 @@ private fun DesktopWorkshopBrowser(
                             onValueChange = { input = it; colErr = null },
                             singleLine = true,
                             enabled = !colLoading && !colInstalling,
-                            placeholder = { Text(stringResource(Res.string.dmods_paste_collection_url_or_id), style = MaterialTheme.typography.bodySmall) },
+                            placeholder = { FitText(stringResource(Res.string.dmods_paste_collection_url_or_id), style = MaterialTheme.typography.bodySmall) },
                             modifier = Modifier.weight(1f),
                         )
                         Button(
@@ -1474,7 +1475,7 @@ private fun DesktopWorkshopBrowser(
                                         },
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(TerrariaTextCleaner.stripTags(entry.summary.title).ifBlank { "#${entry.summary.id}" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        FitText(TerrariaTextCleaner.stripTags(entry.summary.title).ifBlank { "#${entry.summary.id}" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         val tags = buildList {
                                             if (entry.summary.modSide.isNotBlank()) add(entry.summary.modSide)
                                             if (entry.alreadyInstalled) add(stringResource(Res.string.installations_detail_installed_at))
@@ -1544,9 +1545,9 @@ private fun DesktopWorkshopCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(cleanTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(cleanTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (cleanDesc.isNotBlank()) {
-                    Text(cleanDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FitText(cleanDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 val meta = buildList {
                     if (item.subscriptions > 0) add(stringResource(Res.string.dmods_subscriptions, compactCount(item.subscriptions)))

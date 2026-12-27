@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.CoverArt
 import com.tml.pockethoster.ui.components.WorldCover
@@ -414,7 +415,7 @@ fun ModsScreen(
                     ) {
                         if (linuxReady && hasWorkshopMods) {
                             DropdownMenuItem(
-                                text = { Text(if (isCheckingUpdates) stringResource(R.string.mods_checking_updates) else stringResource(R.string.mods_check_workshop_updates)) },
+                                text = { FitText(if (isCheckingUpdates) stringResource(R.string.mods_checking_updates) else stringResource(R.string.mods_check_workshop_updates)) },
                                 leadingIcon = { Icon(Icons.Outlined.SystemUpdateAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 enabled = !isCheckingUpdates && !isApplyingUpdates,
                                 onClick = {
@@ -443,7 +444,7 @@ fun ModsScreen(
                         }
                         if (selectedServer != null) {
                             DropdownMenuItem(
-                                text = { Text("${stringResource(R.string.mods_packs)} (${packs.size})") },
+                                text = { FitText("${stringResource(R.string.mods_packs)} (${packs.size})") },
                                 leadingIcon = { Icon(Icons.Outlined.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     showActionsMenu = false
@@ -452,7 +453,7 @@ fun ModsScreen(
                             )
                             if (servers.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.mods_copy_active_mods_to_server)) },
+                                    text = { FitText(stringResource(R.string.mods_copy_active_mods_to_server)) },
                                     leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                     onClick = {
                                         showActionsMenu = false
@@ -461,7 +462,7 @@ fun ModsScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.mods_enable_safe)) },
+                                text = { FitText(stringResource(R.string.mods_enable_safe)) },
                                 leadingIcon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 enabled = mods.isNotEmpty(),
                                 onClick = {
@@ -476,7 +477,7 @@ fun ModsScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.mods_disable_all)) },
+                                text = { FitText(stringResource(R.string.mods_disable_all)) },
                                 leadingIcon = { Icon(Icons.Outlined.ClearAll, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 enabled = mods.any { it.enabled },
                                 onClick = {
@@ -491,7 +492,7 @@ fun ModsScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.mods_open_mods_folder)) },
+                                text = { FitText(stringResource(R.string.mods_open_mods_folder)) },
                                 leadingIcon = { Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     showActionsMenu = false
@@ -524,7 +525,7 @@ fun ModsScreen(
                                 CoverArt(rememberCover(selectedServer.id), Modifier.size(70.dp, 42.dp))
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(selectedServer.name, style = MaterialTheme.typography.titleSmall,
+                                FitText(selectedServer.name, style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                                 Text(stringResource(R.string.mods_enabled_in_library, enabledCount, mods.size), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -534,7 +535,7 @@ fun ModsScreen(
                     }
                     DropdownMenu(expanded = showServerMenu && canSwitch, onDismissRequest = { showServerMenu = false }) {
                         servers.filterNot { it.id == selectedServer.id }.forEach { server ->
-                            DropdownMenuItem(text = { Text(server.name) }, onClick = {
+                            DropdownMenuItem(text = { FitText(server.name) }, onClick = {
                                 showServerMenu = false
                                 onSelectServer(server)
                             })
@@ -587,7 +588,7 @@ fun ModsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                 }
-                                Text(
+                                FitText(
                                     text = stringResource(tab.label),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -1029,7 +1030,7 @@ fun ModsScreen(
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             ) {
-                                Text(
+                                FitText(
                                     text = cfg.fileName,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     style = MaterialTheme.typography.bodySmall,

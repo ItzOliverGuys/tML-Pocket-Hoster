@@ -66,6 +66,7 @@ import com.tml.pockethoster.engine.EngineRunState
 import com.tml.pockethoster.engine.EngineState
 import com.tml.pockethoster.ui.app.PixelIcon
 import com.tml.pockethoster.ui.app.pixelTitleFontFamily
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.res.Res
 import com.tml.pockethoster.ui.res.ic_brand_logo
 import com.tml.pockethoster.ui.res.pixel_isle
@@ -463,7 +464,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                 ) {
                     if (pixel) {
                         PixelIcon(Res.drawable.pixel_isle, Modifier.size(20.dp))
-                        Text(
+                        FitText(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(color = colors.primary)) { append("tML ") }
                                 append("Pocket Hoster")
@@ -481,7 +482,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
-                        Text(
+                        FitText(
                             text = stringResource(Res.string.app_name),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
@@ -496,7 +497,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                         color = if (isGlass) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
                     ) {
-                        Text(
+                        FitText(
                             text = "$osDisplayName · ${appearance.style.displayLabel()}",
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             fontSize = 10.sp,
@@ -521,7 +522,7 @@ private fun FrameWindowScope.ThemedCustomTitleBar(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-                                Text(
+                                FitText(
                                     text = stringResource(
                                         Res.string.ss_world_summary,
                                         engineState.serverName ?: stringResource(Res.string.ss_page_server),

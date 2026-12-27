@@ -8,6 +8,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import com.tml.pockethoster.R
+import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.WorldBanner
 import com.tml.pockethoster.ui.components.WorldCover
@@ -429,7 +430,7 @@ fun CloudSyncScreen(
                                     OutlinedTextField(
                                         value = manualLoginCode,
                                         onValueChange = { manualLoginCode = it },
-                                        label = { Text(stringResource(R.string.cloud_one_time_discord_sign_in_code)) },
+                                        label = { FitText(stringResource(R.string.cloud_one_time_discord_sign_in_code)) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -495,7 +496,7 @@ fun CloudSyncScreen(
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    FitText(
                                         text = "@${activeSession.user.username}",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
@@ -544,7 +545,7 @@ fun CloudSyncScreen(
                             ) {
                                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.cloud_share_a_server), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                FitText(stringResource(R.string.cloud_share_a_server), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = { showJoinDialog = true },
@@ -553,7 +554,7 @@ fun CloudSyncScreen(
                             ) {
                                 Icon(Icons.Outlined.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.cloud_join_with_code), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                FitText(stringResource(R.string.cloud_join_with_code), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -679,7 +680,7 @@ fun CloudSyncScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                Text(
+                                FitText(
                                     text = if (serverUrl == DEFAULT_SYNC_SERVER_URL) {
                                         stringResource(R.string.cloud_using_default_free_sync_backend)
                                     } else {
@@ -702,7 +703,7 @@ fun CloudSyncScreen(
                             OutlinedTextField(
                                 value = serverUrl,
                                 onValueChange = { serverUrl = it },
-                                label = { Text(stringResource(R.string.cloud_custom_sync_server_url)) },
+                                label = { FitText(stringResource(R.string.cloud_custom_sync_server_url)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -861,7 +862,7 @@ fun CloudSyncScreen(
                     OutlinedTextField(
                         value = groupName,
                         onValueChange = { groupName = it },
-                        label = { Text(stringResource(R.string.cloud_shared_server_name)) },
+                        label = { FitText(stringResource(R.string.cloud_shared_server_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -973,7 +974,7 @@ fun CloudSyncScreen(
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it.uppercase(Locale.US).filter { ch -> ch.isLetterOrDigit() }.take(12) },
-                        label = { Text(stringResource(R.string.cloud_invite_code_2)) },
+                        label = { FitText(stringResource(R.string.cloud_invite_code_2)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1558,7 +1559,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(group.inviteCode, maxLines = 1)
+                                    FitText(group.inviteCode, maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = { showFriendsDialog = true },
@@ -1566,7 +1567,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.People, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.cloud_friends, group.members.size.coerceAtLeast(1)), maxLines = 1)
+                                    FitText(stringResource(R.string.cloud_friends, group.members.size.coerceAtLeast(1)), maxLines = 1)
                                 }
                             }
                         }
@@ -1627,7 +1628,7 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.cloud_download), maxLines = 1)
+                                FitText(stringResource(R.string.cloud_download), maxLines = 1)
                             }
                             Button(
                                 onClick = {
@@ -1659,7 +1660,7 @@ fun ServerCloudSyncPage(
                             ) {
                                 Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.cloud_upload_world), maxLines = 1)
+                                FitText(stringResource(R.string.cloud_upload_world), maxLines = 1)
                             }
                         }
                     }
@@ -1734,7 +1735,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(installLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    FitText(installLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -1761,7 +1762,7 @@ fun ServerCloudSyncPage(
                                 ) {
                                     Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.cloud_upload_mods), maxLines = 1)
+                                    FitText(stringResource(R.string.cloud_upload_mods), maxLines = 1)
                                 }
                             }
                         }
@@ -1792,7 +1793,7 @@ fun ServerCloudSyncPage(
                                         link = updated
                                         onSyncStateChanged()
                                     },
-                                    label = { Text(if (mins == 0) stringResource(R.string.cloud_stop_only) else "${mins}m") },
+                                    label = { FitText(if (mins == 0) stringResource(R.string.cloud_stop_only) else "${mins}m") },
                                 )
                             }
                         }
@@ -1830,7 +1831,7 @@ fun ServerCloudSyncPage(
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.uppercase(Locale.US).filter { ch -> ch.isLetterOrDigit() }.take(12) },
-                    label = { Text(stringResource(R.string.cloud_t_8_char_invite_code)) },
+                    label = { FitText(stringResource(R.string.cloud_t_8_char_invite_code)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -2019,7 +2020,7 @@ private fun SharedServerCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                FitText(
                     text = group.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -2034,7 +2035,7 @@ private fun SharedServerCard(
                 } else {
                     stringResource(R.string.cloud_no_world_uploaded_yet)
                 }
-                Text(
+                FitText(
                     text = "$swLabel · $worldInfo",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2078,7 +2079,7 @@ private fun SharedServerCard(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(15.dp),
                 )
-                Text(
+                FitText(
                     text = stringResource(R.string.cloud_on_this_phone, localServer.name.toString()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2125,7 +2126,7 @@ private fun SharedServerCard(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.cloud_add_to_my_servers), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FitText(stringResource(R.string.cloud_add_to_my_servers), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (canLinkExisting) {
                     OutlinedButton(
@@ -2333,7 +2334,7 @@ private fun LiveHostBanner(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Text(
+                FitText(
                     text = address ?: stringResource(R.string.cloud_starting_server_lan_only),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),

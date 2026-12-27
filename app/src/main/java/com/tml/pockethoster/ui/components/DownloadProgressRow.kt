@@ -43,7 +43,7 @@ fun DownloadProgressRow(
     val shown by animateFloatAsState(targetValue = target ?: 0f, animationSpec = tween(250), label = "download-progress")
     Column(modifier = modifier.fillMaxWidth().height(52.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            FitText(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -53,7 +53,7 @@ fun DownloadProgressRow(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            Text(
+            FitText(
                 text = if (target != null) "${PhasedProgress.percent(shown.toDouble())}%" else "",
                 style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
@@ -62,7 +62,7 @@ fun DownloadProgressRow(
                 modifier = Modifier.width(44.dp),
             )
         }
-        Text(
+        FitText(
             text = status,
             style = MaterialTheme.typography.bodySmall,
             color = contentColor.copy(alpha = 0.8f),
