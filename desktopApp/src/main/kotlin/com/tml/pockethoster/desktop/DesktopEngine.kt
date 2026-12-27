@@ -22,7 +22,7 @@ import com.tml.pockethoster.engine.EngineState
 import com.tml.pockethoster.engine.InstallProgress
 import com.tml.pockethoster.engine.RuntimeComponents
 import com.tml.pockethoster.engine.RuntimeInstallRequest
-import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
+import com.tml.pockethoster.linux.frpRelayDroppedDetail
 import com.tml.pockethoster.linux.FrpLogEvent
 import com.tml.pockethoster.linux.FrpLogParser
 import com.tml.pockethoster.linux.isSessionLost
@@ -511,8 +511,8 @@ class DesktopEngine(
                                 appendLine("[Pocket Hoster] Public IP active! Friends can join via: $endpoint", scope = scope)
                             }
                             event.isSessionLost(loggedIn) -> {
-                                _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = FRP_RELAY_DROPPED_DETAIL)
-                                appendLine("[Pocket Hoster] $FRP_RELAY_DROPPED_DETAIL", isError = true, scope = scope)
+                                _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = frpRelayDroppedDetail())
+                                appendLine("[Pocket Hoster] ${frpRelayDroppedDetail()}", isError = true, scope = scope)
                                 killProcessTree(proc)
                                 break
                             }

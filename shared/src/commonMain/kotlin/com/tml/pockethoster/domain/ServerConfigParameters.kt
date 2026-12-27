@@ -1,36 +1,20 @@
 package com.tml.pockethoster.domain
 
-/** The groups the serverconfig.txt editor shows its parameters in. */
-enum class ServerConfigCategory(val label: String, val info: String) {
-    WORLD(
-        "World",
-        "Extra world options. The world's name, size, difficulty and seed are set in World settings, " +
-            "and the app writes them for you.",
-    ),
-    SERVER(
-        "Server",
-        "General server options. Max players, port, password and message of the day are set in General settings.",
-    ),
-    NETWORK(
-        "Network",
-        "How the server talks to players. The port and UPnP are managed by the app (UPnP is always off; " +
-            "use Public IP for joins from outside your Wi-Fi).",
-    ),
-    SECURITY(
-        "Security",
-        "Cheat checks and bans. \"secure\" is the same setting as the Anti-cheat switch: Terraria turns it on " +
-            "by default, this app keeps it off because heavy mods trip its \"Projectile spam\" kick.",
-    ),
-    PERFORMANCE(
-        "Performance",
-        "How hard the server works. Lower process priority keeps the phone responsive; slow liquids saves " +
-            "CPU on worlds with a lot of flowing water and lava.",
-    ),
-    JOURNEY(
-        "Journey Mode",
-        "Who may use each Journey power. Only used by Journey worlds: 0 = locked for everyone, " +
-            "1 = host only, 2 = every player.",
-    ),
+/**
+ * The groups the serverconfig.txt editor shows its parameters in. Their titles and descriptions
+ * are string resources in sharedUi (ServerConfigText), keyed by the enum name.
+ */
+enum class ServerConfigCategory { WORLD, SERVER, NETWORK, SECURITY, PERFORMANCE, JOURNEY }
+
+/** Why the editor rejects a value; sharedUi turns it into localized text. */
+sealed class ServerConfigValueIssue {
+    data object NotANumber : ServerConfigValueIssue()
+    data class OutOfRange(val min: Int, val max: Int) : ServerConfigValueIssue()
+    data object NotABool : ServerConfigValueIssue()
+    data object NotAnOption : ServerConfigValueIssue()
+    data object Empty : ServerConfigValueIssue()
+    data class TooLong(val maxLength: Int) : ServerConfigValueIssue()
+    data object MultiLine : ServerConfigValueIssue()
 }
 
 /** The value type of a serverconfig.txt parameter, with what the editor accepts for it. */
@@ -46,6 +30,11 @@ sealed class ServerConfigValueType {
     data class Text(val maxLength: Int = 200) : ServerConfigValueType()
 }
 
+/**
+ * [label], [description] and the [ServerConfigValueType.Choice] labels are the English fallback
+ * (used by [ServerConfigParameters.search] when no localized text is given, and by tests); the
+ * editor shows the string resources sharedUi keeps for each [key].
+ */
 data class ServerConfigParameter(
     val key: String,
     val label: String,
@@ -55,29 +44,22 @@ data class ServerConfigParameter(
     val defaultValue: String,
     val type: ServerConfigValueType,
 ) {
-    /** The label shown for [value]: an option's label, On/Off, or the value itself. */
-    fun displayValue(value: String): String = when (type) {
-        is ServerConfigValueType.Choice -> type.options.firstOrNull { it.first == value }?.let { "${it.second} ($value)" } ?: value
-        ServerConfigValueType.Bool -> if (value == "1") "On (1)" else "Off (0)"
-        else -> value.ifEmpty { "(empty)" }
-    }
-
     /** Null when [value] is accepted, else why not. */
-    fun validate(value: String): String? = when (type) {
+    fun validate(value: String): ServerConfigValueIssue? = when (type) {
         is ServerConfigValueType.IntRange -> {
             val n = value.trim().toIntOrNull()
             when {
-                n == null -> "Enter a whole number"
-                n !in type.min..type.max -> "Must be between ${type.min} and ${type.max}"
+                n == null -> ServerConfigValueIssue.NotANumber
+                n !in type.min..type.max -> ServerConfigValueIssue.OutOfRange(type.min, type.max)
                 else -> null
             }
         }
-        ServerConfigValueType.Bool -> if (value == "0" || value == "1") null else "Must be 0 or 1"
-        is ServerConfigValueType.Choice -> if (type.options.any { it.first == value }) null else "Pick one of the options"
+        ServerConfigValueType.Bool -> if (value == "0" || value == "1") null else ServerConfigValueIssue.NotABool
+        is ServerConfigValueType.Choice -> if (type.options.any { it.first == value }) null else ServerConfigValueIssue.NotAnOption
         is ServerConfigValueType.Text -> when {
-            value.trim().isEmpty() -> "Enter a value"
-            value.length > type.maxLength -> "At most ${type.maxLength} characters"
-            value.any { it.isISOControl() } -> "Must be one line"
+            value.trim().isEmpty() -> ServerConfigValueIssue.Empty
+            value.length > type.maxLength -> ServerConfigValueIssue.TooLong(type.maxLength)
+            value.any { it.isISOControl() } -> ServerConfigValueIssue.MultiLine
             else -> null
         }
     }
@@ -216,12 +198,19 @@ object ServerConfigParameters {
 
     fun inCategory(category: ServerConfigCategory): List<ServerConfigParameter> = ALL.filter { it.category == category }
 
-    /** Parameters matching [query] by label, key or description (case-insensitive); all for a blank query. */
-    fun search(query: String, category: ServerConfigCategory? = null): List<ServerConfigParameter> {
+    /**
+     * Parameters matching [query] by key or by [texts] (label and description; the English
+     * fallback unless the caller passes the localized ones), case-insensitive; all for a blank query.
+     */
+    fun search(
+        query: String,
+        category: ServerConfigCategory? = null,
+        texts: (ServerConfigParameter) -> List<String> = { listOf(it.label, it.description) },
+    ): List<ServerConfigParameter> {
         val q = query.trim().lowercase()
         return ALL.filter { p ->
             (category == null || p.category == category) &&
-                (q.isEmpty() || q in p.label.lowercase() || q in p.key || q in p.description.lowercase())
+                (q.isEmpty() || q in p.key || texts(p).any { q in it.lowercase() })
         }
     }
 

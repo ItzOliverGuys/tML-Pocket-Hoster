@@ -2,6 +2,9 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedStrings
+import com.tml.pockethoster.text.SharedText
+
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaConsoleText
@@ -66,7 +69,7 @@ class DarwinEngine(
     val syncCoordinator: DarwinSyncCoordinator = DarwinSyncCoordinator(paths),
 ) : Engine {
     override val kind: EngineKind = EngineKind.DARWIN
-    override val displayName: String = "Darwin engine"
+    override val displayName: String get() = SharedStrings.get(SharedText.DENG_DISPLAY_NAME)
 
     private val installer = IosTerrariaPackageInstaller(paths)
     private val tmlInstaller = IosTmlInstaller(paths)
@@ -108,9 +111,9 @@ class DarwinEngine(
 
     override fun availability(): EngineAvailability = when {
         !DarwinFs.exists("${paths.dotnetDir}/System.Private.CoreLib.dll") ->
-            EngineAvailability.Unavailable("This build has no .NET base class library in its bundle.")
+            EngineAvailability.Unavailable(SharedStrings.get(SharedText.DENG_NO_BCL))
         !DarwinFs.exists(paths.bootstrapAssembly) ->
-            EngineAvailability.Unavailable("This build has no PocketHost.Bootstrap.dll in its bundle.")
+            EngineAvailability.Unavailable(SharedStrings.get(SharedText.DENG_NO_BOOTSTRAP, "PocketHost.Bootstrap.dll"))
         !MonoHost.isSimulator && paths.coreLibAotImages.none { DarwinFs.exists(it) } ->
             EngineAvailability.Unavailable(NO_AOT_IMAGE)
         else -> EngineAvailability.Available
@@ -141,7 +144,7 @@ class DarwinEngine(
                 appLine("$summary in ${elapsed(started)}. It is in tML Pocket Hoster/tModLoader (Files app).", scope = all)
                 EngineResult.Accepted(summary)
             } catch (e: Exception) {
-                val message = e.message ?: "Installing tModLoader failed"
+                val message = e.message ?: SharedStrings.get(SharedText.DENG_TML_INSTALL_FAILED)
                 appLine("Installing tModLoader failed: $message", isError = true, scope = all)
                 EngineResult.Failed(message)
             }
@@ -158,10 +161,10 @@ class DarwinEngine(
         when (request.componentId) {
             RuntimeComponents.TERRARIA_SERVER -> Unit
             RuntimeComponents.TMODLOADER_SERVER -> return installTml(onProgress, onResult)
-            else -> return onResult(EngineResult.NotAvailable("Only the vanilla Terraria server can be installed on iOS."))
+            else -> return onResult(EngineResult.NotAvailable(SharedStrings.get(SharedText.DENG_ONLY_VANILLA)))
         }
         if (request.version !in TerrariaServerPackageSpec.KNOWN_VERSIONS) {
-            return onResult(EngineResult.Failed("Terraria ${request.version} is not a version terraria.org serves."))
+            return onResult(EngineResult.Failed(SharedStrings.get(SharedText.DENG_NOT_SERVED, request.version)))
         }
         val version = request.version
         appLine("Installing Terraria $version: downloading the dedicated server files from terraria.org…", scope = EngineConsoleLine.ALL_SERVERS)
@@ -184,10 +187,10 @@ class DarwinEngine(
                         "(${files.joinToString(", ")}) in ${elapsed(started)}",
                     scope = EngineConsoleLine.ALL_SERVERS,
                 )
-                EngineResult.Accepted("Installed Terraria $version: ${files.joinToString(", ")}")
+                EngineResult.Accepted(SharedStrings.get(SharedText.DENG_INSTALLED_TERRARIA, version, files.joinToString(", ")))
             } catch (e: IosTerrariaPackageInstaller.InstallException) {
                 appLine("Installing Terraria $version failed: ${e.message ?: "download failed"}", isError = true, scope = EngineConsoleLine.ALL_SERVERS)
-                EngineResult.Failed(e.message ?: "Download failed")
+                EngineResult.Failed(e.message ?: SharedStrings.get(SharedText.DENG_DOWNLOAD_FAILED))
             }
             IosBackgroundHosting.setupEnded("terraria-install")
             onResult(result)
@@ -197,19 +200,19 @@ class DarwinEngine(
     override fun start(server: ServerConfig): EngineResult {
         val unavailable = availability() as? EngineAvailability.Unavailable
         if (unavailable != null) return EngineResult.NotAvailable(unavailable.reason)
-        if (_state.value.runState in ACTIVE) return EngineResult.Failed("A server is already running.")
+        if (_state.value.runState in ACTIVE) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_ALREADY_RUNNING))
         val isTml = server.software == ServerSoftware.TMODLOADER
-        val version = if (isTml) "" else server.version ?: return EngineResult.Failed("Choose a Terraria version for this server first.")
+        val version = if (isTml) "" else server.version ?: return EngineResult.Failed(SharedStrings.get(SharedText.DENG_CHOOSE_VERSION))
         if (isTml) {
-            if (!tmlInstaller.isInstalled()) return EngineResult.Failed("Install tModLoader first (Settings › Installations).")
+            if (!tmlInstaller.isInstalled()) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_INSTALL_TML_FIRST))
             if (tmlRanThisSession.value == 1) return EngineResult.Failed(TML_RESTART_NEEDED)
         } else if (!installer.isInstalled(version)) {
-            return EngineResult.Failed("Install Terraria $version first.")
+            return EngineResult.Failed(SharedStrings.get(SharedText.DENG_INSTALL_TERRARIA_FIRST, version))
         }
 
         // The server's own folder in Documents (Android's layout): SaveData/Worlds, serverconfig.txt, logs.
         val worlds = paths.worldsDir(server.id)
-        if (!DarwinFs.mkdirs(worlds)) return EngineResult.Failed("Could not create the worlds folder.")
+        if (!DarwinFs.mkdirs(worlds)) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_WORLDS_FOLDER))
         DarwinFs.mkdirs(paths.logsDir(server.id))
         val configPath = paths.configFile(server.id)
         val worldFile = "$worlds/${TerrariaServerConfigText.worldFileName(server)}.wld"
@@ -219,15 +222,15 @@ class DarwinEngine(
             worldsDirPath = worlds,
             modsDirPath = ServerStorageLayout.modsDir(paths.serversRoot, server.id),
         )
-        if (!DarwinFs.write(configPath, configText.encodeToByteArray())) return EngineResult.Failed("Could not write serverconfig.txt.")
+        if (!DarwinFs.write(configPath, configText.encodeToByteArray())) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_WRITE_CONFIG, "serverconfig.txt"))
         val logPath = paths.latestLogFile(server.id)
         val rotated = LogRotation.rotate(paths.logsDir(server.id), logPath)
         openLog(logPath)
 
-        val output = Pipe.open() ?: return EngineResult.Failed("Could not open the console pipe.")
+        val output = Pipe.open() ?: return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_PIPE))
         val input = Pipe.open() ?: run {
             output.closeRead(); output.closeWrite()
-            return EngineResult.Failed("Could not open the console pipe.")
+            return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_PIPE))
         }
         val run = runNumber.addAndGet(1)
         val scope = server.id
@@ -241,7 +244,7 @@ class DarwinEngine(
             DarwinFs.mkdirs(ServerStorageLayout.modsDir(paths.serversRoot, server.id))
         }
         val heapMb = (server.memoryLimitMb ?: DEFAULT_HEAP_MB).coerceIn(MIN_HEAP_MB, MAX_HEAP_MB)
-        _state.value = EngineState(EngineRunState.STARTING, server.id, server.name, "Starting…")
+        _state.value = EngineState(EngineRunState.STARTING, server.id, server.name, SharedStrings.get(SharedText.DENG_STARTING))
         IosBackgroundHosting.serverStarted(server.id, server.name)
 
         // Native stderr (Mono's own log, the runtime setup) goes to this server's console from now on.
@@ -334,7 +337,7 @@ class DarwinEngine(
                     appLine(msg, isError = err, scope = scope)
                 }
             } catch (err: Throwable) {
-                val reason = err.message ?: "Cloud Sync prevented server start"
+                val reason = err.message ?: SharedStrings.get(SharedText.DENG_SYNC_PREVENTED)
                 appLine(reason, isError = true, scope = scope)
                 if (isTml) tmlRanThisSession.value = 0
                 if (server.publicIp.enabled) frp.stop()
@@ -428,20 +431,20 @@ class DarwinEngine(
             _state.update {
                 it.copy(
                     runState = if (code == 0) EngineRunState.STOPPED else EngineRunState.ERROR,
-                    detail = if (code == 0) "Stopped" else "Ended with exit code $code",
+                    detail = if (code == 0) SharedStrings.get(SharedText.DENG_STOPPED) else SharedStrings.get(SharedText.DENG_ENDED_EXIT, code),
                     lastExitCode = code,
                 )
             }
             closeLog()
         }
-        return EngineResult.Accepted("Starting ${server.name}")
+        return EngineResult.Accepted(SharedStrings.get(SharedText.DENG_STARTING_SERVER, server.name))
     }
 
     override fun stop(): EngineResult {
-        val pipe = stdin.value ?: return EngineResult.Failed("No server is running.")
+        val pipe = stdin.value ?: return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_SERVER))
         val scope = _state.value.serverId
-        if (!pipe.writeText(TerrariaConsoleText.EXIT_COMMAND + "\n")) return EngineResult.Failed("The server's console is closed.")
-        _state.update { it.copy(runState = EngineRunState.STOPPING, detail = "Saving the world and stopping…") }
+        if (!pipe.writeText(TerrariaConsoleText.EXIT_COMMAND + "\n")) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_CONSOLE_CLOSED))
+        _state.update { it.copy(runState = EngineRunState.STOPPING, detail = SharedStrings.get(SharedText.DENG_SAVING_STOPPING)) }
         // The world save must finish even if iOS takes the background audio away meanwhile.
         IosBackgroundHosting.beginSaveTask()
         appLine("Sent '${TerrariaConsoleText.EXIT_COMMAND}': Terraria saves the world, then stops.", scope = scope)
@@ -457,7 +460,7 @@ class DarwinEngine(
                 )
             }
         }
-        return EngineResult.Accepted("Stopping")
+        return EngineResult.Accepted(SharedStrings.get(SharedText.DENG_STOPPING))
     }
 
     /**
@@ -486,7 +489,7 @@ class DarwinEngine(
                     finishSyncSession(scope = scope, uploadWorld = true)
                     stdin.value = null
                     scope?.let { IosBackgroundHosting.serverStopped(it) }
-                    _state.update { it.copy(runState = EngineRunState.STOPPED, detail = "Stopped (restart the app to run tModLoader again)", lastExitCode = 0) }
+                    _state.update { it.copy(runState = EngineRunState.STOPPED, detail = SharedStrings.get(SharedText.DENG_STOPPED_TML), lastExitCode = 0) }
                     closeLog()
                     return@startThread
                 }
@@ -496,11 +499,11 @@ class DarwinEngine(
 
     override fun sendCommand(command: String): EngineResult {
         val text = command.trim()
-        if (text.isEmpty()) return EngineResult.Failed("Type a command first.")
-        val pipe = stdin.value ?: return EngineResult.Failed("No server is running.")
-        if (!pipe.writeText(text + "\n")) return EngineResult.Failed("The server's console is closed.")
+        if (text.isEmpty()) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_TYPE_COMMAND))
+        val pipe = stdin.value ?: return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_SERVER))
+        if (!pipe.writeText(text + "\n")) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_CONSOLE_CLOSED))
         appendLine(EngineConsoleLine(now(), "> $text", scope = _state.value.serverId))
-        return EngineResult.Accepted("Sent")
+        return EngineResult.Accepted(SharedStrings.get(SharedText.DENG_SENT))
     }
 
     private fun onServerLine(line: String, scope: String) {
@@ -511,7 +514,7 @@ class DarwinEngine(
         lastServerLineWasError.value = if (error) 1 else 0
         appendLine(EngineConsoleLine(now(), line, error, scope))
         if (TerrariaConsoleText.isReadyLine(line) && _state.value.runState == EngineRunState.STARTING) {
-            _state.update { it.copy(runState = EngineRunState.RUNNING, detail = "Running") }
+            _state.update { it.copy(runState = EngineRunState.RUNNING, detail = SharedStrings.get(SharedText.DENG_RUNNING)) }
             appLine("Server ready. Players on the same Wi-Fi can join this iPhone's IP address.", scope = scope)
         }
     }
@@ -610,16 +613,10 @@ class DarwinEngine(
         const val MAX_HEAP_MB = 3072
         const val DEFAULT_HEAP_MB = 1536
 
-        const val TML_RESTART_NEEDED =
-            "tModLoader already ran in this app session and can't start twice in one app process. " +
-                "Close the app fully (swipe it away in the app switcher), reopen it, then start the server."
+        val TML_RESTART_NEEDED: String get() = SharedStrings.get(SharedText.DENG_TML_RESTART_NEEDED)
         private val ACTIVE = setOf(EngineRunState.STARTING, EngineRunState.RUNNING, EngineRunState.STOPPING)
 
-        const val NO_AOT_IMAGE =
-            "This build has no AOT-compiled .NET core library (System.Private.CoreLib.dll.dylib), which the " +
-                "interpreter needs on iPhone. Install a build whose CI step compiled it."
-        const val TMODLOADER_NOT_SUPPORTED =
-            "tModLoader can't run on iOS: it needs .NET 8 with JIT-generated MonoMod detours, and iOS forbids JIT. " +
-                "Vanilla Terraria only."
+        val NO_AOT_IMAGE: String get() = SharedStrings.get(SharedText.DENG_NO_AOT_IMAGE, "System.Private.CoreLib.dll.dylib")
+        val TMODLOADER_NOT_SUPPORTED: String get() = SharedStrings.get(SharedText.DENG_TML_NOT_SUPPORTED)
     }
 }

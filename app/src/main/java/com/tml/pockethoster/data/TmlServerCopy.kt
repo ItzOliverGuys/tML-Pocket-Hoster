@@ -1,5 +1,9 @@
 package com.tml.pockethoster.data
 
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -34,14 +38,14 @@ data class TmlCopyMarker(
 )
 
 class NotEnoughSpaceException(val neededBytes: Long, val freeBytes: Long, what: String = "tModLoader") : IOException(
-    "Not enough free space to copy $what into this server: needs ${mb(neededBytes)}, ${mb(freeBytes)} free",
+    AppStrings.get(R.string.copy_not_enough_space, what, mb(neededBytes), mb(freeBytes)),
 ) {
     private companion object {
-        fun mb(bytes: Long) = "${bytes / (1024 * 1024)} MB"
+        fun mb(bytes: Long) = AppStrings.get(R.string.copy_size_mb, bytes / (1024 * 1024))
     }
 }
 
-class CopyCancelledException : IOException("Copy cancelled")
+class CopyCancelledException : IOException(AppStrings.get(R.string.copy_cancelled))
 
 /**
  * What one kind of server software copies into a server folder: its label, the file that must be
@@ -49,7 +53,7 @@ class CopyCancelledException : IOException("Copy cancelled")
  * whose loss stops the server from starting.
  */
 data class ServerCopySpec(
-    val label: String,
+    @StringRes private val labelRes: Int,
     val entryFile: String,
     val markerFile: String,
     val lockFile: String,
@@ -57,9 +61,11 @@ data class ServerCopySpec(
     /** Extra space kept free on top of the copy's size. */
     val spaceMarginBytes: Long,
 ) {
+    val label: String get() = AppStrings.get(labelRes)
+
     companion object {
         val TMODLOADER = ServerCopySpec(
-            label = "tModLoader",
+            labelRes = R.string.copy_label_tmodloader,
             entryFile = "tModLoader.dll",
             markerFile = "tml-copy.properties",
             lockFile = ".tml-copy.lock",
@@ -72,7 +78,7 @@ data class ServerCopySpec(
          * optional configs and OpenNAT.dll) from software/terraria/<version>/.
          */
         val TERRARIA = ServerCopySpec(
-            label = "the Terraria server",
+            labelRes = R.string.copy_label_terraria,
             entryFile = "TerrariaServer.exe",
             markerFile = "terraria-copy.properties",
             lockFile = ".terraria-copy.lock",
@@ -150,16 +156,16 @@ class TmlServerCopier(
         onProgress: (TmlCopyProgress) -> Unit = {},
     ): TmlCopyMarker {
         requireId(serverId)
-        if (!File(sourceDir, spec.entryFile).isFile) throw IOException("The installed ${spec.label} $version has no ${spec.entryFile}")
+        if (!File(sourceDir, spec.entryFile).isFile) throw IOException(AppStrings.get(R.string.copy_missing_entry, spec.label, version, spec.entryFile))
         val profileDir = markerFile(serverId).parentFile!!
-        if (!profileDir.isDirectory) throw IOException("Server profile is missing")
+        if (!profileDir.isDirectory) throw IOException(AppStrings.get(R.string.copy_profile_missing))
         val lockFile = File(profileDir, spec.lockFile)
         RandomAccessFile(lockFile, "rw").use { raf ->
             val lock: FileLock = try {
                 raf.channel.tryLock()
             } catch (_: OverlappingFileLockException) {
                 null
-            } ?: throw IOException("${spec.label.replaceFirstChar { it.uppercase() }} is already being copied into this server")
+            } ?: throw IOException(AppStrings.get(R.string.copy_already_copying, spec.label.replaceFirstChar { it.uppercase() }))
             try {
                 return copyLocked(serverId, version, sourceDir, isCancelled, onProgress)
             } finally {
@@ -179,7 +185,7 @@ class TmlServerCopier(
         val files = items.filter { it.kind == Kind.FILE }
         val totalBytes = files.sumOf { it.size }
         val serverDir = serverDir(serverId)
-        if (!serverDir.isDirectory && !serverDir.mkdirs()) throw IOException("Could not create the server folder")
+        if (!serverDir.isDirectory && !serverDir.mkdirs()) throw IOException(AppStrings.get(R.string.copy_create_server_folder_failed))
         val needed = totalBytes + spec.spaceMarginBytes
         val free = freeBytes(serverDir)
         if (free < needed) throw NotEnoughSpaceException(needed, free, spec.label)
@@ -188,7 +194,7 @@ class TmlServerCopier(
         markerFile(serverId).delete()
         val staging = stagingDir(serverId)
         deleteTree(staging)
-        if (!staging.mkdirs()) throw IOException("Could not create the copy staging folder")
+        if (!staging.mkdirs()) throw IOException(AppStrings.get(R.string.copy_create_staging_failed))
         try {
             var doneFiles = 0
             var doneBytes = 0L
@@ -199,7 +205,7 @@ class TmlServerCopier(
                 if (isCancelled()) throw CopyCancelledException()
                 val target = File(staging, item.relative)
                 when (item.kind) {
-                    Kind.DIR -> if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${item.relative}")
+                    Kind.DIR -> if (!target.isDirectory && !target.mkdirs()) throw IOException(AppStrings.get(R.string.copy_create_failed, item.relative))
                     Kind.LINK -> {
                         target.parentFile?.mkdirs()
                         Files.createSymbolicLink(target.toPath(), Files.readSymbolicLink(item.file.toPath()))
@@ -234,7 +240,7 @@ class TmlServerCopier(
                 val from = File(staging, name)
                 val to = File(serverDir, name)
                 if (Files.exists(to.toPath(), LinkOption.NOFOLLOW_LINKS) && !deleteTree(to)) {
-                    throw IOException("Could not replace $name in the server folder")
+                    throw IOException(AppStrings.get(R.string.copy_replace_failed, name))
                 }
                 try {
                     Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
@@ -338,7 +344,7 @@ class TmlServerCopier(
             )
 
         private fun requireId(id: String): String {
-            require(SharedStorageRepository.isValidServerId(id)) { "Invalid server ID" }
+            require(SharedStorageRepository.isValidServerId(id)) { AppStrings.get(R.string.storage_invalid_server_id) }
             return id
         }
     }

@@ -1,5 +1,9 @@
 package com.tml.pockethoster.compat
 
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import com.tml.pockethoster.domain.LinuxEnvironment
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.install.CatalogEntry
@@ -62,14 +66,16 @@ data class RecommendationInput(
     val packageInstallUnavailableReason: String? = null,
 )
 
-enum class ComponentState(val label: String) {
-    INSTALLED("Installed"),
-    INSTALLING("Installing"),
-    MISSING("Not installed"),
+enum class ComponentState(@StringRes private val labelRes: Int) {
+    INSTALLED(R.string.rec_state_installed),
+    INSTALLING(R.string.rec_state_installing),
+    MISSING(R.string.rec_state_missing),
     /** Needed, but the app has no way to install it yet. */
-    CANNOT_INSTALL("Can't be installed by the app yet"),
+    CANNOT_INSTALL(R.string.rec_state_cannot_install),
     /** Upstream publishes nothing this app may install on this device. */
-    NOT_AVAILABLE("Not available on ARM64"),
+    NOT_AVAILABLE(R.string.rec_state_not_available);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 enum class RequiredKind { SERVER_SOFTWARE, LINUX_ENVIRONMENT, RUNTIME, SYSTEM_PACKAGE }
@@ -189,23 +195,23 @@ class RecommendationEngine(private val data: CompatibilityData) {
         why += versionWhy
         data.versionMatching[softwareId]?.let { sources += it.sources }
         if (input.catalog == null) {
-            warnings += "Upstream versions are not loaded yet, so only installed versions were considered."
+            warnings += AppStrings.get(R.string.rec_upstream_not_loaded_installed_only)
         } else if (catalogEntry?.error != null) {
-            warnings += "Could not load upstream versions (${catalogEntry.error}); only installed versions were considered."
+            warnings += AppStrings.get(R.string.rec_upstream_failed, catalogEntry.error)
         }
         if (input.selectedVersion != null && recommended != null && input.selectedVersion != recommended.version) {
             val selectedStatus = effective?.status ?: CompatStatus.UNKNOWN
-            warnings += "Selected version ${input.selectedVersion} is ${selectedStatus.label}; the recommended version is ${recommended.version} " +
-                "(${recommendedAssessment?.status?.label ?: CompatStatus.UNKNOWN.label})."
+            warnings += AppStrings.get(R.string.rec_selected_vs_recommended, input.selectedVersion, selectedStatus.label, recommended.version,
+                recommendedAssessment?.status?.label ?: CompatStatus.UNKNOWN.label)
         }
         if (effective != null) {
             if (effective.best == null) {
-                warnings += "No researched compatibility data covers ${input.software.displayName} ${effective.version}, so its status is Unknown."
+                warnings += AppStrings.get(R.string.rec_no_data_covers, input.software.displayName, effective.version)
             } else if (effective.status == CompatStatus.UNSUPPORTED) {
                 warnings += "${input.software.displayName} ${effective.version}: ${effective.reason}"
             }
             if (candidates.firstOrNull { it.version == effective.version }?.prerelease == true) {
-                warnings += "${effective.version} is a preview (pre-release) build; players must run exactly the same version to join."
+                warnings += AppStrings.get(R.string.rec_preview_build, effective.version)
             }
         }
 
@@ -213,22 +219,22 @@ class RecommendationEngine(private val data: CompatibilityData) {
         val runtimeType = best?.entry?.runtimeType
         val runtimeChannel = effective?.runtimeChannel
         best?.let { option ->
-            why += "Runtime: ${option.entry.runtimeType.label} ${runtimeChannel ?: option.entry.runtimeVersion} — ${option.entry.runtimeDetail.removeSuffix(".")}."
+            why += AppStrings.get(R.string.rec_why_runtime, option.entry.runtimeType.label, runtimeChannel ?: option.entry.runtimeVersion, option.entry.runtimeDetail.removeSuffix("."))
             why += option.entry.reason
             sources += option.entry.sources
             effective?.options.orEmpty().filter { it !== option }.forEach { other ->
-                why += "Not recommended: ${other.entry.runtimeType.label} ${other.entry.runtimeVersion} (${other.status.label}) — ${other.entry.reason}"
+                why += AppStrings.get(R.string.rec_why_not_recommended, other.entry.runtimeType.label, other.entry.runtimeVersion, other.status.label, other.entry.reason)
                 sources += other.entry.sources
             }
             option.entry.nativeDependencies
                 .filter { dep -> input.device.primaryArch != null && input.device.primaryArch !in dep.archs }
-                .forEach { dep -> warnings += "${dep.name} ships for ${dep.archs.joinToString()} only. ${dep.note}" }
+                .forEach { dep -> warnings += AppStrings.get(R.string.rec_dep_arch_only, dep.name, dep.archs.joinToString(), dep.note) }
         }
         if (runtimeType == RuntimeType.DOTNET && runtimeChannel != null) {
             data.runtime(RuntimeType.DOTNET, runtimeChannel)?.let { info ->
                 sources += info.sources
                 if (info.eolDate != null && info.eolDate <= input.today) {
-                    warnings += ".NET $runtimeChannel reached end of support on ${info.eolDate} (Microsoft release metadata); it gets no more security fixes."
+                    warnings += AppStrings.get(R.string.rec_dotnet_eol, runtimeChannel, info.eolDate)
                 }
             }
         }
@@ -244,20 +250,19 @@ class RecommendationEngine(private val data: CompatibilityData) {
         // --- Components (install records only decide installed / missing)
         val components = components(input, effectiveVersion, best, runtimeChannel, distro, distroProfile, catalogEntry)
         components.filter { it.state == ComponentState.CANNOT_INSTALL || it.state == ComponentState.NOT_AVAILABLE }.forEach {
-            warnings += "${it.name}: ${it.state.label}." + (it.note?.let { n -> " $n" } ?: "")
+            warnings += AppStrings.get(R.string.rec_component_state, it.name, it.state.label) + (it.note?.let { n -> " $n" } ?: "")
         }
 
         val dependencies = buildList {
             best?.entry?.nativeDependencies?.forEach { add("${it.name} — ${it.archs.joinToString()}") }
             if (runtimeType == RuntimeType.DOTNET && distroProfile != null) {
-                add("${distroProfile.displayName} base system has: ${distroProfile.presentPackages.joinToString()}")
+                add(AppStrings.get(R.string.rec_base_system_has, distroProfile.displayName, distroProfile.presentPackages.joinToString()))
             }
         }
 
         val minMemory = best?.entry?.minMemoryMb
         val memoryNote = if (minMemory == null) {
-            "No verified minimum memory for this configuration." +
-                (input.device.totalRamBytes?.let { " This device reports ${formatGb(it)} of RAM." } ?: "")
+            input.device.totalRamBytes?.let { AppStrings.get(R.string.rec_no_min_memory_ram, formatGb(it)) } ?: AppStrings.get(R.string.rec_no_min_memory)
         } else {
             null
         }
@@ -267,7 +272,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
         } else {
             CompatStatus.worst(listOf(effective.status, arch.status))
         }
-        why += "Nothing here has been tested on this device: statuses come from upstream files and documentation researched on ${data.researchedOn}."
+        why += AppStrings.get(R.string.rec_why_untested, data.researchedOn)
 
         return Recommendation(
             software = input.software,
@@ -331,9 +336,9 @@ class RecommendationEngine(private val data: CompatibilityData) {
             else -> best.entry.runtimeVersion
         }
         val reason = when {
-            best == null -> "No researched data covers this version."
+            best == null -> AppStrings.get(R.string.rec_no_data_version)
             best.entry.runtimeType == RuntimeType.DOTNET && channel != DotnetSource.CHANNEL ->
-                "It needs .NET $channel; this app offers .NET ${DotnetSource.CHANNEL} only. ${best.entry.reason}"
+                AppStrings.get(R.string.rec_needs_other_dotnet, channel, DotnetSource.CHANNEL, best.entry.reason)
             else -> best.entry.reason
         }
         return Assessment(version, options, best, best?.status ?: CompatStatus.UNKNOWN, channel, reason)
@@ -356,14 +361,13 @@ class RecommendationEngine(private val data: CompatibilityData) {
         assessments: Map<String, Assessment>,
     ): Pair<Candidate?, List<String>> {
         if (candidates.isEmpty()) {
-            return null to listOf("No ${software.displayName} versions are known yet (none installed and upstream versions not loaded).")
+            return null to listOf(AppStrings.get(R.string.rec_no_versions_known, software.displayName))
         }
         return when (software) {
             ServerSoftware.TERRARIA -> {
                 val pick = candidates.first()
                 pick to listOf(
-                    "Version ${pick.version}: the newest official dedicated server listed by terraria.org. " +
-                        (data.versionMatching[software.component.id]?.note ?: ""),
+                    AppStrings.get(R.string.rec_terraria_pick, pick.version, data.versionMatching[software.component.id]?.note ?: "").trimEnd(),
                 )
             }
             ServerSoftware.TMODLOADER -> {
@@ -374,18 +378,21 @@ class RecommendationEngine(private val data: CompatibilityData) {
                 val pick = usable.firstOrNull { !it.prerelease } ?: usable.firstOrNull()
                 if (pick == null) {
                     return null to listOf(
-                        "No known tModLoader version has an ARM64-capable package for .NET ${DotnetSource.CHANNEL} according to the research data.",
+                        AppStrings.get(R.string.rec_no_tml_for_arm64, DotnetSource.CHANNEL),
                     )
                 }
                 val reasons = mutableListOf<String>()
                 val skippedNewer = candidates.filter { VersionOrder.compare(it.version, pick.version) > 0 }
                 val skippedPreviews = skippedNewer.filter { it.prerelease }.map { it.version }
                 val skippedOther = skippedNewer.filter { !it.prerelease }.map { it.version }
-                reasons += "Version ${pick.version}: the newest ${if (pick.prerelease) "release" else "stable release"} that targets " +
-                    ".NET ${DotnetSource.CHANNEL} and ships Linux-arm64 native libraries."
-                if (skippedPreviews.isNotEmpty()) reasons += "Skipped newer preview builds: ${skippedPreviews.joinToString()}."
+                reasons += if (pick.prerelease) {
+                    AppStrings.get(R.string.rec_tml_pick_release, pick.version, DotnetSource.CHANNEL)
+                } else {
+                    AppStrings.get(R.string.rec_tml_pick_stable, pick.version, DotnetSource.CHANNEL)
+                }
+                if (skippedPreviews.isNotEmpty()) reasons += AppStrings.get(R.string.rec_skipped_previews, skippedPreviews.joinToString())
                 if (skippedOther.isNotEmpty()) {
-                    reasons += "Skipped newer versions that are Unsupported or have no researched ARM64 data: ${skippedOther.joinToString()}."
+                    reasons += AppStrings.get(R.string.rec_skipped_other, skippedOther.joinToString())
                 }
                 data.versionMatching[software.component.id]?.note?.let { reasons += it }
                 pick to reasons
@@ -403,10 +410,10 @@ class RecommendationEngine(private val data: CompatibilityData) {
         runtimeType: RuntimeType?,
     ): String {
         val name = profile?.displayName ?: distro.component.displayName
-        val base = "Linux: $name, the app default."
+        val base = AppStrings.get(R.string.rec_linux_default, name)
         val detail = when (runtimeType) {
             RuntimeType.DOTNET -> profile?.dotnet8Note
-            RuntimeType.MONO -> profile?.monoPackage?.let { " It packages $it." }
+            RuntimeType.MONO -> profile?.monoPackage?.let { AppStrings.get(R.string.rec_linux_packages, it) }
             else -> null
         }
         return base + (detail?.let { " $it" } ?: "")
@@ -414,24 +421,24 @@ class RecommendationEngine(private val data: CompatibilityData) {
 
     private fun architecture(device: DeviceProfile, best: RuntimeOption?): ArchitectureCheck {
         val deviceArch = device.primaryArch
-        val abis = device.supportedAbis.joinToString().ifEmpty { "no ABIs reported" }
+        val abis = device.supportedAbis.joinToString().ifEmpty { AppStrings.get(R.string.rec_no_abis) }
         if (best == null) {
-            return ArchitectureCheck(deviceArch, emptyList(), CompatStatus.UNKNOWN, "Architecture: this device is $abis; no researched data for this version.")
+            return ArchitectureCheck(deviceArch, emptyList(), CompatStatus.UNKNOWN, AppStrings.get(R.string.rec_arch_no_data, abis))
         }
         val supported = best.entry.supportedArchs
         val target = device.targetArch
         return when {
             target == null -> ArchitectureCheck(
                 deviceArch, supported, CompatStatus.UNSUPPORTED,
-                "Architecture: this device/app runs as ${device.appAbi ?: abis}, not arm64-v8a or armeabi-v7a. The app only installs Linux ARM builds.",
+                AppStrings.get(R.string.rec_arch_not_arm, device.appAbi ?: abis),
             )
             target.compatArch in supported -> ArchitectureCheck(
                 deviceArch, supported, best.status,
-                "Architecture: this device is $abis; researched architectures for this configuration: ${supported.joinToString()}.",
+                AppStrings.get(R.string.rec_arch_supported, abis, supported.joinToString()),
             )
             else -> ArchitectureCheck(
                 deviceArch, supported, CompatStatus.UNSUPPORTED,
-                "Architecture: this device is $abis; the package is built for ${supported.joinToString()} only.",
+                AppStrings.get(R.string.rec_arch_unsupported, abis, supported.joinToString()),
             )
         }
     }
@@ -462,9 +469,9 @@ class RecommendationEngine(private val data: CompatibilityData) {
             }
             val note = when {
                 state == ComponentState.NOT_AVAILABLE && best?.entry?.runtimeType == RuntimeType.MONO ->
-                    "${artifact?.notInstallableReason} Its managed TerrariaServer.exe would need Mono; Mono can be installed in the Linux environment, but the server files themselves cannot be installed on ARM64."
+                    AppStrings.get(R.string.rec_terraria_mono_note, artifact?.notInstallableReason)
                 state == ComponentState.NOT_AVAILABLE -> artifact?.notInstallableReason
-                state == ComponentState.MISSING && artifact == null -> "Not found in the upstream version list."
+                state == ComponentState.MISSING && artifact == null -> AppStrings.get(R.string.rec_not_in_upstream)
                 else -> null
             }
             list += RequiredComponent(
@@ -488,7 +495,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
                 else -> ComponentState.MISSING
             },
             linuxInstalled?.version, linuxArtifact?.version, linuxArtifact?.takeIf { linuxInstalled == null },
-            if (linuxInstalled == null && linuxArtifact == null) "Upstream versions are not loaded yet." else null,
+            if (linuxInstalled == null && linuxArtifact == null) AppStrings.get(R.string.rec_upstream_not_loaded) else null,
         )
 
         // Runtime
@@ -526,13 +533,13 @@ class RecommendationEngine(private val data: CompatibilityData) {
                     else -> ComponentState.MISSING
                 }
                 list += RequiredComponent(
-                    RequiredKind.RUNTIME, ".NET Runtime $channel", ComponentId.DOTNET_RUNTIME, state,
-                    satisfying?.version, artifact?.version ?: if (offered) "$channel.x (latest)" else null,
+                    RequiredKind.RUNTIME, AppStrings.get(R.string.rec_dotnet_runtime_name, channel), ComponentId.DOTNET_RUNTIME, state,
+                    satisfying?.version, artifact?.version ?: if (offered) AppStrings.get(R.string.rec_channel_latest, channel) else null,
                     artifact?.takeIf { state == ComponentState.MISSING },
                     when (state) {
-                        ComponentState.INSTALLED -> "Needs Microsoft.NETCore.App $minimum or newer in the $channel line; ${satisfying!!.version} is installed and reused."
-                        ComponentState.CANNOT_INSTALL -> "This app offers .NET ${DotnetSource.CHANNEL} only."
-                        else -> if (artifact == null) "Upstream versions are not loaded yet." else null
+                        ComponentState.INSTALLED -> AppStrings.get(R.string.rec_dotnet_reused, minimum, channel, satisfying!!.version)
+                        ComponentState.CANNOT_INSTALL -> AppStrings.get(R.string.rec_dotnet_offered_only, DotnetSource.CHANNEL)
+                        else -> if (artifact == null) AppStrings.get(R.string.rec_upstream_not_loaded) else null
                     },
                 )
                 list += packageComponent(input, linux, DependencySetId.DOTNET8, RequiredKind.SYSTEM_PACKAGE)
@@ -563,17 +570,17 @@ class RecommendationEngine(private val data: CompatibilityData) {
             else -> ComponentState.MISSING
         }
         val name = when (setId) {
-            DependencySetId.DOTNET8 -> "${setId.title} (ICU ${DependencySets.icuMajor(distro)}, OpenSSL, zlib…)"
-            DependencySetId.MONO -> "Mono runtime (mono-runtime)"
+            DependencySetId.DOTNET8 -> AppStrings.get(R.string.rec_dotnet8_deps_name, setId.title, DependencySets.icuMajor(distro))
+            DependencySetId.MONO -> AppStrings.get(R.string.rec_mono_deps_name)
         }
         val note = when {
-            state == ComponentState.INSTALLED -> "All ${set.packageNames.size} packages installed in ${distro.displayName}: ${set.packageNames.joinToString()}."
-            !distroInstalled -> "Installed with apt inside ${distro.displayName} once it is installed: ${set.packageNames.joinToString()}."
-            !input.packageInstallAvailable -> "Missing: ${missing.joinToString()}. ${input.packageInstallUnavailableReason ?: "Package installs are not available on this device."}"
-            else -> "Missing in ${distro.displayName}: ${missing.joinToString()}. Installed with apt inside the Linux environment, never on Android."
+            state == ComponentState.INSTALLED -> AppStrings.get(R.string.rec_pkgs_all_installed, set.packageNames.size, distro.displayName, set.packageNames.joinToString())
+            !distroInstalled -> AppStrings.get(R.string.rec_pkgs_after_distro, distro.displayName, set.packageNames.joinToString())
+            !input.packageInstallAvailable -> AppStrings.get(R.string.rec_pkgs_missing_unavailable, missing.joinToString(), input.packageInstallUnavailableReason ?: AppStrings.get(R.string.rec_pkg_installs_unavailable))
+            else -> AppStrings.get(R.string.rec_pkgs_missing_in, distro.displayName, missing.joinToString())
         }
         val installedVersion = if (state == ComponentState.INSTALLED) {
-            set.packageNames.firstOrNull { it.startsWith("libicu") || it == "mono-runtime" }?.let { db?.get(it) }?.let { "${it.name} ${it.version}" } ?: "installed"
+            set.packageNames.firstOrNull { it.startsWith("libicu") || it == "mono-runtime" }?.let { db?.get(it) }?.let { "${it.name} ${it.version}" } ?: AppStrings.get(R.string.rec_installed_lower)
         } else {
             null
         }
@@ -583,7 +590,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
             component = distro,
             state = state,
             installedVersion = installedVersion,
-            recommendedVersion = if (state == ComponentState.MISSING) "${missing.size} package${if (missing.size == 1) "" else "s"}" else null,
+            recommendedVersion = if (state == ComponentState.MISSING) AppStrings.plural(R.plurals.rec_package_count, missing.size, missing.size) else null,
             artifact = null,
             note = note,
             dependencySet = setId,
@@ -596,7 +603,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
         input.catalog?.firstOrNull { it.component == component }
 
     private fun formatGb(bytes: Long): String =
-        String.format(java.util.Locale.US, "%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        AppStrings.get(R.string.mem_unit_gb, String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0 * 1024.0)))
 }
 
 val ServerSoftware.displayName: String

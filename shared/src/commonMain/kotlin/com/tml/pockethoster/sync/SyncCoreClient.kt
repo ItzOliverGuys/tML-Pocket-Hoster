@@ -1,5 +1,8 @@
 package com.tml.pockethoster.sync.core
 
+import com.tml.pockethoster.text.SharedStrings
+import com.tml.pockethoster.text.SharedText
+
 data class SyncHttpResponse(
     val statusCode: Int,
     val headers: Map<String, String>,
@@ -272,7 +275,7 @@ class SyncCoreClient(
         if (!remoteSha.isNullOrBlank()) {
             val actual = SyncSha256.hex(resp.body)
             if (!actual.equals(remoteSha, ignoreCase = true)) {
-                throw SyncApiException(502, "Downloaded world failed SHA-256 verification")
+                throw SyncApiException(502, SharedStrings.get(SharedText.SYNC_WORLD_SHA_FAILED))
             }
         }
         return SyncWorldDownloadResult(
@@ -362,7 +365,7 @@ class SyncCoreClient(
         accept304: Boolean = false,
         timeoutSeconds: Int = 60,
     ): SyncHttpResponse {
-        var session = store.loadSession() ?: throw SyncApiException(401, "Not signed in to Cloud Sync")
+        var session = store.loadSession() ?: throw SyncApiException(401, SharedStrings.get(SharedText.SYNC_NOT_SIGNED_IN))
         var attemptedRefresh = false
         while (true) {
             val headers = LinkedHashMap<String, String>(extraHeaders)
@@ -379,7 +382,7 @@ class SyncCoreClient(
                     continue
                 }
                 store.clearSession()
-                throw SyncApiException(401, "Session expired — please sign in again")
+                throw SyncApiException(401, SharedStrings.get(SharedText.SYNC_SESSION_EXPIRED))
             }
             throw parseError(resp)
         }
@@ -402,7 +405,7 @@ class SyncCoreClient(
 
     private fun parseError(resp: SyncHttpResponse): SyncApiException {
         val json = SyncJson.parseObjectOrNull(resp.bodyText())
-        val msg = json?.nonBlankStr("error") ?: "Sync server error (HTTP ${resp.statusCode})"
+        val msg = json?.nonBlankStr("error") ?: SharedStrings.get(SharedText.SYNC_SERVER_ERROR, resp.statusCode)
         val host = json?.obj("host")?.let(::parseHost)
         val retryAfter = resp.header("Retry-After")?.toIntOrNull()
             ?: json?.intOrNull("retryAfterSeconds")?.takeIf { it > 0 }
@@ -450,7 +453,7 @@ class SyncCoreClient(
             SyncExpiryWarning(
                 expiresAtMillis = warnObj.long("expiresAt", 0L),
                 daysRemaining = warnObj.int("daysRemaining", 1),
-                message = warnObj.nonBlankStr("message") ?: "World backup expiring soon",
+                message = warnObj.nonBlankStr("message") ?: SharedStrings.get(SharedText.SYNC_BACKUP_EXPIRING),
             )
         } else {
             null
@@ -494,7 +497,7 @@ class SyncCoreClient(
         }
         return SyncGroup(
             id = obj.nonBlankStr("id") ?: throw SyncApiException(500, "Missing group.id"),
-            name = obj.nonBlankStr("name") ?: "Shared Server",
+            name = obj.nonBlankStr("name") ?: SharedStrings.get(SharedText.SYNC_DEFAULT_GROUP_NAME),
             role = obj.nonBlankStr("role") ?: "member",
             ownerId = obj.nonBlankStr("ownerId") ?: "",
             inviteCode = obj.nonBlankStr("inviteCode") ?: "",

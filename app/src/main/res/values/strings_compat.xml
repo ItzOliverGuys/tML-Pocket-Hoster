@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- RecommendationEngine.kt -->
+    <string name="rec_state_installed">Installed</string>
+    <string name="rec_state_installing">Installing</string>
+    <string name="rec_state_missing">Not installed</string>
+    <string name="rec_state_cannot_install">Can\'t be installed by the app yet</string>
+    <string name="rec_state_not_available">Not available on ARM64</string>
+    <string name="rec_upstream_not_loaded_installed_only">Upstream versions are not loaded yet, so only installed versions were considered.</string>
+    <string name="rec_upstream_failed">Could not load upstream versions (%1$s); only installed versions were considered.</string>
+    <string name="rec_selected_vs_recommended">Selected version %1$s is %2$s; the recommended version is %3$s (%4$s).</string>
+    <string name="rec_no_data_covers">No researched compatibility data covers %1$s %2$s, so its status is Unknown.</string>
+    <string name="rec_preview_build">%1$s is a preview (pre-release) build; players must run exactly the same version to join.</string>
+    <string name="rec_why_runtime">Runtime: %1$s %2$s — %3$s.</string>
+    <string name="rec_why_not_recommended">Not recommended: %1$s %2$s (%3$s) — %4$s</string>
+    <string name="rec_dep_arch_only">%1$s ships for %2$s only. %3$s</string>
+    <string name="rec_dotnet_eol">.NET %1$s reached end of support on %2$s (Microsoft release metadata); it gets no more security fixes.</string>
+    <string name="rec_component_state">%1$s: %2$s.</string>
+    <string name="rec_base_system_has">%1$s base system has: %2$s</string>
+    <string name="rec_no_min_memory">No verified minimum memory for this configuration.</string>
+    <string name="rec_no_min_memory_ram">No verified minimum memory for this configuration. This device reports %1$s of RAM.</string>
+    <string name="rec_why_untested">Nothing here has been tested on this device: statuses come from upstream files and documentation researched on %1$s.</string>
+    <string name="rec_no_data_version">No researched data covers this version.</string>
+    <string name="rec_needs_other_dotnet">It needs .NET %1$s; this app offers .NET %2$s only. %3$s</string>
+    <string name="rec_no_versions_known">No %1$s versions are known yet (none installed and upstream versions not loaded).</string>
+    <string name="rec_terraria_pick">Version %1$s: the newest official dedicated server listed by terraria.org. %2$s</string>
+    <string name="rec_no_tml_for_arm64">No known tModLoader version has an ARM64-capable package for .NET %1$s according to the research data.</string>
+    <string name="rec_tml_pick_release">Version %1$s: the newest release that targets .NET %2$s and ships Linux-arm64 native libraries.</string>
+    <string name="rec_tml_pick_stable">Version %1$s: the newest stable release that targets .NET %2$s and ships Linux-arm64 native libraries.</string>
+    <string name="rec_skipped_previews">Skipped newer preview builds: %1$s.</string>
+    <string name="rec_skipped_other">Skipped newer versions that are Unsupported or have no researched ARM64 data: %1$s.</string>
+    <string name="rec_linux_default">Linux: %1$s, the app default.</string>
+    <string name="rec_linux_packages">It packages %1$s.</string>
+    <string name="rec_no_abis">no ABIs reported</string>
+    <string name="rec_arch_no_data">Architecture: this device is %1$s; no researched data for this version.</string>
+    <string name="rec_arch_not_arm">Architecture: this device/app runs as %1$s, not arm64-v8a or armeabi-v7a. The app only installs Linux ARM builds.</string>
+    <string name="rec_arch_supported">Architecture: this device is %1$s; researched architectures for this configuration: %2$s.</string>
+    <string name="rec_arch_unsupported">Architecture: this device is %1$s; the package is built for %2$s only.</string>
+    <string name="rec_terraria_mono_note">%1$s Its managed TerrariaServer.exe would need Mono; Mono can be installed in the Linux environment, but the server files themselves cannot be installed on ARM64.</string>
+    <string name="rec_not_in_upstream">Not found in the upstream version list.</string>
+    <string name="rec_upstream_not_loaded">Upstream versions are not loaded yet.</string>
+    <string name="rec_dotnet_runtime_name">.NET Runtime %1$s</string>
+    <string name="rec_channel_latest">%1$s.x (latest)</string>
+    <string name="rec_dotnet_reused">Needs Microsoft.NETCore.App %1$s or newer in the %2$s line; %3$s is installed and reused.</string>
+    <string name="rec_dotnet_offered_only">This app offers .NET %1$s only.</string>
+    <string name="rec_dotnet8_deps_name">%1$s (ICU %2$s, OpenSSL, zlib…)</string>
+    <string name="rec_mono_deps_name">Mono runtime (mono-runtime)</string>
+    <string name="rec_pkgs_all_installed">All %1$s packages installed in %2$s: %3$s.</string>
+    <string name="rec_pkgs_after_distro">Installed with apt inside %1$s once it is installed: %2$s.</string>
+    <string name="rec_pkgs_missing_unavailable">Missing: %1$s. %2$s</string>
+    <string name="rec_pkg_installs_unavailable">Package installs are not available on this device.</string>
+    <string name="rec_pkgs_missing_in">Missing in %1$s: %2$s. Installed with apt inside the Linux environment, never on Android.</string>
+    <string name="rec_installed_lower">installed</string>
+    <plurals name="rec_package_count">
+        <item quantity="one">%1$d package</item>
+        <item quantity="other">%1$d packages</item>
+    </plurals>
+</resources>

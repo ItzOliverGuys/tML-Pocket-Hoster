@@ -91,7 +91,8 @@ fun ServerConfigEditor(
     val current = values.toMap()
     val dirty = current != saved
     val hasErrors = current.any { (key, value) -> ServerConfigParameters.byKey(key)?.validate(value) != null }
-    val shown = ServerConfigParameters.search(query, category)
+    val parameterTexts = ServerConfigParameters.ALL.associate { it.key to listOf(it.labelText(), it.descriptionText()) }
+    val shown = ServerConfigParameters.search(query, category) { parameterTexts[it.key].orEmpty() }
     val setCount = current.keys.count { !ServerConfigParameters.isLinked(it) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -186,14 +187,14 @@ fun ServerConfigEditor(
                         val count = current.keys.count { key ->
                             !ServerConfigParameters.isLinked(key) && ServerConfigParameters.byKey(key)?.category == c
                         }
-                        CategoryChip(c.label, count, category == c) { category = if (category == c) null else c }
+                        CategoryChip(c.labelText(), count, category == c) { category = if (category == c) null else c }
                     }
                 }
             }
             item(key = "info-${category?.name ?: "all"}") {
                 EditorBanner(
                     icon = Icons.Outlined.Info,
-                    text = category?.info
+                    text = category?.infoText()
                         ?: stringResource(Res.string.cfged_add_only_the_parameters_you_want),
                     accent = MaterialTheme.colorScheme.primary,
                 )
@@ -289,7 +290,7 @@ private fun ParameterCard(
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        parameter.label,
+                        parameter.labelText(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -311,11 +312,11 @@ private fun ParameterCard(
                     }
                 }
             }
-            Text(parameter.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(parameter.descriptionText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (value == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(Res.string.cfged_default_value, parameter.displayValue(parameter.defaultValue)),
+                        stringResource(Res.string.cfged_default_value, parameter.displayValueText(parameter.defaultValue)),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -334,7 +335,7 @@ private fun ParameterCard(
             } else {
                 ValueEditor(parameter, value, enabled, onChange)
                 Text(
-                    stringResource(Res.string.cfged_default_value, parameter.displayValue(parameter.defaultValue)),
+                    stringResource(Res.string.cfged_default_value, parameter.displayValueText(parameter.defaultValue)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -345,9 +346,9 @@ private fun ParameterCard(
 
 @Composable
 private fun ValueEditor(parameter: ServerConfigParameter, value: String, enabled: Boolean, onChange: (String) -> Unit) {
-    val error = parameter.validate(value)
+    val error = parameter.validate(value)?.text()
     when (val type = parameter.type) {
-        is ServerConfigValueType.Choice -> OptionDropdown(type.options, value, enabled, onChange)
+        is ServerConfigValueType.Choice -> OptionDropdown(parameter.localizedOptions(type), value, enabled, onChange)
         ServerConfigValueType.Bool -> OptionDropdown(listOf("0" to stringResource(Res.string.sset_off), "1" to stringResource(Res.string.cfged_on)), value, enabled, onChange)
         is ServerConfigValueType.IntRange -> OutlinedTextField(
             value = value,

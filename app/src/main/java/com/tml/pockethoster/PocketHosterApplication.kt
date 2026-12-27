@@ -6,5 +6,6 @@ class PocketHosterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppStrings.install(this)
+        SharedTextAndroid.install()
     }
 }

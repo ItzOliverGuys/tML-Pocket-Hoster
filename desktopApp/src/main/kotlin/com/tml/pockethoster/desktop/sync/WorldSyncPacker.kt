@@ -1,5 +1,8 @@
 package com.tml.pockethoster.desktop.sync
 
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
+
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -110,7 +113,7 @@ object WorldSyncPacker {
         modConfigsDir: File?,
         targetWorldFileName: String? = null,
     ): List<String> {
-        if (!zipFile.isFile) throw IOException("Bundle archive not found")
+        if (!zipFile.isFile) throw IOException(resString(Res.string.dwsync_bundle_not_found))
         worldsDir.mkdirs()
         modConfigsDir?.mkdirs()
 
@@ -127,7 +130,7 @@ object WorldSyncPacker {
                 if (entry.isDirectory) continue
                 val normalized = entry.name.replace('\\', '/').trimStart('/')
                 if (normalized.contains('\u0000') || normalized.split('/').any { it.isEmpty() || it == "." || it == ".." }) {
-                    throw IOException("Blocked unsafe path in sync bundle: ${entry.name}")
+                    throw IOException(resString(Res.string.dwsync_unsafe_path, entry.name))
                 }
                 val parts = normalized.split('/')
                 val targetFile: File = when {
@@ -137,12 +140,12 @@ object WorldSyncPacker {
                         val ext = when {
                             lower.endsWith(".wld") -> ".wld"
                             lower.endsWith(".twld") -> ".twld"
-                            else -> throw IOException("Unexpected world entry: $normalized")
+                            else -> throw IOException(resString(Res.string.dwsync_unexpected_world_entry, normalized))
                         }
                         val destName = targetWorldFileName?.takeIf { it.isNotBlank() }?.let { "$it$ext" } ?: fileName
                         File(canonicalWorlds, destName).canonicalFile.also {
                             if (it.parentFile != canonicalWorlds) {
-                                throw IOException("Blocked path escaping Worlds/: $normalized")
+                                throw IOException(resString(Res.string.dwsync_escaping_dir, "Worlds/", normalized))
                             }
                         }
                     }
@@ -154,7 +157,7 @@ object WorldSyncPacker {
                         }
                         File(canonicalConfigs, fileName).canonicalFile.also {
                             if (it.parentFile != canonicalConfigs) {
-                                throw IOException("Blocked path escaping ModConfigs/: $normalized")
+                                throw IOException(resString(Res.string.dwsync_escaping_dir, "ModConfigs/", normalized))
                             }
                         }
                     }
@@ -170,7 +173,7 @@ object WorldSyncPacker {
                                 if (read < 0) break
                                 totalBytes += read.toLong()
                                 if (totalBytes > MAX_EXTRACT_BYTES) {
-                                    throw IOException("Sync bundle exceeds maximum extract size")
+                                    throw IOException(resString(Res.string.dwsync_too_large))
                                 }
                                 out.write(buf, 0, read)
                             }
@@ -188,7 +191,7 @@ object WorldSyncPacker {
             }
         }
         if (extracted.none { it.startsWith("Worlds/") && it.lowercase(Locale.US).endsWith(".wld") }) {
-            throw IOException("Sync bundle did not contain a .wld world file")
+            throw IOException(resString(Res.string.dwsync_no_wld))
         }
         return extracted
     }

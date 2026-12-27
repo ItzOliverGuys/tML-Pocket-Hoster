@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.AppStrings
+
 import androidx.core.app.ServiceCompat
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,7 +42,7 @@ import com.tml.pockethoster.linux.FrpLinuxLaunch
 import com.tml.pockethoster.linux.GuestArch
 import com.tml.pockethoster.linux.FrpLogEvent
 import com.tml.pockethoster.linux.FrpLogParser
-import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
+import com.tml.pockethoster.linux.frpRelayDroppedDetail
 import com.tml.pockethoster.linux.isSessionLost
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.PublicIpIssueText
@@ -925,7 +927,7 @@ class ServerHostService : Service() {
                                     pendingSyncUpload = false
                                     syncSaveSawComplete = false
                                     lastCloudSyncAt = now
-                                    syncCoordinator.uploadWorldNow(sync, reason = "auto-sync") { msg, err ->
+                                    syncCoordinator.uploadWorldNow(sync, reason = AppStrings.get(R.string.sync_reason_auto_sync)) { msg, err ->
                                         appendLine("$APP $msg", isError = err)
                                     }
                                 }
@@ -1196,7 +1198,7 @@ class ServerHostService : Service() {
     private fun dropFrpTunnel(process: Process) {
         if (frpProcess !== process) return
         tunnelState = TunnelState.ERROR
-        tunnelDetail = FRP_RELAY_DROPPED_DETAIL
+        tunnelDetail = frpRelayDroppedDetail()
         appendLine(
             "$APP Relay: the connection to ${FreeFrpRelay.LABEL} dropped. Players on the Public IP were cut off; " +
                 "restart the server to reconnect (same Wi-Fi joins still work).",

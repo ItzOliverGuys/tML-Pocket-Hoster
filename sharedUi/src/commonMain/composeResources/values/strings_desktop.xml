@@ -272,4 +272,31 @@
     <string name="dws_zip_limit">ZIP archive exceeded safety limit.</string>
     <string name="dws_invalid_collection_id">Invalid Collection ID</string>
     <string name="dws_collection_api_http">Steam Collection API returned HTTP %1$s</string>
+
+    <!-- DesktopTmodReader.kt -->
+    <string name="dtmod_invalid_header">Invalid .tmod file header</string>
+    <string name="dtmod_legacy_format">Legacy .tmod format (%1$s) is not supported</string>
+    <string name="dtmod_truncated">Corrupt or truncated .tmod archive</string>
+    <string name="dtmod_invalid_name">Invalid internal mod name: %1$s</string>
+    <string name="dtmod_invalid_count">Invalid .tmod entry count</string>
+    <string name="dtmod_invalid_entry_size">Invalid .tmod entry size</string>
+    <string name="dtmod_duplicate_info">Duplicate Info entry in .tmod</string>
+    <string name="dtmod_table_exceeds">.tmod file table exceeds payload size</string>
+    <string name="dtmod_payload_incomplete">.tmod payload is incomplete</string>
+    <string name="dtmod_missing_info">Missing Info entry in .tmod</string>
+    <string name="dtmod_info_too_large">.tmod Info metadata is too large</string>
+    <string name="dtmod_sha1_failed">.tmod SHA-1 integrity check failed</string>
+    <string name="dtmod_entry_too_big">Decompressed .tmod entry exceeds expected size</string>
+    <string name="dtmod_entry_size_mismatch">Decompressed .tmod entry size mismatch</string>
+    <string name="dtmod_invalid_string_length">Invalid 7-bit encoded string length</string>
+    <string name="dtmod_string_too_long">String entry too long</string>
+    <string name="dtmod_reference_list_too_long">Mod reference list too long</string>
+
+    <!-- WorldSyncPacker.kt (desktop) -->
+    <string name="dwsync_bundle_not_found">Bundle archive not found</string>
+    <string name="dwsync_unsafe_path">Blocked unsafe path in sync bundle: %1$s</string>
+    <string name="dwsync_unexpected_world_entry">Unexpected world entry: %1$s</string>
+    <string name="dwsync_escaping_dir">Blocked path escaping %1$s: %2$s</string>
+    <string name="dwsync_too_large">Sync bundle exceeds maximum extract size</string>
+    <string name="dwsync_no_wld">Sync bundle did not contain a .wld world file</string>
 </resources>

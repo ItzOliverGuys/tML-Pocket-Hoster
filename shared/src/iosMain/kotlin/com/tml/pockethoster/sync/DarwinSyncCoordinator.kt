@@ -1,5 +1,8 @@
 package com.tml.pockethoster.sync.core
 
+import com.tml.pockethoster.text.SharedStrings
+import com.tml.pockethoster.text.SharedText
+
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.TerrariaServerConfigText
 import com.tml.pockethoster.engine.DarwinFs
@@ -108,7 +111,7 @@ class DarwinSyncCoordinator(
                 else -> continue
             }
             if (!DarwinFs.write(dest, entry.bytes)) {
-                throw IllegalStateException("Could not write ${entry.path}")
+                throw IllegalStateException(SharedStrings.get(SharedText.DSYNC_COULD_NOT_WRITE, entry.path))
             }
         }
         return extracted.map { it.path }
@@ -122,23 +125,26 @@ class DarwinSyncCoordinator(
     ): DarwinActiveSyncSession? {
         val link = store.getLinkForServer(server.id) ?: return null
         if (store.loadSession() == null) {
-            log("[Cloud Sync] Linked to ${link.groupName}, but not signed in — starting locally.", false)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_NOT_SIGNED_IN, link.groupName), false)
             return null
         }
 
-        log("[Cloud Sync] Claiming host lease for '${link.groupName}'…", false)
+        log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_CLAIMING, link.groupName), false)
         val claim = try {
             api.claimHost(link.groupId, address = publicAddress)
         } catch (err: SyncApiException) {
             if (err.statusCode == 409 && err.conflictHost?.active == true) {
-                val hostName = err.conflictHost.username ?: "another member"
-                val addrHint = err.conflictHost.address?.takeIf { it.isNotBlank() }?.let { " Join via $it." }.orEmpty()
-                throw IllegalStateException("Cannot start: '$hostName' is already hosting '${link.groupName}'.$addrHint")
+                val hostName = err.conflictHost.username ?: SharedStrings.get(SharedText.DSYNC_ANOTHER_MEMBER)
+                val addr = err.conflictHost.address?.takeIf { it.isNotBlank() }
+                throw IllegalStateException(
+                    if (addr != null) SharedStrings.get(SharedText.DSYNC_ALREADY_HOSTING_JOIN, hostName, link.groupName, addr)
+                    else SharedStrings.get(SharedText.DSYNC_ALREADY_HOSTING, hostName, link.groupName),
+                )
             }
-            log("[Cloud Sync] Host lease warning (${err.message}) — continuing locally.", true)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_LEASE_WARNING, err.message), true)
             return null
         } catch (err: Throwable) {
-            log("[Cloud Sync] Network error claiming lease (${err.message}) — continuing locally.", true)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_LEASE_NETWORK, err.message), true)
             return null
         }
 
@@ -150,7 +156,7 @@ class DarwinSyncCoordinator(
             val localExists = resolveWorldFileName(worldsDir, TerrariaServerConfigText.worldFileName(server)) != null
 
             if (claim.worldRevision > 0 && (claim.worldRevision > localRev || !localExists || claim.worldSha256 != localSha)) {
-                log("[Cloud Sync] Downloading cloud world rev #${claim.worldRevision}…", false)
+                log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_DOWNLOADING, claim.worldRevision), false)
                 val dl = api.downloadWorld(
                     groupId = link.groupId,
                     ifNoneMatchSha256 = if (localExists) localSha else null,
@@ -159,7 +165,7 @@ class DarwinSyncCoordinator(
                     extractWorldIntoServer(server, dl.bytes)
                     localRev = dl.revision
                     localSha = dl.sha256
-                    log("[Cloud Sync] Synced world rev #$localRev.", false)
+                    log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_SYNCED, localRev), false)
                 }
             }
 
@@ -204,7 +210,7 @@ class DarwinSyncCoordinator(
                 session.lastHeartbeatAtMillis.value = now
                 if (!publicAddress.isNullOrBlank()) session.advertisedAddress.value = publicAddress
             }.onFailure { err ->
-                log("[Cloud Sync] Heartbeat warning: ${err.message}", true)
+                log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_HEARTBEAT, err.message), true)
             }
         }
         val intervalMins = session.link.syncIntervalMinutes
@@ -227,7 +233,7 @@ class DarwinSyncCoordinator(
                     )
                     session.lastWorldRevision.value = upload.revision
                     session.lastWorldSha256.value = upload.sha256
-                    log("[Cloud Sync] Uploaded world rev #${upload.revision} (${upload.sizeBytes / 1024L} KB).", false)
+                    log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_UPLOADED, upload.revision, upload.sizeBytes / 1024L), false)
                 }
             }
             val now = nowMs()
@@ -240,16 +246,16 @@ class DarwinSyncCoordinator(
                 ),
             )
         } catch (err: Throwable) {
-            log("[Cloud Sync] Upload warning: ${err.message}", true)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_UPLOAD_WARNING, err.message), true)
         }
     }
 
     fun releaseSession(session: DarwinActiveSyncSession, log: (String, Boolean) -> Unit) {
         runCatching {
             api.releaseHost(session.link.groupId, session.leaseToken)
-            log("[Cloud Sync] Released host lease for '${session.link.groupName}'.", false)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_RELEASED, session.link.groupName), false)
         }.onFailure { err ->
-            log("[Cloud Sync] Lease release warning: ${err.message}", true)
+            log("[Cloud Sync] " + SharedStrings.get(SharedText.DSYNC_RELEASE_WARNING, err.message), true)
         }
     }
 
@@ -276,14 +282,14 @@ class DarwinSyncCoordinator(
                 lastSyncedAtMillis = nowMs(),
             ),
         )
-        return if (dl.notModified) "Already up to date with ${group.name} (rev #${dl.revision})."
-        else "Pulled rev #${dl.revision} from ${group.name} into ${server.name}."
+        return if (dl.notModified) SharedStrings.get(SharedText.DSYNC_ALREADY_UP_TO_DATE, group.name, dl.revision)
+        else SharedStrings.get(SharedText.DSYNC_PULLED, dl.revision, group.name, server.name)
     }
 
     fun pushServerToGroup(group: SyncGroup, server: ServerConfig): String {
         val existingLink = store.getLinkForServer(server.id)
         val packed = packServerWorld(server)
-            ?: throw IllegalStateException("No world file found yet for ${server.name}. Start the server once to create the world.")
+            ?: throw IllegalStateException(SharedStrings.get(SharedText.DSYNC_NO_WORLD, server.name))
         val (zipBytes, sha) = packed
         val claim = api.claimHost(group.id, address = null)
         try {
@@ -307,8 +313,8 @@ class DarwinSyncCoordinator(
                     lastSyncedAtMillis = nowMs(),
                 ),
             )
-            return if (upload.unchanged) "Cloud world is already up to date (rev #${upload.revision})."
-            else "Uploaded ${server.name} to ${group.name} (rev #${upload.revision}, ${upload.sizeBytes / 1024L} KB)."
+            return if (upload.unchanged) SharedStrings.get(SharedText.DSYNC_CLOUD_UP_TO_DATE, upload.revision)
+            else SharedStrings.get(SharedText.DSYNC_UPLOADED_TO, server.name, group.name, upload.revision, upload.sizeBytes / 1024L)
         } finally {
             runCatching { api.releaseHost(group.id, claim.leaseToken) }
         }

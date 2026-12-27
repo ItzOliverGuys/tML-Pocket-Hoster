@@ -42,6 +42,7 @@ import com.tml.pockethoster.ui.formatArgs
 import com.tml.pockethoster.ui.app.labelRes
 
 fun main() {
+    com.tml.pockethoster.ui.SharedTextResources.install()
     val paths = DesktopPaths.default().apply { ensureBaseDirs() }
     val installers = DesktopInstallers(paths)
     val workshop = DesktopWorkshopBridge(paths, installers)

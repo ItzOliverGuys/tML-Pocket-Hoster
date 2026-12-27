@@ -1,6 +1,7 @@
 package com.tml.pockethoster
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.io.File
 import java.util.Locale
@@ -28,12 +29,48 @@ object AppStrings {
         return SourceValues.format(id, args)
     }
 
+    /** Quantity string; JVM tests fall back to the English `one` / `other` forms. */
+    fun plural(@PluralsRes id: Int, quantity: Int, vararg args: Any?): String {
+        val ctx = context
+        if (ctx != null) return ctx.resources.getQuantityString(id, quantity, *args)
+        return SourceValues.formatPlural(id, quantity, args)
+    }
+
     /** English values from the module's resource sources, for JVM unit tests only. */
     private object SourceValues {
         private val byName: Map<String, String> by lazy { load() }
         private val idToName: Map<Int, String> by lazy {
             R.string::class.java.fields.associate { it.getInt(null) to it.name }
         }
+
+        private val pluralsByName: Map<String, Map<String, String>> by lazy { loadPlurals() }
+        private val pluralIdToName: Map<Int, String> by lazy {
+            R.plurals::class.java.fields.associate { it.getInt(null) to it.name }
+        }
+
+        fun formatPlural(id: Int, quantity: Int, args: Array<out Any?>): String {
+            val name = pluralIdToName[id] ?: error("Unknown plurals resource id $id")
+            val forms = pluralsByName[name] ?: error("No source value for plurals resource $name")
+            val raw = (if (quantity == 1) forms["one"] else null) ?: forms["other"] ?: forms.values.first()
+            return if (args.isEmpty()) raw.replace("%%", "%") else String.format(Locale.US, raw, *args)
+        }
+
+        private fun loadPlurals(): Map<String, Map<String, String>> {
+            val dir = valuesDir() ?: return emptyMap()
+            val block = Regex("""<plurals name="([^"]+)"[^>]*>(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL)
+            val item = Regex("""<item quantity="([^"]+)"[^>]*>(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+            val out = HashMap<String, Map<String, String>>()
+            dir.listFiles { f -> f.name.endsWith(".xml") }?.forEach { file ->
+                block.findAll(file.readText(Charsets.UTF_8)).forEach { m ->
+                    out[m.groupValues[1]] = item.findAll(m.groupValues[2]).associate { it.groupValues[1] to unescape(it.groupValues[2]) }
+                }
+            }
+            return out
+        }
+
+        private fun valuesDir(): File? = listOf("src/main/res/values", "app/src/main/res/values")
+            .map(::File)
+            .firstOrNull { it.isDirectory }
 
         fun format(id: Int, args: Array<out Any?>): String {
             val name = idToName[id] ?: error("Unknown string resource id $id")

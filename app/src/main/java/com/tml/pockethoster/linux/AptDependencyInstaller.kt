@@ -1,17 +1,23 @@
 package com.tml.pockethoster.linux
 
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 
 /** Phases of a dependency install, shown in its notification and in Installations. */
-enum class DependencyPhase(val label: String) {
-    PREPARING("Preparing"),
-    REPAIRING("Repairing an interrupted install"),
-    UPDATING_INDEXES("Updating indexes"),
-    DOWNLOADING("Downloading packages"),
-    INSTALLING("Installing"),
-    VERIFYING("Verifying"),
+enum class DependencyPhase(@StringRes private val labelRes: Int) {
+    PREPARING(R.string.apt_phase_preparing),
+    REPAIRING(R.string.apt_phase_repairing),
+    UPDATING_INDEXES(R.string.apt_phase_updating_indexes),
+    DOWNLOADING(R.string.apt_phase_downloading),
+    INSTALLING(R.string.apt_phase_installing),
+    VERIFYING(R.string.apt_phase_verifying);
+
+    val label: String get() = AppStrings.get(labelRes)
 }
 
 data class DependencyProgress(val phase: DependencyPhase, val fraction: Double?, val message: String?)
@@ -45,7 +51,7 @@ data class DependencyInstallResult(
 class DependencyInstallException(message: String, val output: String = "") : Exception(message)
 
 /** The install was cancelled before dpkg started changing the system. */
-class DependencyCancelledException : Exception("Cancelled")
+class DependencyCancelledException : Exception(AppStrings.get(R.string.apt_cancelled))
 
 /** The install had to stop at once (e.g. Android's time limit); dpkg may need a repair. */
 class DependencyInterruptedException(message: String) : Exception(message)
@@ -107,7 +113,7 @@ class AptDependencyInstaller(
 
     /** Throws the right exception for a run that was stopped by [abort] or cancel. */
     private fun stopped(r: GuestResult): Nothing {
-        if (abort.isCancelled()) throw DependencyInterruptedException("stopped while running ${r.command.take(2).joinToString(" ")}")
+        if (abort.isCancelled()) throw DependencyInterruptedException(AppStrings.get(R.string.apt_stopped_while_running, r.command.take(2).joinToString(" ")))
         throw DependencyCancelledException()
     }
 
@@ -128,7 +134,7 @@ class AptDependencyInstaller(
         ipv4Only = false
         onProgress(DependencyProgress(DependencyPhase.PREPARING, null, null))
         val prepared = RootfsPreparer.prepare(rootfs)
-        if (prepared.changed.isNotEmpty()) log("Prepared ${prepared.changed.joinToString()}")
+        if (prepared.changed.isNotEmpty()) log(AppStrings.get(R.string.apt_log_prepared, prepared.changed.joinToString()))
         DebianHttps.ensure(rootfs, log)
         checkArchitecture(cancel)
 
@@ -137,7 +143,7 @@ class AptDependencyInstaller(
         val before = DpkgDatabase.read(rootfs)
         val missing = DependencySets.missing(set, before)
         val already = set.packageNames - missing.toSet()
-        if (already.isNotEmpty()) log("Already installed: ${already.joinToString()}")
+        if (already.isNotEmpty()) log(AppStrings.get(R.string.apt_log_already_installed, already.joinToString()))
 
         if (missing.isNotEmpty()) {
             var updated = false
@@ -153,12 +159,12 @@ class AptDependencyInstaller(
             }
             if (unavailable.isNotEmpty()) {
                 throw DependencyInstallException(
-                    "Not available for ${targetArch.dpkgArch} in this distribution: " + unavailable.entries.joinToString { "${it.key} (${it.value})" },
+                    AppStrings.get(R.string.apt_not_available_for_arch, targetArch.dpkgArch, unavailable.entries.joinToString { "${it.key} (${it.value})" }),
                 )
             }
             installPackages(missing, cancel, onProgress, updated)
         } else {
-            log("Nothing to install")
+            log(AppStrings.get(R.string.apt_log_nothing_to_install))
         }
 
         onProgress(DependencyProgress(DependencyPhase.VERIFYING, null, null))
@@ -168,7 +174,7 @@ class AptDependencyInstaller(
         if (!verification.ok) {
             val failed = verification.items.filter { !it.ok }
             throw DependencyInstallException(
-                "Verification failed: " + failed.joinToString("; ") { "${it.name}: ${it.detail}" },
+                AppStrings.get(R.string.apt_verification_failed, failed.joinToString("; ") { "${it.name}: ${it.detail}" }),
                 failed.joinToString("\n") { "${it.name}: ${it.detail}" },
             )
         }
@@ -189,29 +195,29 @@ class AptDependencyInstaller(
     }
 
     private fun checkArchitecture(cancel: CancelSignal) {
-        val r = runChecked(listOf("dpkg", "--print-architecture"), cancel, 60_000, "Could not read the distribution's architecture")
+        val r = runChecked(listOf("dpkg", "--print-architecture"), cancel, 60_000, AppStrings.get(R.string.apt_read_arch_failed))
         val arch = r.stdout.trim()
-        if (arch != targetArch.dpkgArch) throw DependencyInstallException("The distribution's dpkg architecture is '$arch', not ${targetArch.dpkgArch}")
+        if (arch != targetArch.dpkgArch) throw DependencyInstallException(AppStrings.get(R.string.apt_wrong_dpkg_arch, arch, targetArch.dpkgArch))
     }
 
     private fun repairIfInterrupted(cancel: CancelSignal, onProgress: (DependencyProgress) -> Unit) {
         val db = DpkgDatabase.read(rootfs)
         if (db.interrupted.isEmpty() && !DpkgDatabase.hasPendingUpdates(rootfs)) return
-        log("Interrupted packages: ${db.interrupted.joinToString { "${it.name} (${it.state})" }.ifEmpty { "pending dpkg updates" }}")
+        log(AppStrings.get(R.string.apt_log_interrupted_packages, db.interrupted.joinToString { "${it.name} (${it.state})" }.ifEmpty { AppStrings.get(R.string.apt_log_pending_dpkg_updates) }))
         repair(cancel, onProgress)
     }
 
     private fun repair(cancel: CancelSignal, onProgress: (DependencyProgress) -> Unit) {
         onProgress(DependencyProgress(DependencyPhase.REPAIRING, null, "dpkg --configure -a"))
         // Not cancelled half way by the user (it is the repair); only an abort stops it.
-        runChecked(listOf("dpkg", "--force-confdef", "--force-confold", "--configure", "-a"), CancelSignal { false }, 30 * 60_000L, "dpkg --configure -a failed")
+        runChecked(listOf("dpkg", "--force-confdef", "--force-confold", "--configure", "-a"), CancelSignal { false }, 30 * 60_000L, AppStrings.get(R.string.apt_command_failed, "dpkg --configure -a"))
         if (cancel.isCancelled()) throw DependencyCancelledException()
     }
 
     private fun updateIndexes(cancel: CancelSignal, onProgress: (DependencyProgress) -> Unit) {
         onProgress(DependencyProgress(DependencyPhase.UPDATING_INDEXES, null, null))
         val marker = updateMarker(rootfs)
-        if (marker.isFile && !marker.delete()) throw DependencyInstallException("Could not invalidate the package index timestamp")
+        if (marker.isFile && !marker.delete()) throw DependencyInstallException(AppStrings.get(R.string.apt_invalidate_marker_failed))
         // A stale index ("Release file ... is expired", "File has unexpected size", "Hash Sum mismatch") comes
         // from a caching proxy between the phone and the Debian mirror on plain HTTP, not from the clock.
         // First ask caches for a fresh copy; if a proxy ignores that, switch the mirrors to HTTPS, which
@@ -221,7 +227,7 @@ class AptDependencyInstaller(
         var httpsReverted = false
         DebianHttps.ensure(rootfs, log)
         while (true) {
-            if (abort.isCancelled()) throw DependencyInterruptedException("stopped before updating indexes")
+            if (abort.isCancelled()) throw DependencyInterruptedException(AppStrings.get(R.string.apt_stopped_before_update))
             if (cancel.isCancelled()) throw DependencyCancelledException()
             val r = runner.run(aptCommand + UPDATE_OPTIONS + staleRetry + "update", timeoutMillis = 15 * 60_000L, cancel = withAbort(cancel)) { _, line ->
                 logLine(line)
@@ -245,20 +251,20 @@ class AptDependencyInstaller(
                     // the old, expired index. Deleting the local lists forces a full fresh download.
                     val cleared = clearAptLists()
                     staleRetry = NO_CACHE
-                    log("Package index was stale; cleared $cleared cached index files and retrying")
+                    log(AppStrings.get(R.string.apt_log_stale_cleared, cleared))
                 } else if (staleAttempts == 2 && DebianHttps.enable(rootfs, log)) {
                     staleRetry = NO_CACHE + listOf("-o", "Acquire::https::CAInfo=${DebianHttps.BUNDLE_GUEST_PATH}")
-                    log("Still stale; retrying over HTTPS")
+                    log(AppStrings.get(R.string.apt_log_stale_https))
                 } else {
                     // What worked before: accept an expired Release file (signatures are still verified).
                     staleAttempts = 3
                     staleRetry = staleRetry.ifEmpty { NO_CACHE } + listOf("-o", "Acquire::Check-Valid-Until=false")
-                    log("Still stale; retrying without the Valid-Until check")
+                    log(AppStrings.get(R.string.apt_log_stale_valid_until))
                 }
                 continue
             }
-            if (ipv4Only || !AptDiagnostics.ipv6RouteFailed(r)) throw AptDiagnostics.failure("apt-get update failed", r)
-            log("IPv6 route unreachable; retrying once over IPv4")
+            if (ipv4Only || !AptDiagnostics.ipv6RouteFailed(r)) throw AptDiagnostics.failure(AppStrings.get(R.string.apt_command_failed, "apt-get update"), r)
+            log(AppStrings.get(R.string.apt_log_ipv4_retry))
             ipv4Only = true
         }
         marker.parentFile?.mkdirs()
@@ -279,12 +285,12 @@ class AptDependencyInstaller(
     private fun checkCandidates(packages: List<String>, cancel: CancelSignal): Map<String, String> {
         val r = runner.run(listOf("apt-cache", "show", "--no-all-versions") + packages, timeoutMillis = 120_000, cancel = withAbort(cancel))
         if (r.cancelled) stopped(r)
-        if (r.startError != null || r.timedOut) throw DependencyInstallException("apt-cache failed (${r.describe()})", tail(r))
+        if (r.startError != null || r.timedOut) throw DependencyInstallException(AppStrings.get(R.string.apt_cache_failed, r.describe()), tail(r))
         val found = AptOutput.parseShow(r.stdout)
         return packages.mapNotNull { pkg ->
-            val stanza = found[pkg] ?: return@mapNotNull pkg to "no installation candidate"
+            val stanza = found[pkg] ?: return@mapNotNull pkg to AppStrings.get(R.string.apt_no_candidate)
             val arch = stanza["Architecture"]
-            if (arch != targetArch.dpkgArch && arch != "all") pkg to "architecture $arch" else null
+            if (arch != targetArch.dpkgArch && arch != "all") pkg to AppStrings.get(R.string.apt_architecture, arch) else null
         }.toMap()
     }
 
@@ -303,16 +309,16 @@ class AptDependencyInstaller(
             val all = r.stdout + "\n" + r.stderr
             when {
                 !repaired && AptOutput.needsConfigure(all) -> {
-                    log("dpkg reported an interrupted install; repairing and retrying")
+                    log(AppStrings.get(R.string.apt_log_dpkg_interrupted))
                     repair(cancel, onProgress)
                     repaired = true
                 }
                 !updated && AptOutput.needsUpdate(all) -> {
-                    log("Package archives missing; updating indexes and retrying")
+                    log(AppStrings.get(R.string.apt_log_archives_missing))
                     updateIndexes(cancel, onProgress)
                     updated = true
                 }
-                else -> throw AptDiagnostics.failure("apt-get install failed", r)
+                else -> throw AptDiagnostics.failure(AppStrings.get(R.string.apt_command_failed, "apt-get install"), r)
             }
         }
     }
@@ -343,13 +349,13 @@ class AptDependencyInstaller(
         set.packages.forEach { spec ->
             val pkg = db.get(spec.name)
             if (pkg == null || !pkg.installed) {
-                items += VerificationItem(spec.name, false, "not installed (dpkg: ${pkg?.let { "${it.want} ${it.flag} ${it.state}" } ?: "unknown"})")
+                items += VerificationItem(spec.name, false, AppStrings.get(R.string.apt_verify_not_installed, pkg?.let { "${it.want} ${it.flag} ${it.state}" } ?: AppStrings.get(R.string.apt_verify_unknown)))
                 return@forEach
             }
             packages += pkg
             val arch = pkg.architecture
             if (arch != targetArch.dpkgArch && arch != "all") {
-                items += VerificationItem(spec.name, false, "installed for $arch, not ${targetArch.dpkgArch}")
+                items += VerificationItem(spec.name, false, AppStrings.get(R.string.apt_verify_wrong_arch, arch, targetArch.dpkgArch))
                 return@forEach
             }
             val path = spec.providesFileFor(targetArch)
@@ -359,7 +365,7 @@ class AptDependencyInstaller(
             }
             val problem = fileProblem(path)
             items += if (problem == null) {
-                VerificationItem(spec.name, true, "${pkg.version} ($arch), $path present")
+                VerificationItem(spec.name, true, AppStrings.get(R.string.apt_verify_ok_with_file, pkg.version, arch, path))
             } else {
                 VerificationItem(spec.name, false, problem)
             }
@@ -371,10 +377,10 @@ class AptDependencyInstaller(
     /** Null when [path] exists in the guest and, if it is an ELF file, matches [targetArch]. */
     private fun fileProblem(path: String): String? {
         val host = guest.resolve(path)
-        if (host == null || !host.isFile) return "$path is missing"
+        if (host == null || !host.isFile) return AppStrings.get(R.string.apt_file_missing, path)
         if (!ElfReader.isElf(host)) return null
-        val elf = runCatching { ElfReader.read(host) }.getOrNull() ?: return "$path is not a readable ELF file"
-        return if (elf.matches(targetArch)) null else "$path is built for ${elf.machine.label}, not ${targetArch.archLabel}"
+        val elf = runCatching { ElfReader.read(host) }.getOrNull() ?: return AppStrings.get(R.string.apt_file_not_elf, path)
+        return if (elf.matches(targetArch)) null else AppStrings.get(R.string.apt_file_wrong_arch, path, elf.machine.label, targetArch.archLabel)
     }
 
     /** The set-specific proof that the installed files are usable inside the distribution. */
@@ -385,9 +391,9 @@ class AptDependencyInstaller(
             val lines = r.stdout.lines().filter { it.contains("libicuuc.so.$major") }
             listOf(
                 VerificationItem(
-                    "ICU $major loadable",
+                    AppStrings.get(R.string.apt_verify_icu_loadable, major),
                     r.ok && lines.any { targetArch.ldconfigMatches(it) },
-                    if (r.ok) lines.firstOrNull()?.trim() ?: "libicuuc.so.$major is not in the dynamic linker cache" else r.describe(),
+                    if (r.ok) lines.firstOrNull()?.trim() ?: AppStrings.get(R.string.apt_verify_icu_not_cached, "libicuuc.so.$major") else r.describe(),
                 ),
             )
         }
@@ -398,7 +404,7 @@ class AptDependencyInstaller(
                 VerificationItem(
                     "mono --version",
                     r.ok && parsed != null,
-                    parsed?.let { "Mono ${it.version}" + (it.architecture?.let { a -> ", architecture $a" } ?: "") } ?: r.describe(),
+                    parsed?.let { it.architecture?.let { a -> AppStrings.get(R.string.apt_verify_mono_arch, it.version, a) } ?: AppStrings.get(R.string.apt_verify_mono, it.version) } ?: r.describe(),
                 ),
             )
         }

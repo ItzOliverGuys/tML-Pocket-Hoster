@@ -2,6 +2,9 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedStrings
+import com.tml.pockethoster.text.SharedText
+
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.FrpcConfigText
 import com.tml.pockethoster.domain.ServerConfig
@@ -13,7 +16,7 @@ import com.tml.pockethoster.frpc.native.tph_frpc_call_stop
 import com.tml.pockethoster.frpc.native.tph_frpc_call_version
 import com.tml.pockethoster.linux.FrpLogEvent
 import com.tml.pockethoster.linux.FrpLogParser
-import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
+import com.tml.pockethoster.linux.frpRelayDroppedDetail
 import com.tml.pockethoster.linux.isSessionLost
 import kotlin.concurrent.AtomicInt
 import kotlin.concurrent.AtomicReference
@@ -111,7 +114,7 @@ class IosFrpTunnel(private val paths: DarwinPaths) {
                     // the tunnel stays down until the next server start (same as Android).
                     if (generation.value == gen) {
                         stop()
-                        line("Relay: $FRP_RELAY_DROPPED_DETAIL Players on the Public IP were cut off; same Wi-Fi joins still work.", true)
+                        line("Relay: ${frpRelayDroppedDetail()} ${SharedStrings.get(SharedText.IOS_RELAY_CUT_OFF)}", true)
                     }
                     return
                 }
