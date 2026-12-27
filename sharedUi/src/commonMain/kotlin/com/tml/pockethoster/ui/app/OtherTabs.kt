@@ -761,7 +761,7 @@ private fun DetailLine(label: String, value: String) {
     }
 }
 
-/** Settings → Language: English or Русский (applies at once on desktop, after a restart on iOS). */
+/** Settings → Language: one chip per language, in its own name (applies at once on desktop, after a restart on iOS). */
 @Composable
 private fun LanguageSettingsCard() {
     val selected = AppLanguageSettings.selected
@@ -771,16 +771,7 @@ private fun LanguageSettingsCard() {
                 FilterChip(
                     selected = selected == language,
                     onClick = { AppLanguageSettings.select(language) },
-                    label = {
-                        FitText(
-                            stringResource(
-                                when (language) {
-                                    AppLanguage.ENGLISH -> Res.string.language_english
-                                    AppLanguage.RUSSIAN -> Res.string.language_russian
-                                },
-                            ),
-                        )
-                    },
+                    label = { FitText(language.nativeName) },
                 )
             }
         }

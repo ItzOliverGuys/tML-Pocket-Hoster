@@ -11,22 +11,29 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * The app's language (Settings → Language): English or Russian.
+ * The app's language (Settings → Language): one of [supported], the languages that have a
+ * sharedUi composeResources/values[-code]/strings.xml (English and Russian today).
  *
  * Android 13+ keeps the choice as the app's per-app locale ([LocaleManager]); the system applies it
  * to every process (the UI, `:server`, `:workshop`) and recreates the screen. Older versions save it
  * in [PREFS] and [wrap] applies it to the Application and Activity contexts of each process.
- * With nothing chosen, the app follows the device language (Russian devices get Russian).
+ * With nothing chosen, the app follows the device language when the app has it, English otherwise.
  */
 object AppLanguage {
     const val ENGLISH = "en"
-    const val RUSSIAN = "ru"
-    val supported = listOf(ENGLISH, RUSSIAN)
+    /** Generated at build time from the strings.xml folders, English first. */
+    val supported: List<String> = com.tml.pockethoster.ui.SupportedLanguages.tags
 
     private const val PREFS = "app_language"
     private const val KEY = "language"
 
-    private fun normalize(language: String?): String = if (language == RUSSIAN) RUSSIAN else ENGLISH
+    private fun normalize(language: String?): String =
+        language?.takeIf { it in supported }
+            ?: supported.firstOrNull { it.substringBefore('-') == language }
+            ?: ENGLISH
+
+    /** [tag]'s name in that language itself ("English", "Русский"). */
+    fun displayName(tag: String): String = com.tml.pockethoster.ui.languageNativeName(tag)
 
     /** Language saved on Android 12 and older; null follows the device. */
     private fun saved(context: Context): String? =

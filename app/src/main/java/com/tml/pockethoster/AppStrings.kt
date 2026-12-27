@@ -12,8 +12,8 @@ import java.util.Locale
  * `res/values` and can be translated.
  *
  * [PocketHosterApplication] installs the app context at startup. JVM unit tests have no Android
- * resources, so until a context is installed the English values are read straight from this
- * module's `src/main/res/values` files instead.
+ * resources, so until a context is installed the English values are read straight from the one
+ * shared strings file (sharedUi/src/commonMain/composeResources/values/strings.xml) instead.
  */
 object AppStrings {
     @Volatile
@@ -73,7 +73,12 @@ object AppStrings {
             return out
         }
 
-        private fun valuesDir(): File? = listOf("src/main/res/values", "app/src/main/res/values")
+        // The app's strings are generated from sharedUi's strings.xml at build time (see
+        // app/build.gradle.kts); tests run from app/ or from the repository root.
+        private fun valuesDir(): File? = listOf(
+            "../sharedUi/src/commonMain/composeResources/values",
+            "sharedUi/src/commonMain/composeResources/values",
+        )
             .map(::File)
             .firstOrNull { it.isDirectory }
 
@@ -84,10 +89,7 @@ object AppStrings {
         }
 
         private fun load(): Map<String, String> {
-            val dir = listOf("src/main/res/values", "app/src/main/res/values")
-                .map(::File)
-                .firstOrNull { it.isDirectory }
-                ?: return emptyMap()
+            val dir = valuesDir() ?: return emptyMap()
             val entry = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
             val out = HashMap<String, String>()
             dir.listFiles { f -> f.name.endsWith(".xml") }?.forEach { file ->
@@ -98,17 +100,20 @@ object AppStrings {
             return out
         }
 
+        // Compose resource syntax: text as written (' and " are literal), \n, \t, \uXXXX escapes.
         private fun unescape(value: String): String {
-            var text = value.trim()
-            if (text.length >= 2 && text.startsWith("\"") && text.endsWith("\"")) text = text.substring(1, text.length - 1)
+            val text = value
             val sb = StringBuilder()
             var i = 0
             while (i < text.length) {
                 val c = text[i]
                 if (c == '\\' && i + 1 < text.length) {
-                    when (val n = text[i + 1]) {
-                        'n' -> sb.append('\n')
-                        't' -> sb.append('\t')
+                    val n = text[i + 1]
+                    val hex = if (n == 'u' && i + 6 <= text.length) text.substring(i + 2, i + 6).toIntOrNull(16) else null
+                    when {
+                        hex != null -> { sb.append(hex.toChar()); i += 6; continue }
+                        n == 'n' -> sb.append('\n')
+                        n == 't' -> sb.append('\t')
                         else -> sb.append(n)
                     }
                     i += 2

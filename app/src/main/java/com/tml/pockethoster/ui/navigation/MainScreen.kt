@@ -409,7 +409,7 @@ fun MainScreen(
                 if (installs.loaded) missingSetupPrompt = SoftwareSetup.missingMessage(server.software, serverSetup)
             }
             LinuxStartGate.INSTALL_TMODLOADER -> {
-                missingSetupPrompt = context.getString(R.string.tml_missing_title) to context.getString(R.string.tml_missing_body)
+                missingSetupPrompt = context.getString(R.string.tml_missing_title) to context.getString(R.string.app_tml_missing_body)
             }
         }
     }
@@ -866,7 +866,7 @@ fun MainScreen(
                                 when (after) {
                                     AfterCreate.COPY_TMODLOADER, AfterCreate.COPY_TERRARIA -> ServerCopyController.start(context, created)
                                     AfterCreate.TMODLOADER_MISSING -> {
-                                        missingSetupPrompt = context.getString(R.string.tml_missing_title) to context.getString(R.string.tml_missing_body)
+                                        missingSetupPrompt = context.getString(R.string.tml_missing_title) to context.getString(R.string.app_tml_missing_body)
                                     }
                                     AfterCreate.NOTHING -> Unit
                                 }
