@@ -521,6 +521,9 @@ class DesktopAppPlatform(
         }
     }
 
+    override fun isAwgWorld(server: ServerConfig): Boolean =
+        com.tml.pockethoster.desktop.awg.DesktopAwgWorldMarker.isAwgWorld(paths, server)
+
     override fun worldFileExists(server: ServerConfig): Boolean {
         val baseName = TerrariaServerConfigText.worldFileName(server)
         return File(paths.worldsDir(server.id), "$baseName.wld").isFile

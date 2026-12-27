@@ -158,6 +158,9 @@ class AndroidAwgRunner(private val context: Context) {
                 null
             }
 
+            // Terra AWG makes vanilla worlds; remember this one so tModLoader servers can say so.
+            AndroidAwgWorldMarker.record(context, server.id, targetWld)
+
             val elapsed = System.currentTimeMillis() - startMs
             onLogLine("[AWG] Imported ${targetWld.name} (${formatMb(targetWld.length())}) in ${String.format(Locale.US, "%.1fs", elapsed / 1000.0)}.")
             AndroidAwgResult.Success(

@@ -289,6 +289,12 @@ class DesktopAwgModInjector(
             }
 
             val savedPreview = awgService.savePreviewMetadata(server.id, staged)
+            // Mod world generation ran on top of the Terra AWG base, so this world is no longer vanilla-only.
+            if (cleanSelected.isEmpty()) {
+                DesktopAwgWorldMarker.record(paths, server.id, targetWld)
+            } else {
+                DesktopAwgWorldMarker.clear(paths, server.id)
+            }
             val totalElapsed = System.currentTimeMillis() - startMs
             val twldNote = if (targetTwld.isFile) " + ${targetTwld.name} (${DesktopAwgService.formatMb(targetTwld.length())})" else ""
             onLogLine(

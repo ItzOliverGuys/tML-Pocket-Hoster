@@ -202,4 +202,6 @@
     <string name="awg_new_server_profile">New AWG Server Profile</string>
     <string name="awg_server_world_name">Server &amp; World Name</string>
     <string name="awg_server_software">Server Software</string>
+    <string name="awg_tml_vanilla_world_notice">This world was made with Terra AWG, which generates vanilla worlds. Modded content (ores, biomes, structures from mods) won't be generated in it.</string>
+    <string name="awg_tml_vanilla_world_notice_upcoming">Terra AWG generates vanilla worlds. Modded content (ores, biomes, structures from mods) won't be generated in a world it makes for this tModLoader server.</string>
 </resources>
