@@ -1,5 +1,6 @@
 package com.tml.pockethoster.linux
 
+import com.tml.pockethoster.SharedTextAndroid
 import com.tml.pockethoster.domain.PublicIpConfig
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
@@ -14,11 +15,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class FrpLinuxLaunchTest {
+    /** The parser's messages are string resources; JVM tests read their English from res/values. */
+    @Before
+    fun installSharedStrings() {
+        SharedTextAndroid.install()
+    }
+
     @get:Rule
     val tempFolder = TemporaryFolder()
 
