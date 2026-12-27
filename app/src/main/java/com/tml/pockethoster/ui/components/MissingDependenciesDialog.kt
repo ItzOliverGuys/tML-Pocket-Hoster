@@ -186,7 +186,7 @@ private fun MissingDependencyRow(
 private fun reasonText(item: MissingDependency): String = when (item.reason) {
     MissingReason.NOT_INSTALLED -> item.requiredVersion?.let {
         stringResource(R.string.moddeps_reason_not_installed_version, it)
-    } ?: stringResource(R.string.moddeps_reason_not_installed)
+    } ?: stringResource(R.string.deps_not_installed)
     MissingReason.DISABLED -> stringResource(R.string.moddeps_reason_disabled)
     MissingReason.TOO_OLD -> stringResource(
         R.string.moddeps_reason_too_old,

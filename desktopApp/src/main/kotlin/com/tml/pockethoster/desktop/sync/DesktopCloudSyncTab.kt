@@ -213,7 +213,7 @@ fun DesktopCloudSyncTab(
                                 lastSyncedAtMillis = System.currentTimeMillis(),
                             ),
                         )
-                        if (dl.notModified) getString(Res.string.dsync_already_up_to_date_with_rev, group.name.toString(), dl.revision.toString())
+                        if (dl.notModified) getString(Res.string.shared_dsync_already_up_to_date, group.name.toString(), dl.revision.toString())
                         else getString(Res.string.dsync_pulled_rev_world_mods_from_into, dl.revision.toString(), group.name.toString(), server.name.toString())
                     } finally {
                         tmpZip.delete()
@@ -246,7 +246,7 @@ fun DesktopCloudSyncTab(
                             modConfigsDir = paths.modConfigsDir(server.id),
                             worldFileName = TerrariaServerConfigText.worldFileName(server),
                             outputZip = tmpZip,
-                        ) ?: throw IllegalStateException(getString(Res.string.dsync_no_world_file_found_yet_for, server.name.toString()))
+                        ) ?: throw IllegalStateException(getString(Res.string.shared_dsync_no_world, server.name.toString()))
                         val claim = api.claimHost(group.id, address = null)
                         try {
                             val upload = api.uploadWorld(
@@ -796,7 +796,7 @@ fun DesktopCloudSyncTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 
@@ -838,7 +838,7 @@ fun DesktopCloudSyncTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 

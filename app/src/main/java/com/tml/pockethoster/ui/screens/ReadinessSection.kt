@@ -122,23 +122,23 @@ internal fun ReadinessSection(server: ServerConfig, onOpenInstallations: (() -> 
                 CompatStatusChip(r.compatStatus)
             }
             Text(r.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ReadinessRow(stringResource(R.string.readiness_software), r.software)
-            ReadinessRow(stringResource(R.string.readiness_distro), r.distro ?: stringResource(R.string.readiness_none))
+            ReadinessRow(stringResource(R.string.review_software), r.software)
+            ReadinessRow(stringResource(R.string.recommendation_linux), r.distro ?: stringResource(R.string.readiness_none))
             ReadinessRow(stringResource(R.string.readiness_cpu), r.cpuArchitecture)
-            ReadinessRow(stringResource(R.string.readiness_runtime), listOfNotNull(r.requiredRuntime, r.detectedRuntime?.let { stringResource(R.string.ready_detected, it) }).joinToString(" · "))
+            ReadinessRow(stringResource(R.string.recommendation_runtime), listOfNotNull(r.requiredRuntime, r.detectedRuntime?.let { stringResource(R.string.ready_detected, it) }).joinToString(" · "))
             if (r.requiredPackages.isNotEmpty()) {
                 ReadinessRow(
-                    stringResource(R.string.readiness_packages),
+                    stringResource(R.string.deps_packages),
                     if (r.missingPackages.isEmpty()) {
                         stringResource(R.string.readiness_packages_all, r.requiredPackages.size)
                     } else {
-                        stringResource(R.string.readiness_packages_missing, r.missingPackages.joinToString())
+                        stringResource(R.string.deps_missing, r.missingPackages.joinToString())
                     },
                 )
             }
             r.nativeSummary?.let { ReadinessRow(stringResource(R.string.readiness_natives), it) }
             ReadinessRow(
-                stringResource(R.string.readiness_last_verified),
+                stringResource(R.string.deps_verified_at),
                 r.lastVerifiedAtMillis?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: stringResource(R.string.readiness_never),
             )
             if (r.blockers.isNotEmpty()) {

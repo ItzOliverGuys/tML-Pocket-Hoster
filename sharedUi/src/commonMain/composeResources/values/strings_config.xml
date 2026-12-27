@@ -2,15 +2,11 @@
 <resources>
 
     <!-- ServerConfigParameters.kt (shared) -->
-    <string name="cfgcat_world_label">World</string>
     <string name="cfgcat_world_info">Extra world options. The world's name, size, difficulty and seed are set in World settings, and the app writes them for you.</string>
-    <string name="cfgcat_server_label">Server</string>
     <string name="cfgcat_server_info">General server options. Max players, port, password and message of the day are set in General settings.</string>
-    <string name="cfgcat_network_label">Network</string>
     <string name="cfgcat_network_info">How the server talks to players. The port and UPnP are managed by the app (UPnP is always off; use Public IP for joins from outside your Wi-Fi).</string>
     <string name="cfgcat_security_label">Security</string>
     <string name="cfgcat_security_info">Cheat checks and bans. "secure" is the same setting as the Anti-cheat switch: Terraria turns it on by default, this app keeps it off because heavy mods trip its "Projectile spam" kick.</string>
-    <string name="cfgcat_performance_label">Performance</string>
     <string name="cfgcat_performance_info">How hard the server works. Lower process priority keeps the phone responsive; slow liquids saves CPU on worlds with a lot of flowing water and lava.</string>
     <string name="cfgcat_journey_label">Journey Mode</string>
     <string name="cfgcat_journey_info">Who may use each Journey power. Only used by Journey worlds: 0 = locked for everyone, 1 = host only, 2 = every player.</string>
@@ -20,7 +16,6 @@
     <string name="cfgp_language_desc">Language of the server's console and the messages it sends to players.</string>
     <string name="cfgp_npcstream_label">NPC stream rate</string>
     <string name="cfgp_npcstream_desc">How often NPC updates are sent to players. Lower values cut enemy skipping but use more bandwidth; 0 turns streaming off.</string>
-    <string name="cfgp_secure_label">Anti-cheat</string>
     <string name="cfgp_secure_desc">Terraria's built-in cheat checks. Same as the Anti-cheat switch; can kick players for "Projectile spam" with heavy mods.</string>
     <string name="cfgp_banlist_label">Ban list file</string>
     <string name="cfgp_banlist_desc">File the server reads and writes banned players to, relative to the server folder.</string>
@@ -61,7 +56,6 @@
     <string name="cfgopt_priority_0">Realtime</string>
     <string name="cfgopt_priority_1">High</string>
     <string name="cfgopt_priority_2">Above normal</string>
-    <string name="cfgopt_priority_3">Normal</string>
     <string name="cfgopt_priority_4">Below normal</string>
     <string name="cfgopt_priority_5">Idle</string>
     <string name="cfgopt_journey_0">Locked</string>

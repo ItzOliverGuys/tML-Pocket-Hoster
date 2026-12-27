@@ -399,7 +399,7 @@ fun DesktopAwgTab(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text(stringResource(Res.string.awg_installed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(Res.string.installations_detail_installed_at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 }
                             } else {
                                 OutlinedButton(
@@ -433,7 +433,7 @@ fun DesktopAwgTab(
                                 ) {
                                     Icon(Icons.Outlined.Download, null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(5.dp))
-                                    Text(stringResource(Res.string.awg_install_track, effectiveTrack.tag), style = MaterialTheme.typography.labelMedium)
+                                    Text(stringResource(Res.string.recommendation_install, effectiveTrack.tag), style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }

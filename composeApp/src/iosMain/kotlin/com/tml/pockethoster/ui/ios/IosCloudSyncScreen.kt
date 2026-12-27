@@ -803,7 +803,7 @@ fun IosCloudSyncScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { linkTargetGroup = null }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 
@@ -865,7 +865,7 @@ fun IosCloudSyncScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { membersGroup = null }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 

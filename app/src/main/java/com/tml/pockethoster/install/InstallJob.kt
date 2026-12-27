@@ -7,19 +7,19 @@ import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.R
 
 enum class JobPhase(@StringRes private val labelRes: Int, val active: Boolean, val finished: Boolean) {
-    QUEUED(R.string.job_phase_queued, true, false),
+    QUEUED(R.string.create_queued_2, true, false),
     /** Dependency jobs: preparing the Linux environment for apt. */
-    PREPARING(R.string.job_phase_preparing, true, false),
+    PREPARING(R.string.apt_phase_preparing, true, false),
     /** Dependency jobs: apt-get update. */
-    UPDATING_INDEXES(R.string.job_phase_updating_indexes, true, false),
+    UPDATING_INDEXES(R.string.apt_phase_updating_indexes, true, false),
     DOWNLOADING(R.string.job_phase_downloading, true, false),
-    VERIFYING(R.string.job_phase_verifying, true, false),
+    VERIFYING(R.string.apt_phase_verifying, true, false),
     EXTRACTING(R.string.job_phase_extracting, true, false),
-    INSTALLING(R.string.job_phase_installing, true, false),
+    INSTALLING(R.string.create_installing, true, false),
     PAUSED(R.string.job_phase_paused, false, false),
-    COMPLETED(R.string.job_phase_completed, false, true),
+    COMPLETED(R.string.installations_detail_installed_at, false, true),
     FAILED(R.string.job_phase_failed, false, true),
-    CANCELLED(R.string.job_phase_cancelled, false, true);
+    CANCELLED(R.string.apt_cancelled, false, true);
 
     val label: String get() = AppStrings.get(labelRes)
 }
@@ -81,7 +81,7 @@ data class InstallJob(
 
     /** The phase in words; dependency downloads are package downloads. */
     val phaseLabel: String
-        get() = if (isDependency && phase == JobPhase.DOWNLOADING) AppStrings.get(R.string.job_phase_downloading_packages) else phase.label
+        get() = if (isDependency && phase == JobPhase.DOWNLOADING) AppStrings.get(R.string.apt_phase_downloading) else phase.label
 
     val downloadFraction: Double?
         get() {

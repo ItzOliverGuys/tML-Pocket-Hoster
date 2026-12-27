@@ -641,7 +641,7 @@ fun DesktopModsTab(
                                     FilterChip(
                                         selected = activeFilter == f,
                                         onClick = { activeFilter = f },
-                                        label = { FitText(stringResource(Res.string.dmods_filter_count, stringResource(f.label), count)) },
+                                        label = { FitText(stringResource(Res.string.cfgval_option, stringResource(f.label), count)) },
                                     )
                                 }
                             }
@@ -838,7 +838,7 @@ fun DesktopModsTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAllConfigsDialog = false }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { showAllConfigsDialog = false }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 
@@ -912,7 +912,7 @@ fun DesktopModsTab(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showPacksDialog = false }) { Text(stringResource(Res.string.files_close)) } },
+            confirmButton = { TextButton(onClick = { showPacksDialog = false }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 
@@ -1126,7 +1126,7 @@ private fun DesktopModDetailDialog(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.oss_close)) } },
     )
 }
 
@@ -1142,7 +1142,7 @@ private fun DesktopWorkshopBrowser(
     onInstalled: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val strEconsoleDownloading = stringResource(Res.string.econsole_downloading)
+    val strEconsoleDownloading = stringResource(Res.string.awg_downloading_file)
     val strDmodsDependencyProgress = stringResource(Res.string.dmods_dependency_progress)
     val strDmodsInstallingModS = stringResource(Res.string.dmods_installing_mod_s)
     val wide = LocalIsWideLayout.current
@@ -1403,7 +1403,7 @@ private fun DesktopWorkshopBrowser(
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = { inspectingItem = null }) { Text(stringResource(Res.string.files_close)) } },
+            dismissButton = { TextButton(onClick = { inspectingItem = null }) { Text(stringResource(Res.string.oss_close)) } },
         )
     }
 

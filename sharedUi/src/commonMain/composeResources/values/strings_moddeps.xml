@@ -5,7 +5,6 @@
     <string name="moddeps_title">Missing mod dependencies</string>
     <string name="moddeps_body">Some enabled mods on %1$s need other mods that will not be loaded. tModLoader may refuse to load them.</string>
     <string name="moddeps_row">%1$s → %2$s</string>
-    <string name="moddeps_reason_not_installed">Not installed</string>
     <string name="moddeps_reason_not_installed_version">Not installed (needs %1$s or newer)</string>
     <string name="moddeps_reason_disabled">Installed but disabled</string>
     <string name="moddeps_reason_too_old">Too old: %1$s installed, needs %2$s or newer</string>

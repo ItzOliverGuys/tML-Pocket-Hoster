@@ -869,7 +869,7 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
             return
         }
         updateDownloadProgress = 0L to update.sizeBytes
-        setUpdateStatus(Res.string.app_update_downloading, update.assetName)
+        setUpdateStatus(Res.string.awg_downloading_file, update.assetName)
         platform.downloadAndApplyUpdate(
             update = update,
             onProgress = { done, total ->

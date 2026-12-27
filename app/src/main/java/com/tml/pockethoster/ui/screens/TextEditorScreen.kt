@@ -493,7 +493,7 @@ internal fun TextEditorScreen(
             text = { Text(stringResource(R.string.editor_unsaved_message, fileName)) },
             confirmButton = {
                 TextButton(onClick = { save() }, enabled = !saving) {
-                    Text(stringResource(if (saving) R.string.editor_saving else R.string.editor_save))
+                    Text(stringResource(if (saving) R.string.saving_changes else R.string.editor_save))
                 }
             },
             dismissButton = {
@@ -673,7 +673,7 @@ private fun FileTopBar(
         IconButton(onClick = onBack, enabled = !saving) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.editor_close),
+                contentDescription = stringResource(R.string.back),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -738,7 +738,7 @@ private fun FileTopBar(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.editor_edit))
+                Text(stringResource(R.string.edit))
             }
         }
     }
@@ -846,7 +846,7 @@ private fun SearchBar(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         IconButton(onClick = onClear) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.editor_search_clear))
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.files_search_clear))
                         }
                     }
                 }

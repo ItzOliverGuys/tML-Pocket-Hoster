@@ -508,7 +508,7 @@ private fun LineCard(
                     }
                 }
                 if (onSelfTest != null && line.job?.phase?.active != true) {
-                    OutlinedButton(onClick = onSelfTest) { Text(stringResource(R.string.selftest_action)) }
+                    OutlinedButton(onClick = onSelfTest) { Text(stringResource(R.string.selftest_run)) }
                 }
                 TextButton(onClick = onDetails) { Text(stringResource(R.string.installations_details)) }
             }
@@ -518,12 +518,12 @@ private fun LineCard(
 
 @Composable
 private fun actionLabel(action: LineAction, line: InstallationLine): String = when (action) {
-    LineAction.INSTALL -> stringResource(R.string.installations_install_version, line.latest?.version.orEmpty())
+    LineAction.INSTALL -> stringResource(R.string.recommendation_install, line.latest?.version.orEmpty())
     LineAction.UPDATE -> stringResource(R.string.installations_update_to, line.latest?.version.orEmpty())
     LineAction.PAUSE -> stringResource(R.string.installations_pause)
     LineAction.RESUME -> stringResource(R.string.installations_resume)
     LineAction.CANCEL -> stringResource(R.string.cancel)
-    LineAction.RETRY -> stringResource(R.string.installations_retry)
+    LineAction.RETRY -> stringResource(R.string.linux_setup_retry)
 }
 
 @Composable
@@ -581,9 +581,9 @@ private fun DetailsSheet(
         line.installed.forEach { installed ->
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             Text(stringResource(R.string.installations_installed_header, installed.version), style = MaterialTheme.typography.titleSmall)
-            KeyValue(stringResource(R.string.installations_detail_location), layout?.locationLabel(installed.component, installed.version) ?: installed.relativePath)
-            KeyValue(stringResource(R.string.installations_detail_size), Bytes.format(installed.sizeBytes))
-            KeyValue(stringResource(R.string.installations_detail_arch), installed.architecture)
+            KeyValue(stringResource(R.string.files_details_location), layout?.locationLabel(installed.component, installed.version) ?: installed.relativePath)
+            KeyValue(stringResource(R.string.files_details_size), Bytes.format(installed.sizeBytes))
+            KeyValue(stringResource(R.string.recommendation_architecture), installed.architecture)
             KeyValue(stringResource(R.string.installations_detail_installed_at), DateFormat.getDateTimeInstance().format(Date(installed.installedAtMillis)))
             KeyValue(
                 stringResource(R.string.installations_detail_integrity),
@@ -658,7 +658,7 @@ private fun DetailsSheet(
             if (compatibility.installable) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(onClick = { onInstall(choice) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.installations_install_version, choice.version))
+                    Text(stringResource(R.string.recommendation_install, choice.version))
                 }
             }
         }
@@ -759,7 +759,7 @@ private fun QuickSetupCard(setup: QuickSetup, onSetUp: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     !progress.allInstalled -> Button(onClick = onSetUp, enabled = progress.broken == null || progress.retryable) {
-                        Text(if (issue == null) stringResource(R.string.inst_set_up) else stringResource(R.string.installations_retry))
+                        Text(if (issue == null) stringResource(R.string.inst_set_up) else stringResource(R.string.linux_setup_retry))
                     }
                     else -> Icon(
                         imageVector = Icons.Outlined.CheckCircle,

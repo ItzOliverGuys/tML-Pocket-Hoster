@@ -30,11 +30,11 @@ object SharedTextAndroid {
         SharedText.SYNC_SERVER_ERROR -> R.string.shared_sync_server_error
         SharedText.SYNC_WORLD_SHA_FAILED -> R.string.shared_sync_world_sha_failed
         SharedText.SYNC_BACKUP_EXPIRING -> R.string.shared_sync_backup_expiring
-        SharedText.SYNC_DEFAULT_GROUP_NAME -> R.string.shared_sync_default_group_name
+        SharedText.SYNC_DEFAULT_GROUP_NAME -> R.string.sync_default_server_name
         SharedText.DSYNC_COULD_NOT_WRITE -> R.string.shared_dsync_could_not_write
         SharedText.DSYNC_NOT_SIGNED_IN -> R.string.shared_dsync_not_signed_in
         SharedText.DSYNC_CLAIMING -> R.string.shared_dsync_claiming
-        SharedText.DSYNC_ANOTHER_MEMBER -> R.string.shared_dsync_another_member
+        SharedText.DSYNC_ANOTHER_MEMBER -> R.string.sync_another_member
         SharedText.DSYNC_ALREADY_HOSTING_JOIN -> R.string.shared_dsync_already_hosting_join
         SharedText.DSYNC_ALREADY_HOSTING -> R.string.shared_dsync_already_hosting
         SharedText.DSYNC_LEASE_WARNING -> R.string.shared_dsync_lease_warning
@@ -61,14 +61,14 @@ object SharedTextAndroid {
         SharedText.DENG_ONLY_VANILLA -> R.string.shared_deng_only_vanilla
         SharedText.DENG_NOT_SERVED -> R.string.shared_deng_not_served
         SharedText.DENG_INSTALLED_TERRARIA -> R.string.shared_deng_installed_terraria
-        SharedText.DENG_DOWNLOAD_FAILED -> R.string.shared_deng_download_failed
+        SharedText.DENG_DOWNLOAD_FAILED -> R.string.cloud_download_failed
         SharedText.DENG_ALREADY_RUNNING -> R.string.shared_deng_already_running
         SharedText.DENG_CHOOSE_VERSION -> R.string.shared_deng_choose_version
         SharedText.DENG_INSTALL_TML_FIRST -> R.string.shared_deng_install_tml_first
         SharedText.DENG_INSTALL_TERRARIA_FIRST -> R.string.shared_deng_install_terraria_first
         SharedText.DENG_NO_WORLDS_FOLDER -> R.string.shared_deng_no_worlds_folder
         SharedText.DENG_NO_WRITE_CONFIG -> R.string.shared_deng_no_write_config
-        SharedText.DENG_STARTING -> R.string.shared_deng_starting
+        SharedText.DENG_STARTING -> R.string.status_starting
         SharedText.DENG_SYNC_PREVENTED -> R.string.shared_deng_sync_prevented
         SharedText.DENG_STOPPED -> R.string.shared_deng_stopped
         SharedText.DENG_ENDED_EXIT -> R.string.shared_deng_ended_exit
@@ -78,7 +78,7 @@ object SharedTextAndroid {
         SharedText.DENG_STOPPED_TML -> R.string.shared_deng_stopped_tml
         SharedText.DENG_TYPE_COMMAND -> R.string.shared_deng_type_command
         SharedText.DENG_SENT -> R.string.shared_deng_sent
-        SharedText.DENG_RUNNING -> R.string.shared_deng_running
+        SharedText.DENG_RUNNING -> R.string.status_running
         SharedText.DENG_TML_RESTART_NEEDED -> R.string.shared_deng_tml_restart_needed
         SharedText.DENG_NO_AOT_IMAGE -> R.string.shared_deng_no_aot_image
         SharedText.DENG_TML_NOT_SUPPORTED -> R.string.shared_deng_tml_not_supported

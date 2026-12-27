@@ -560,7 +560,7 @@ internal fun InstallCard(state: AppState, version: String) {
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = progress?.file?.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.econsole_downloading, it) } ?: if (inProgress) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.econsole_download_once_and_reuse_across_all),
+                        text = progress?.file?.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.awg_downloading_file, it) } ?: if (inProgress) stringResource(Res.string.econsole_downloading_2) else stringResource(Res.string.econsole_download_once_and_reuse_across_all),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -287,7 +287,7 @@ private fun NoServersHint(motion: Boolean, onCreate: () -> Unit) {
         Button(onClick = onCreate, shape = RoundedCornerShape(13.dp), modifier = Modifier.height(48.dp)) {
             Icon(Icons.Filled.Add, null)
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.action_create_first_server))
+            Text(stringResource(R.string.create_server))
         }
     }
 }

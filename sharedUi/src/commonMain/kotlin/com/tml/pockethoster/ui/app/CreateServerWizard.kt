@@ -288,14 +288,14 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         if (currentKey != null) WizardInstallStatus(state, currentKey, startedKeys)
                     }
                     1 -> if (isTml) {
-                        StepHeading(Res.string.step_version_title, stringResource(Res.string.wizard_tmodloader_servers_use_the_tmodloader_release))
+                        StepHeading(Res.string.review_version, stringResource(Res.string.wizard_tmodloader_servers_use_the_tmodloader_release))
                         if (currentKey != null) WizardInstallStatus(state, currentKey, startedKeys)
                         NoteCard(
                             Icons.Outlined.Extension,
                             stringResource(Res.string.wizard_tmodloader_installs_in_the_background_once, platform.displayName),
                         )
                     } else {
-                        StepHeading(Res.string.step_version_title, stringResource(Res.string.step_version_description, stringResource(Res.string.card_software_terraria)))
+                        StepHeading(Res.string.review_version, stringResource(Res.string.step_version_description, stringResource(Res.string.card_software_terraria)))
                         // The same selectable cards as Android's Version step (no 48 dp radio rows):
                         // explicit text colors, compact 14 dp padding, and a check on the chosen one.
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -364,7 +364,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         ReviewRow(stringResource(Res.string.difficulty_label), stringResource(difficulty.label()))
                         ReviewRow(stringResource(Res.string.max_players_label), maxPlayers)
                         ReviewRow(stringResource(Res.string.port_label), port)
-                        if (publicIp) ReviewRow(stringResource(Res.string.public_ip_details_label), "${FreeFrpRelay.HOST}:$port")
+                        if (publicIp) ReviewRow(stringResource(Res.string.dashboard_public), "${FreeFrpRelay.HOST}:$port")
                     }
                 }
                 issues.forEach { Text(issueMessage(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -493,7 +493,7 @@ private fun WizardInstallStatus(state: AppState, key: String, startedKeys: Set<S
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OutlinedButton(onClick = { state.ensureInstalled(key) }) { Text(if (error != null) stringResource(Res.string.installations_retry) else stringResource(Res.string.recommendation_install_confirm)) }
+                    OutlinedButton(onClick = { state.ensureInstalled(key) }) { Text(if (error != null) stringResource(Res.string.linux_setup_retry) else stringResource(Res.string.recommendation_install_confirm)) }
                 }
             }
         }

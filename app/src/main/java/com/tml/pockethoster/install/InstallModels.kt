@@ -8,8 +8,8 @@ import com.tml.pockethoster.R
 enum class ComponentCategory(@StringRes private val titleRes: Int) {
     LINUX_DISTRIBUTION(R.string.component_category_linux_distribution),
     DOTNET_RUNTIME(R.string.component_category_dotnet_runtime),
-    TERRARIA(R.string.component_category_terraria),
-    TMODLOADER(R.string.component_category_tmodloader),
+    TERRARIA(R.string.card_software_terraria),
+    TMODLOADER(R.string.card_software_tml),
     NETWORKING(R.string.component_category_networking);
 
     val title: String get() = AppStrings.get(titleRes)

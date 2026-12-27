@@ -6,7 +6,6 @@
     <string name="apt_phase_repairing">Repairing an interrupted install</string>
     <string name="apt_phase_updating_indexes">Updating indexes</string>
     <string name="apt_phase_downloading">Downloading packages</string>
-    <string name="apt_phase_installing">Installing</string>
     <string name="apt_phase_verifying">Verifying</string>
     <string name="apt_cancelled">Cancelled</string>
     <string name="apt_stopped_while_running">stopped while running %1$s</string>
@@ -40,7 +39,6 @@
     <string name="apt_file_wrong_arch">%1$s is built for %2$s, not %3$s</string>
     <string name="apt_verify_icu_loadable">ICU %1$s loadable</string>
     <string name="apt_verify_icu_not_cached">%1$s is not in the dynamic linker cache</string>
-    <string name="apt_verify_mono">Mono %1$s</string>
     <string name="apt_verify_mono_arch">Mono %1$s, architecture %2$s</string>
 
     <!-- AptDiagnostics.kt -->

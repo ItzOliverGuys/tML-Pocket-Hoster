@@ -138,7 +138,7 @@ fun RunProgressLine(state: ServerRunState, modifier: Modifier = Modifier) {
         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = stringResource(if (state == ServerRunState.STOPPING) Res.string.server_stopping_line else Res.string.server_starting_line),
+            text = stringResource(if (state == ServerRunState.STOPPING) Res.string.status_stopping else Res.string.server_starting_line),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

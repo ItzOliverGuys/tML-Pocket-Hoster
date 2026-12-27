@@ -303,7 +303,7 @@ fun ConsoleScreen(
                     IconButton(onClick = { onOpenMods(server) }, modifier = Modifier.size(38.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.Extension,
-                            contentDescription = stringResource(R.string.action_mods),
+                            contentDescription = stringResource(R.string.nav_mods),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp),
                         )
@@ -360,7 +360,7 @@ fun ConsoleScreen(
                         onDismissRequest = { showOverflowMenu = false },
                     ) {
                         DropdownMenuItem(
-                            text = { FitText(stringResource(R.string.console_copy)) },
+                            text = { FitText(stringResource(R.string.files_copy)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             enabled = displayLines.isNotEmpty(),
                             onClick = {
@@ -931,7 +931,7 @@ fun ConsoleScreen(
                         showTunnelErrorDialog = false
                     },
                 ) {
-                    Text(stringResource(R.string.files_action_copy))
+                    Text(stringResource(R.string.files_copy))
                 }
             },
         )

@@ -152,7 +152,7 @@ class DesktopEngine(
 
     override fun stop(): EngineResult {
         if (!running.get()) {
-            return EngineResult.Failed(resString(Res.string.engine_no_server_running))
+            return EngineResult.Failed(resString(Res.string.shared_deng_no_server))
         }
         stopRequested.set(true)
         val cur = _state.value
@@ -180,7 +180,7 @@ class DesktopEngine(
 
     override fun forceStop(): EngineResult {
         if (!running.get()) {
-            return EngineResult.Failed(resString(Res.string.engine_no_server_running))
+            return EngineResult.Failed(resString(Res.string.shared_deng_no_server))
         }
         forceStopped.set(true)
         stopRequested.set(true)

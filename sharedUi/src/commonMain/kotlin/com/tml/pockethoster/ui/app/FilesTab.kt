@@ -119,7 +119,7 @@ internal fun FilesTab(state: AppState) {
         ) {
             item {
                 PixelToolHeading(
-                    title = stringResource(Res.string.files_title),
+                    title = stringResource(Res.string.nav_files),
                     icon = Res.drawable.pixel_files,
                     detail = stringResource(Res.string.files_subtitle),
                 )
@@ -247,7 +247,7 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
         NameDialog(
             title = stringResource(Res.string.ftab_rename, entry.name.toString()),
             initial = entry.name,
-            confirm = stringResource(Res.string.files_action_rename),
+            confirm = stringResource(Res.string.files_rename_title),
             onDismiss = { renameTarget = null },
             onConfirm = { newName ->
                 renameTarget = null
@@ -537,12 +537,12 @@ private fun FileRow(
                 }
                 if (canExport && !entry.isDirectory) {
                     IconButton(onClick = onExport) {
-                        Icon(Icons.Outlined.Download, contentDescription = stringResource(Res.string.files_action_export), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Download, contentDescription = stringResource(Res.string.files_export_title), modifier = Modifier.size(18.dp))
                     }
                 }
                 if (ops) {
                     IconButton(onClick = onRename) {
-                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(Res.string.files_action_rename), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(Res.string.files_rename_title), modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Outlined.Delete, contentDescription = stringResource(Res.string.files_action_delete), modifier = Modifier.size(18.dp), tint = DangerRed)

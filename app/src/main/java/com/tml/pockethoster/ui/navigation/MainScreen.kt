@@ -615,7 +615,7 @@ fun MainScreen(
                 Button(onClick = {
                     missingSetupPrompt = null
                     showInstallations = true
-                }) { Text(stringResource(R.string.tml_missing_open)) }
+                }) { Text(stringResource(R.string.create_open_installations)) }
             },
             dismissButton = {
                 TextButton(onClick = { missingSetupPrompt = null }) { Text(stringResource(R.string.cancel)) }

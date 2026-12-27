@@ -25,16 +25,16 @@ object SharedTextResources {
         SharedText.FRP_DNS -> Res.string.shared_frp_dns
         SharedText.FRP_UNREACHABLE -> Res.string.shared_frp_unreachable
         SharedText.IOS_RELAY_CUT_OFF -> Res.string.shared_ios_relay_cut_off
-        SharedText.SYNC_NOT_SIGNED_IN -> Res.string.shared_sync_not_signed_in
+        SharedText.SYNC_NOT_SIGNED_IN -> Res.string.sync_not_signed_in
         SharedText.SYNC_SESSION_EXPIRED -> Res.string.shared_sync_session_expired
-        SharedText.SYNC_SERVER_ERROR -> Res.string.shared_sync_server_error
+        SharedText.SYNC_SERVER_ERROR -> Res.string.sync_server_error_http
         SharedText.SYNC_WORLD_SHA_FAILED -> Res.string.shared_sync_world_sha_failed
-        SharedText.SYNC_BACKUP_EXPIRING -> Res.string.shared_sync_backup_expiring
+        SharedText.SYNC_BACKUP_EXPIRING -> Res.string.sync_backup_expiring_soon
         SharedText.SYNC_DEFAULT_GROUP_NAME -> Res.string.shared_sync_default_group_name
         SharedText.DSYNC_COULD_NOT_WRITE -> Res.string.shared_dsync_could_not_write
         SharedText.DSYNC_NOT_SIGNED_IN -> Res.string.shared_dsync_not_signed_in
         SharedText.DSYNC_CLAIMING -> Res.string.shared_dsync_claiming
-        SharedText.DSYNC_ANOTHER_MEMBER -> Res.string.shared_dsync_another_member
+        SharedText.DSYNC_ANOTHER_MEMBER -> Res.string.sync_another_member
         SharedText.DSYNC_ALREADY_HOSTING_JOIN -> Res.string.shared_dsync_already_hosting_join
         SharedText.DSYNC_ALREADY_HOSTING -> Res.string.shared_dsync_already_hosting
         SharedText.DSYNC_LEASE_WARNING -> Res.string.shared_dsync_lease_warning
@@ -68,17 +68,17 @@ object SharedTextResources {
         SharedText.DENG_INSTALL_TERRARIA_FIRST -> Res.string.shared_deng_install_terraria_first
         SharedText.DENG_NO_WORLDS_FOLDER -> Res.string.shared_deng_no_worlds_folder
         SharedText.DENG_NO_WRITE_CONFIG -> Res.string.shared_deng_no_write_config
-        SharedText.DENG_STARTING -> Res.string.shared_deng_starting
+        SharedText.DENG_STARTING -> Res.string.status_starting
         SharedText.DENG_SYNC_PREVENTED -> Res.string.shared_deng_sync_prevented
-        SharedText.DENG_STOPPED -> Res.string.shared_deng_stopped
+        SharedText.DENG_STOPPED -> Res.string.econsole_stopped
         SharedText.DENG_ENDED_EXIT -> Res.string.shared_deng_ended_exit
         SharedText.DENG_STARTING_SERVER -> Res.string.shared_deng_starting_server
         SharedText.DENG_SAVING_STOPPING -> Res.string.shared_deng_saving_stopping
-        SharedText.DENG_STOPPING -> Res.string.shared_deng_stopping
+        SharedText.DENG_STOPPING -> Res.string.run_state_stopping
         SharedText.DENG_STOPPED_TML -> Res.string.shared_deng_stopped_tml
         SharedText.DENG_TYPE_COMMAND -> Res.string.shared_deng_type_command
-        SharedText.DENG_SENT -> Res.string.shared_deng_sent
-        SharedText.DENG_RUNNING -> Res.string.shared_deng_running
+        SharedText.DENG_SENT -> Res.string.engine_sent
+        SharedText.DENG_RUNNING -> Res.string.status_running
         SharedText.DENG_TML_RESTART_NEEDED -> Res.string.shared_deng_tml_restart_needed
         SharedText.DENG_NO_AOT_IMAGE -> Res.string.shared_deng_no_aot_image
         SharedText.DENG_TML_NOT_SUPPORTED -> Res.string.shared_deng_tml_not_supported

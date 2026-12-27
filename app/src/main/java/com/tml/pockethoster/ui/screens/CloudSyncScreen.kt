@@ -2217,7 +2217,7 @@ private fun FriendsAccessDialog(
                             Text(group.inviteCode, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = onCopyInvite) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.files_action_copy))
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.files_copy))
                         }
                         IconButton(onClick = onShareInvite) {
                             Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.editor_share))

@@ -59,11 +59,11 @@ object CompatibilityChecker {
 }
 
 enum class LineStatus(@StringRes private val labelRes: Int) {
-    INSTALLED(R.string.line_status_installed),
-    NOT_INSTALLED(R.string.line_status_not_installed),
+    INSTALLED(R.string.installations_detail_installed_at),
+    NOT_INSTALLED(R.string.deps_not_installed),
     UPDATE_AVAILABLE(R.string.line_status_update_available),
-    IN_PROGRESS(R.string.line_status_in_progress),
-    PAUSED(R.string.line_status_paused),
+    IN_PROGRESS(R.string.create_installing),
+    PAUSED(R.string.job_phase_paused),
     FAILED(R.string.line_status_failed),
     NOT_COMPATIBLE(R.string.line_status_not_compatible),
     UNKNOWN(R.string.line_status_unknown);
@@ -225,7 +225,7 @@ object InstallationsOverview {
         val statusText = when (status) {
             LineStatus.IN_PROGRESS -> job!!.phase.label + (job.downloadFraction?.takeIf { job.phase == JobPhase.DOWNLOADING }?.let { " · ${(it * 100).toInt()}%" } ?: "")
             LineStatus.NOT_COMPATIBLE -> when {
-                !device.isSupportedArm -> AppStrings.get(R.string.instov_not_compatible_with_this_device)
+                !device.isSupportedArm -> AppStrings.get(R.string.line_status_not_compatible)
                 reference?.notInstallableReason != null -> status.label
                 else -> AppStrings.get(R.string.instov_cannot_install)
             }

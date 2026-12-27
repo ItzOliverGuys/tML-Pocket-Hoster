@@ -734,7 +734,7 @@ fun ModDetailBottomSheet(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        DetailRow(stringResource(R.string.step_version_title), meta.version.ifBlank { stringResource(R.string.recommendation_unknown) })
+                        DetailRow(stringResource(R.string.review_version), meta.version.ifBlank { stringResource(R.string.recommendation_unknown) })
                         DetailRow(stringResource(R.string.modlist_author), meta.author.ifBlank { stringResource(R.string.recommendation_unknown) })
                         DetailRow(stringResource(R.string.modlist_tmodloader_build), meta.loaderVersion.ifBlank { stringResource(R.string.recommendation_unknown) })
                         DetailRow(stringResource(R.string.modlist_file_size), formatModBytes(mod.sizeBytes))
@@ -1113,7 +1113,7 @@ fun ModPacksDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.files_close))
+                Text(stringResource(R.string.oss_close))
             }
         },
     )
