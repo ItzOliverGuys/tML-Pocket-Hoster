@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.R
+import com.tml.pockethoster.awg.AndroidAwgWorldMarker
 import com.tml.pockethoster.data.ServerRepository
 import com.tml.pockethoster.domain.PortInput
 import com.tml.pockethoster.domain.ServerConfig
@@ -289,6 +291,13 @@ private fun ServerDetailsContent(
         ) {
             ServerIdentityCard(server, if (isActiveServer) runState else ServerRunState.STOPPED,
                 setupReady = linuxReady && (!server.software.supportsMods || hasTmlInstalled))
+            if (server.software == ServerSoftware.TMODLOADER) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val awgWorld by androidx.compose.runtime.produceState(initialValue = false, server, runState) {
+                    value = withContext(Dispatchers.IO) { AndroidAwgWorldMarker.isAwgWorld(context, server) }
+                }
+                if (awgWorld) AwgVanillaWorldNotice()
+            }
             if (server.software.hostable) {
                 ServerHostingActionsCard(
                     showMods = server.software.supportsMods,
@@ -410,6 +419,36 @@ private fun ServerDetailsContent(
                 Text(stringResource(R.string.delete_server))
             }
             Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+/** Non-blocking heads-up: a Terra AWG world on a tModLoader server has no modded worldgen. */
+@Composable
+private fun AwgVanillaWorldNotice() {
+    val tint = androidx.compose.ui.graphics.Color(0xFFEAB308)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = tint.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = tint,
+            )
+            Text(
+                text = stringResource(R.string.awg_tml_vanilla_world_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

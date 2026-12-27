@@ -324,6 +324,8 @@ class DesktopAwgService(
             if (targetBak.exists()) targetBak.delete()
 
             val savedPreview = savePreviewMetadata(server.id, staged)
+            // Pure Terra AWG output is vanilla; remember it so tModLoader servers can say so.
+            DesktopAwgWorldMarker.record(paths, server.id, targetWld)
             onLogLine("[AWG] Imported ${targetWld.name} (${formatMb(targetWld.length())}) into ${server.name}.")
             AwgRunResult.Success(
                 worldFile = targetWld,

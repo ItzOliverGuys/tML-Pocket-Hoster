@@ -262,6 +262,10 @@ private fun SettingsOverview(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ServerHeaderCard(server, onClick = { onOpen(SettingsPage.SERVER) })
+            if (server.software == ServerSoftware.TMODLOADER) {
+                val awgWorld = remember(server, runState, state.filesRevision) { state.platform.isAwgWorld(server) }
+                if (awgWorld) AwgVanillaWorldNotice()
+            }
             val coverStore = LocalWorldCoverStore.current
             if (coverStore != null) {
                 @Suppress("UNUSED_VARIABLE")

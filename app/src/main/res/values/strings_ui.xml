@@ -623,4 +623,8 @@
 
     <!-- CloudSyncScreen.kt -->
     <string name="cloud_label_copied">%1$s copied</string>
+
+    <!-- Terra AWG (AndroidAwgScreen.kt, ServerDetailsScreen.kt) -->
+    <string name="awg_tml_vanilla_world_notice">This world was made with Terra AWG, which generates vanilla worlds. Modded content (ores, biomes, structures from mods) won\'t be generated in it.</string>
+    <string name="awg_tml_vanilla_world_notice_upcoming">Terra AWG generates vanilla worlds. Modded content (ores, biomes, structures from mods) won\'t be generated in a world it makes for this tModLoader server.</string>
 </resources>
