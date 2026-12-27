@@ -32,8 +32,6 @@ class SyncApiClient(
             val limits = resp.optJSONObject("limits")
             SyncAuthConfig(
                 discordEnabled = resp.optBoolean("discordEnabled", false),
-                passwordRegisterEnabled = resp.optBoolean("passwordRegisterEnabled", true),
-                passwordLoginEnabled = resp.optBoolean("passwordLoginEnabled", true),
                 requireGuild = resp.optBoolean("requireGuild", false),
                 guildInviteUrl = resp.optNullableString("guildInviteUrl"),
                 minDiscordAccountAgeDays = resp.optInt("minDiscordAccountAgeDays", 14),
@@ -60,25 +58,7 @@ class SyncApiClient(
         return parseAndSaveSession(resp)
     }
 
-    fun register(username: String, password: String): SyncSession {
-        val resp = requestJson(
-            method = "POST",
-            path = "/auth/register",
-            body = JSONObject().put("username", username.trim()).put("password", password),
-            auth = false,
-        )
-        return parseAndSaveSession(resp)
-    }
 
-    fun login(username: String, password: String): SyncSession {
-        val resp = requestJson(
-            method = "POST",
-            path = "/auth/login",
-            body = JSONObject().put("username", username.trim()).put("password", password),
-            auth = false,
-        )
-        return parseAndSaveSession(resp)
-    }
 
     fun logout() {
         val session = store.loadSession()

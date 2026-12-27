@@ -14,8 +14,6 @@
     <string name="dsync_signed_in_as_auto_sync_enabled">Signed in as @%1$s · Auto-sync enabled on Start/Stop</string>
     <string name="dsync_sync_worlds_modconfigs_workshop_custom_tmod">Sync worlds, ModConfigs, Workshop &amp; custom .tmod files across PC and mobile</string>
     <string name="dsync_waiting_for_discord_sign_in_in">Waiting for Discord sign-in in your browser…</string>
-    <string name="dsync_password">Password</string>
-    <string name="dsync_register_sign_in">Register &amp; Sign In</string>
     <string name="dsync_join_via_invite_code">Join via Invite Code</string>
     <string name="dsync_no_sync_groups_yet_create_a">No sync groups yet. Create a new group or join a friend's group using their invite code.</string>
     <string name="dsync_world_rev_role">%1$s · World rev #%2$s · Role: %3$s</string>
