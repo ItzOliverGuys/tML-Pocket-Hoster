@@ -39,10 +39,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import com.tml.pockethoster.ui.AppLanguageSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -217,6 +219,9 @@ fun PocketHosterApp(
             AppErrors.guard("Watchdog restart") { state.start(server) }
         }
 
+        // Settings → Language: rebuild the screens when a new language applies without a restart
+        // (desktop), so every string resource is read again in that language.
+        key(AppLanguageSettings.applied) {
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             val isWide = maxWidth >= 840.dp
             GridBackground(modifier = Modifier.fillMaxSize(), isRoot = true)
@@ -362,6 +367,7 @@ fun PocketHosterApp(
                     )
                 }
             }
+        }
         }
     }
 }

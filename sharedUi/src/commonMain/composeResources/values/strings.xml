@@ -552,4 +552,10 @@
     <string name="editor_search_clear">Clear search</string>
     <string name="editor_wrap_on">Wrap long lines</string>
     <string name="editor_wrap_off">Don't wrap long lines</string>
+
+    <!-- Settings → Language. The option names stay in their own language. -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_restart">Restart the app to apply the new language.</string>
+    <string name="language_english">English</string>
+    <string name="language_russian">Русский</string>
 </resources>

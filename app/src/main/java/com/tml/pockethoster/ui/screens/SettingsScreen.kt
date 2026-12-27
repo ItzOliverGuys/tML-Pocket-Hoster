@@ -142,6 +142,7 @@ fun SettingsScreen(
                 SettingsNavCard(R.drawable.pixel_leaf, stringResource(R.string.settings_appearance),
                     "${appearance.style.displayLabel()}  ·  ${appearance.mode.displayLabel()}  ·  ${appearance.accent.displayLabel()}") { showAppearance = true }
             }
+            item { LanguageCard() }
             item { UiSectionLabel(title = stringResource(R.string.settings_hosting)) }
 
             item {
@@ -448,6 +449,51 @@ private fun CommunityAndSupportCard() {
                 }
                 OutlinedButton(onClick = { open(SUPPORT_AFDIAN_URL) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.support_us_afdian), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Settings → Language: English or Русский. Changing it recreates the screen in that language. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageCard() {
+    val context = LocalContext.current
+    val current = remember(context) { com.tml.pockethoster.AppLanguage.current(context) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(UiTokens.CardRadius),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ToolBadge(R.drawable.pixel_book)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.settings_language),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.tml.pockethoster.AppLanguage.supported.forEach { tag ->
+                        FilterChip(
+                            selected = current == tag,
+                            onClick = { if (current != tag) com.tml.pockethoster.AppLanguage.select(context, tag) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (tag == com.tml.pockethoster.AppLanguage.RUSSIAN) R.string.language_russian else R.string.language_english,
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

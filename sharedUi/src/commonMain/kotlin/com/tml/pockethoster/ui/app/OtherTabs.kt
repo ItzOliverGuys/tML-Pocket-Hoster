@@ -88,6 +88,9 @@ import com.tml.pockethoster.ui.components.EmptyState
 import com.tml.pockethoster.ui.components.ScreenHeader
 import com.tml.pockethoster.ui.components.ServerInitialsTile
 import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.AppLanguage
+import com.tml.pockethoster.ui.AppLanguageSettings
+import androidx.compose.material.icons.outlined.Language
 import com.tml.pockethoster.ui.theme.AppAppearanceConfig
 import com.tml.pockethoster.ui.theme.AppThemeMode
 import com.tml.pockethoster.ui.theme.AppThemeStyle
@@ -209,6 +212,7 @@ internal fun ProfileTab(
                     }
                 }
             }
+            item { LanguageSettingsCard() }
             item { PixelSectionLabel(title = stringResource(Res.string.otab_hosting)) }
             item {
                 ListRow(
@@ -753,6 +757,39 @@ private fun DetailLine(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(value, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Settings → Language: English or Русский (applies at once on desktop, after a restart on iOS). */
+@Composable
+private fun LanguageSettingsCard() {
+    val selected = AppLanguageSettings.selected
+    SettingsCard(Icons.Outlined.Language, stringResource(Res.string.settings_language)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppLanguage.entries.forEach { language ->
+                FilterChip(
+                    selected = selected == language,
+                    onClick = { AppLanguageSettings.select(language) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (language) {
+                                    AppLanguage.ENGLISH -> Res.string.language_english
+                                    AppLanguage.RUSSIAN -> Res.string.language_russian
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+        if (AppLanguageSettings.needsRestart && selected != AppLanguageSettings.applied) {
+            Text(
+                stringResource(Res.string.settings_language_restart),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

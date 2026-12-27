@@ -42,6 +42,8 @@ import com.tml.pockethoster.ui.formatArgs
 import com.tml.pockethoster.ui.app.labelRes
 
 fun main() {
+    // Settings → Language: a saved choice sets the JVM locale before any UI or resource is read.
+    com.tml.pockethoster.ui.AppLanguageSettings.applySaved()
     com.tml.pockethoster.ui.SharedTextResources.install()
     val paths = DesktopPaths.default().apply { ensureBaseDirs() }
     val installers = DesktopInstallers(paths)
