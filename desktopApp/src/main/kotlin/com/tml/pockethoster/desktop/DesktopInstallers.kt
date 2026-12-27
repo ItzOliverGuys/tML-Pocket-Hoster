@@ -15,6 +15,8 @@ import java.util.zip.ZipFile
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /**
  * Downloads and unpacks native PC runtimes on demand:
@@ -77,7 +79,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
                         entries.filter { !it.isDirectory && it.name.contains(fallbackMarker, ignoreCase = true) }
                     }
                 if (matched.isEmpty()) {
-                    throw IOException("Package for Terraria $version has no $osFolder/ server files.")
+                    throw IOException(resString(Res.string.dinst_package_missing_os, version, osFolder))
                 }
                 for (entry in matched) {
                     val rel = if (entry.name.startsWith(expectedPrefix, ignoreCase = true)) {
@@ -99,14 +101,14 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             }
 
             if (findTerrariaEntry(staging) == null) {
-                throw IOException("Terraria $version archive did not contain a runnable server binary.")
+                throw IOException(resString(Res.string.dinst_no_runnable_binary, version))
             }
             destDir.deleteRecursively()
             if (!staging.renameTo(destDir)) {
                 staging.copyRecursively(destDir, overwrite = true)
                 staging.deleteRecursively()
             }
-            return "Installed Terraria $version ($extracted files for ${paths.os.displayName})"
+            return resString(Res.string.dinst_installed_terraria, version, extracted, paths.os.displayName)
         } finally {
             tmpZip.delete()
         }
@@ -146,7 +148,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             }
 
             if (!File(staging, "tModLoader.dll").isFile) {
-                throw IOException("tModLoader.zip did not contain tModLoader.dll.")
+                throw IOException(resString(Res.string.dinst_tml_zip_missing_dll))
             }
             paths.tmlDir.deleteRecursively()
             if (!staging.renameTo(paths.tmlDir)) {
@@ -157,11 +159,11 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             // Ensure .NET 8 is available right away so first Start works smoothly.
             val dotnetNote = runCatching {
                 val dotnet = ensureDotnet8(onProgress)
-                " (.NET 8 ready: ${dotnet.name})"
-            }.getOrElse { " (note: .NET 8 auto-setup will retry on Start: ${it.message})" }
+                " " + resString(Res.string.dinst_dotnet_ready, dotnet.name)
+            }.getOrElse { " " + resString(Res.string.dinst_dotnet_retry, it.message) }
 
-            val sourceLabel = if (localZip != null) "local tModLoader.zip" else "official GitHub release"
-            return "Installed tModLoader ($extracted files from $sourceLabel)$dotnetNote"
+            val sourceLabel = if (localZip != null) resString(Res.string.dinst_source_local_zip) else resString(Res.string.dinst_source_github)
+            return resString(Res.string.dinst_installed_tml, extracted, sourceLabel, dotnetNote)
         } finally {
             if (localZip == null) tmpZip.delete()
         }
@@ -187,7 +189,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             }
         }
         val relUrl = releasesJsonUrl?.takeIf { it.isNotBlank() }
-            ?: throw IOException("Could not find .NET 8.0 channel in Microsoft release metadata.")
+            ?: throw IOException(resString(Res.string.dinst_dotnet_channel_missing))
 
         val releasesText = getText(relUrl)
         val releases = JSONObject(releasesText).getJSONArray("releases")
@@ -209,7 +211,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             }
         }
         val url = downloadUrl?.takeIf { it.isNotBlank() }
-            ?: throw IOException("No official .NET 8 runtime found for $rid.")
+            ?: throw IOException(resString(Res.string.dinst_dotnet_not_found_rid, rid))
 
         val archive = File(paths.runtimesDir, "dotnet8.download.$ext")
         paths.runtimesDir.mkdirs()
@@ -224,7 +226,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
                 extractTarGz(archive, staging)
             }
             val bin = File(staging, if (paths.os == DesktopOs.WINDOWS) "dotnet.exe" else "dotnet")
-            if (!bin.isFile) throw IOException("Downloaded .NET 8 archive did not contain ${bin.name}.")
+            if (!bin.isFile) throw IOException(resString(Res.string.dinst_dotnet_archive_missing_bin, bin.name))
             if (paths.os != DesktopOs.WINDOWS) bin.setExecutable(true, false)
 
             paths.dotnetDir.deleteRecursively()
@@ -306,7 +308,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
         }
 
         val url = preferredUrl ?: fallbackUrl
-            ?: throw IOException("No fatedier/frp release archive found for $platformKey.")
+            ?: throw IOException(resString(Res.string.dinst_frp_release_missing, platformKey))
 
         val archive = File(paths.runtimesDir, "frpc.download.$ext")
         paths.runtimesDir.mkdirs()
@@ -322,7 +324,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
             }
             val expectedName = paths.frpBinary.name
             val found = staging.walkTopDown().firstOrNull { it.isFile && it.name.equals(expectedName, ignoreCase = true) }
-                ?: throw IOException("frp archive did not contain $expectedName.")
+                ?: throw IOException(resString(Res.string.dinst_frp_archive_missing, expectedName))
             paths.frpDir.mkdirs()
             found.copyTo(paths.frpBinary, overwrite = true)
             if (paths.os != DesktopOs.WINDOWS) {
@@ -380,7 +382,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
         val rootCanonical = destDir.canonicalPath + File.separator
         val outCanonical = out.canonicalPath
         if (!outCanonical.startsWith(rootCanonical)) {
-            throw IOException("Blocked unsafe archive entry: $rawEntryName")
+            throw IOException(resString(Res.string.dinst_unsafe_archive_entry, rawEntryName))
         }
         return out
     }
@@ -415,7 +417,7 @@ class DesktopInstallers(private val paths: DesktopPaths) {
         val conn = openHttp(urlStr, emptyMap())
         try {
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code downloading $label")
+            if (code !in 200..299) throw IOException(resString(Res.string.dinst_http_downloading, code, label))
             val total = conn.contentLengthLong.coerceAtLeast(0L)
             var done = 0L
             var lastReport = 0L

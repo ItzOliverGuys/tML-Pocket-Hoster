@@ -1,8 +1,18 @@
 package com.tml.pockethoster.install
 
 import java.util.Locale
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
-enum class NotificationAction(val label: String) { PAUSE("Pause"), RESUME("Resume"), CANCEL("Cancel") }
+enum class NotificationAction(@StringRes private val labelRes: Int) {
+    PAUSE(R.string.installations_pause),
+    RESUME(R.string.installations_resume),
+    CANCEL(R.string.cancel),
+    ;
+
+    val label: String get() = AppStrings.get(labelRes)
+}
 
 /**
  * Platform-free description of the one notification a job shows. The service turns it into an
@@ -65,9 +75,9 @@ object InstallNotificationModel {
         )
         if (job.isDependency) dependencySpec(job, name, ::spec)?.let { return it }
         return when (job.phase) {
-            JobPhase.QUEUED -> spec("Waiting to install $name", "Queued", null)
+            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.job_phase_queued), null)
             JobPhase.DOWNLOADING -> spec(
-                title = "Downloading $name",
+                title = AppStrings.get(R.string.notif_downloading, name),
                 text = downloadText(job),
                 fraction = job.downloadFraction,
                 actions = if (job.rangeSupported == true) {
@@ -77,18 +87,18 @@ object InstallNotificationModel {
                 },
             )
             JobPhase.VERIFYING -> spec(
-                "Verifying $name",
-                "Checking ${job.checksum?.algorithm?.label ?: "file size"}",
+                AppStrings.get(R.string.notif_verifying, name),
+                AppStrings.get(R.string.notif_checking, job.checksum?.algorithm?.label ?: AppStrings.get(R.string.notif_file_size)),
                 job.phaseProgress,
             )
-            JobPhase.EXTRACTING -> spec("Extracting $name", percentText(job.phaseProgress, "Unpacking files"), job.phaseProgress)
-            JobPhase.INSTALLING -> spec("Installing $name", "Moving files into place", null, actions = emptyList())
-            JobPhase.PREPARING, JobPhase.UPDATING_INDEXES -> spec("${job.phaseLabel}: $name", job.phaseMessage ?: job.phaseLabel, job.phaseProgress)
+            JobPhase.EXTRACTING -> spec(AppStrings.get(R.string.notif_extracting, name), percentText(job.phaseProgress, AppStrings.get(R.string.notif_unpacking_files)), job.phaseProgress)
+            JobPhase.INSTALLING -> spec(AppStrings.get(R.string.notif_installing, name), AppStrings.get(R.string.notif_moving_files), null, actions = emptyList())
+            JobPhase.PREPARING, JobPhase.UPDATING_INDEXES -> spec(AppStrings.get(R.string.notif_phase_title, job.phaseLabel, name), job.phaseMessage ?: job.phaseLabel, job.phaseProgress)
             JobPhase.PAUSED -> spec(
-                title = "Paused: $name",
+                title = AppStrings.get(R.string.notif_paused_title, name),
                 text = listOfNotNull(
                     job.pauseReason,
-                    job.downloadFraction?.let { "${percent(it)} downloaded" },
+                    job.downloadFraction?.let { AppStrings.get(R.string.notif_percent_downloaded, percent(it)) },
                 ).joinToString(" · "),
                 fraction = job.downloadFraction,
                 showProgress = false,
@@ -96,8 +106,8 @@ object InstallNotificationModel {
                 actions = listOf(NotificationAction.RESUME, NotificationAction.CANCEL),
             )
             JobPhase.FAILED -> spec(
-                title = "Could not install $name",
-                text = job.error ?: "Install failed",
+                title = AppStrings.get(R.string.notif_could_not_install, name),
+                text = job.error ?: AppStrings.get(R.string.notif_install_failed),
                 fraction = null,
                 showProgress = false,
                 ongoing = false,
@@ -121,13 +131,13 @@ object InstallNotificationModel {
     ): NotificationSpec? {
         val cancel = listOf(NotificationAction.CANCEL)
         return when (job.phase) {
-            JobPhase.QUEUED -> spec("Waiting to install $name", "Queued", null, true, true, cancel, false)
+            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.job_phase_queued), null, true, true, cancel, false)
             JobPhase.PREPARING, JobPhase.UPDATING_INDEXES, JobPhase.DOWNLOADING ->
-                spec("${job.phaseLabel}: $name", job.phaseMessage ?: job.packages.joinToString(" "), job.phaseProgress, true, true, cancel, false)
+                spec(AppStrings.get(R.string.notif_phase_title, job.phaseLabel, name), job.phaseMessage ?: job.packages.joinToString(" "), job.phaseProgress, true, true, cancel, false)
             JobPhase.INSTALLING, JobPhase.VERIFYING, JobPhase.EXTRACTING ->
-                spec("${job.phaseLabel}: $name", job.phaseMessage ?: job.phaseLabel, job.phaseProgress, true, true, emptyList(), false)
-            JobPhase.PAUSED -> spec("Interrupted: $name", job.pauseReason ?: "Paused", null, false, false, listOf(NotificationAction.RESUME), false)
-            JobPhase.FAILED -> spec("Could not install $name", job.error ?: "Install failed", null, false, false, emptyList(), true)
+                spec(AppStrings.get(R.string.notif_phase_title, job.phaseLabel, name), job.phaseMessage ?: job.phaseLabel, job.phaseProgress, true, true, emptyList(), false)
+            JobPhase.PAUSED -> spec(AppStrings.get(R.string.notif_interrupted, name), job.pauseReason ?: AppStrings.get(R.string.job_phase_paused), null, false, false, listOf(NotificationAction.RESUME), false)
+            JobPhase.FAILED -> spec(AppStrings.get(R.string.notif_could_not_install, name), job.error ?: AppStrings.get(R.string.notif_install_failed), null, false, false, emptyList(), true)
             else -> null
         }
     }

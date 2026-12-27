@@ -165,4 +165,138 @@
     <!-- DesktopWindowChrome.kt -->
     <string name="dsync_browser_signed_in_title">Signed in to tML Pocket Hoster!</string>
     <string name="dsync_browser_signed_in_body">You can close this browser tab and return to the app.</string>
+
+    <!-- DesktopEngine.kt -->
+    <string name="deng_display_name">%1$s native engine</string>
+    <string name="deng_unknown_component">Unknown component %1$s</string>
+    <string name="engine_another_server_running">Another server is already running.</string>
+    <string name="deng_starting_native">Starting (%1$s native)…</string>
+    <string name="engine_starting_server">Starting %1$s…</string>
+    <string name="engine_no_server_running">No server is running.</string>
+    <string name="engine_saving_and_stopping">Saving and stopping…</string>
+    <string name="engine_stopping_process">Stopping server process…</string>
+    <string name="engine_stopping_server">Stopping %1$s…</string>
+    <string name="engine_force_stopping">Force stopping…</string>
+    <string name="engine_empty_command">Empty command.</string>
+    <string name="engine_not_accepting_commands">The server is not accepting commands right now.</string>
+    <string name="engine_shutting_down">Shutting down…</string>
+    <string name="engine_sent">Sent</string>
+    <string name="engine_could_not_write_command">Could not write command to server stdin.</string>
+    <string name="engine_cloud_sync_blocked">Cloud Sync blocked server startup.</string>
+    <string name="engine_tml_not_installed">tModLoader is not installed. Install it in Settings → Installations.</string>
+    <string name="engine_no_terraria_version">No Terraria version selected for this server.</string>
+    <string name="engine_terraria_not_installed">Terraria %1$s is not installed. Install it in Settings → Installations.</string>
+    <string name="engine_running_public_ip">Running · Public IP %1$s</string>
+    <string name="engine_running_port">Running · Port %1$s</string>
+    <string name="engine_force_stopped">Force stopped</string>
+    <string name="engine_stopped_exit">Stopped (exit %1$s)</string>
+    <string name="engine_exited_with_code">Exited with code %1$s</string>
+    <string name="engine_tunnel_connecting">Connecting to %1$s…</string>
+    <string name="engine_public_ip_active">Public IP active: %1$s</string>
+
+    <!-- DesktopAppUpdater.kt -->
+    <string name="dupd_github_http">GitHub returned HTTP %1$s while checking updates.</string>
+    <string name="dupd_unreachable">Could not reach GitHub Releases.</string>
+    <string name="dupd_download_http">Download failed (HTTP %1$s).</string>
+    <string name="dupd_download_failed">Update download failed.</string>
+    <string name="dupd_downloaded_extract">Downloaded %1$s. Extract it over your portable folder to finish updating.</string>
+    <string name="dupd_downloaded_linux">Downloaded %1$s to %2$s. Install it with your package manager (or `sudo apt install ./%3$s`).</string>
+    <string name="dupd_downloaded_to">Downloaded %1$s to %2$s.</string>
+    <string name="dupd_too_many_redirects">Too many redirects while contacting update server.</string>
+
+    <!-- DesktopInstallers.kt -->
+    <string name="dinst_package_missing_os">Package for Terraria %1$s has no %2$s/ server files.</string>
+    <string name="dinst_no_runnable_binary">Terraria %1$s archive did not contain a runnable server binary.</string>
+    <string name="dinst_installed_terraria">Installed Terraria %1$s (%2$s files for %3$s)</string>
+    <string name="dinst_tml_zip_missing_dll">tModLoader.zip did not contain tModLoader.dll.</string>
+    <string name="dinst_dotnet_ready">(.NET 8 ready: %1$s)</string>
+    <string name="dinst_dotnet_retry">(note: .NET 8 auto-setup will retry on Start: %1$s)</string>
+    <string name="dinst_source_local_zip">local tModLoader.zip</string>
+    <string name="dinst_source_github">official GitHub release</string>
+    <string name="dinst_installed_tml">Installed tModLoader (%1$s files from %2$s)%3$s</string>
+    <string name="dinst_dotnet_channel_missing">Could not find .NET 8.0 channel in Microsoft release metadata.</string>
+    <string name="dinst_dotnet_not_found_rid">No official .NET 8 runtime found for %1$s.</string>
+    <string name="dinst_dotnet_archive_missing_bin">Downloaded .NET 8 archive did not contain %1$s.</string>
+    <string name="dinst_frp_release_missing">No fatedier/frp release archive found for %1$s.</string>
+    <string name="dinst_frp_archive_missing">frp archive did not contain %1$s.</string>
+    <string name="dinst_unsafe_archive_entry">Blocked unsafe archive entry: %1$s</string>
+    <string name="dinst_http_downloading">HTTP %1$s downloading %2$s</string>
+
+    <!-- DesktopModsTab.kt -->
+    <string name="dmods_pack_mod_count">%1$s mod(s)</string>
+    <string name="dmods_workshop_id">ID %1$s</string>
+    <string name="dmods_subscriptions">%1$s subs</string>
+
+    <!-- DesktopCloudSyncTab.kt -->
+    <string name="dsync_auto_upload">Auto-upload:</string>
+
+    <!-- DesktopSyncCoordinator.kt -->
+    <string name="sync_another_member">another member</string>
+    <string name="sync_join_via"> Join via %1$s.</string>
+    <string name="sync_cannot_start_already_hosting">Cannot start: '%1$s' is already hosting '%2$s'.%3$s</string>
+
+    <!-- SyncApiClient.kt -->
+    <string name="sync_not_signed_in">Not signed in to Cloud Sync</string>
+    <string name="sync_session_expired">Session expired; please sign in again</string>
+    <string name="sync_server_error_http">Sync server error (HTTP %1$s)</string>
+    <string name="sync_backup_expiring_soon">World backup expiring soon</string>
+
+    <!-- DesktopModRepository.kt -->
+    <string name="dmodrepo_not_installed">Mod '%1$s' is not installed or is invalid.</string>
+    <string name="dmodrepo_circular_dependency">Circular dependency detected involving %1$s.</string>
+    <string name="dmodrepo_missing_required">Missing required dependencies: </string>
+    <string name="dmodrepo_skipped_missing_deps">Skipped %1$s mod(s) with missing dependencies: %2$s</string>
+    <string name="dmodrepo_invalid_tmod">Invalid .tmod file (%1$s): %2$s</string>
+    <string name="dmodrepo_pack_last_run">Last Run</string>
+    <string name="dmodrepo_pack_name_empty">Mod pack name cannot be empty</string>
+    <string name="dmodrepo_not_installed_list">Not installed: %1$s</string>
+    <string name="dmodrepo_missing_deps_list">Missing deps: %1$s</string>
+
+    <!-- DesktopWorkshopBridge.kt -->
+    <string name="dws_empty_file_path">Workshop download returned empty file path.</string>
+    <string name="dws_payload_missing">Downloaded Workshop payload is missing.</string>
+    <string name="dws_no_tmod_in_item">Downloaded Steam Workshop item did not contain a .tmod file.</string>
+    <string name="dws_select_server_for_world">Select a server to install Terraria Workshop worlds or packs.</string>
+    <string name="dws_world_item">World (%1$s)</string>
+    <string name="dws_resource_pack">Resource Pack #%1$s</string>
+    <string name="dws_invalid_collection">Enter a valid Steam Workshop Collection URL or numeric ID.</string>
+    <string name="dws_collection_empty">No items found in collection #%1$s. Make sure it is public.</string>
+    <string name="dws_collection_details_failed">Could not load details for collection #%1$s.</string>
+    <string name="dws_dependency_label">Dependency #%1$s</string>
+    <string name="dws_downloading_label">%1$sDownloading %2$s…</string>
+    <string name="dws_bridge_not_bundled">Steam Workshop bridge is not bundled in this build. Rebuild via GitHub Actions or publish workshop-bridge/.</string>
+    <string name="dws_bridge_failed_to_start">Workshop bridge failed to start: %1$s</string>
+    <string name="dws_bridge_exited_early">exited early</string>
+    <string name="dws_bridge_closed">Workshop bridge closed connection unexpectedly.</string>
+    <string name="dws_request_failed">Workshop request failed.</string>
+    <string name="dws_zip_limit">ZIP archive exceeded safety limit.</string>
+    <string name="dws_invalid_collection_id">Invalid Collection ID</string>
+    <string name="dws_collection_api_http">Steam Collection API returned HTTP %1$s</string>
+
+    <!-- DesktopTmodReader.kt -->
+    <string name="dtmod_invalid_header">Invalid .tmod file header</string>
+    <string name="dtmod_legacy_format">Legacy .tmod format (%1$s) is not supported</string>
+    <string name="dtmod_truncated">Corrupt or truncated .tmod archive</string>
+    <string name="dtmod_invalid_name">Invalid internal mod name: %1$s</string>
+    <string name="dtmod_invalid_count">Invalid .tmod entry count</string>
+    <string name="dtmod_invalid_entry_size">Invalid .tmod entry size</string>
+    <string name="dtmod_duplicate_info">Duplicate Info entry in .tmod</string>
+    <string name="dtmod_table_exceeds">.tmod file table exceeds payload size</string>
+    <string name="dtmod_payload_incomplete">.tmod payload is incomplete</string>
+    <string name="dtmod_missing_info">Missing Info entry in .tmod</string>
+    <string name="dtmod_info_too_large">.tmod Info metadata is too large</string>
+    <string name="dtmod_sha1_failed">.tmod SHA-1 integrity check failed</string>
+    <string name="dtmod_entry_too_big">Decompressed .tmod entry exceeds expected size</string>
+    <string name="dtmod_entry_size_mismatch">Decompressed .tmod entry size mismatch</string>
+    <string name="dtmod_invalid_string_length">Invalid 7-bit encoded string length</string>
+    <string name="dtmod_string_too_long">String entry too long</string>
+    <string name="dtmod_reference_list_too_long">Mod reference list too long</string>
+
+    <!-- WorldSyncPacker.kt (desktop) -->
+    <string name="dwsync_bundle_not_found">Bundle archive not found</string>
+    <string name="dwsync_unsafe_path">Blocked unsafe path in sync bundle: %1$s</string>
+    <string name="dwsync_unexpected_world_entry">Unexpected world entry: %1$s</string>
+    <string name="dwsync_escaping_dir">Blocked path escaping %1$s: %2$s</string>
+    <string name="dwsync_too_large">Sync bundle exceeds maximum extract size</string>
+    <string name="dwsync_no_wld">Sync bundle did not contain a .wld world file</string>
 </resources>

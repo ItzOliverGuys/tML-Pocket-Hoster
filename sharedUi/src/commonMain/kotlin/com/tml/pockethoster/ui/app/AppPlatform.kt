@@ -2,6 +2,8 @@ package com.tml.pockethoster.ui.app
 
 import com.tml.pockethoster.domain.DependencyReport
 import com.tml.pockethoster.domain.ServerConfig
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /**
  * What the shared app shell ([PocketHosterApp]) needs from the platform beyond the [Engine].
@@ -17,7 +19,7 @@ interface AppPlatform {
         update: AppUpdateInfo,
         onProgress: (bytesDone: Long, bytesTotal: Long) -> Unit,
         onDone: (String?) -> Unit,
-    ) = onDone("In-app updates are not available on $displayName.")
+    ) = onDone(resString(Res.string.platform_updates_not_available, displayName))
     val tModLoaderSupported: Boolean
     val forceStopSupported: Boolean
     val memoryAllocationSupported: Boolean
@@ -27,32 +29,32 @@ interface AppPlatform {
     val profilesPersisted: Boolean
     val publicIpSupported: Boolean get() = false
 
-    fun testRelay(onDone: (Boolean, String) -> Unit) = onDone(false, "Not available on $displayName.")
+    fun testRelay(onDone: (Boolean, String) -> Unit) = onDone(false, resString(Res.string.platform_not_available_on, displayName))
 
     val worldSnapshotsSupported: Boolean get() = false
     fun listWorldSnapshots(server: ServerConfig): List<WorldSnapshotInfo> = emptyList()
-    fun createWorldSnapshot(server: ServerConfig, automatic: Boolean): String? = "Not available on $displayName."
-    fun restoreWorldSnapshot(server: ServerConfig, snapshotId: String): String? = "Not available on $displayName."
-    fun deleteWorldSnapshot(server: ServerConfig, snapshotId: String): String? = "Not available on $displayName."
+    fun createWorldSnapshot(server: ServerConfig, automatic: Boolean): String? = resString(Res.string.platform_not_available_on, displayName)
+    fun restoreWorldSnapshot(server: ServerConfig, snapshotId: String): String? = resString(Res.string.platform_not_available_on, displayName)
+    fun deleteWorldSnapshot(server: ServerConfig, snapshotId: String): String? = resString(Res.string.platform_not_available_on, displayName)
     fun worldFileExists(server: ServerConfig): Boolean = true
 
     val importExportSupported: Boolean get() = false
     val openInSystemExplorerSupported: Boolean get() = false
     fun openInSystemExplorer(serverId: String, path: List<String> = emptyList()): String? =
-        "Not available on $displayName."
+        resString(Res.string.platform_not_available_on, displayName)
 
     val zipSupported: Boolean get() = false
     fun createZipArchive(serverId: String, parent: List<String>, itemNames: List<String>, archiveName: String): String? =
-        "Not available on $displayName."
+        resString(Res.string.platform_not_available_on, displayName)
     fun extractZipArchive(serverId: String, path: List<String>): String? =
-        "Not available on $displayName."
+        resString(Res.string.platform_not_available_on, displayName)
 
     val tmlZipImportSupported: Boolean get() = false
-    fun importTmlZip(onDone: (String?) -> Unit) = onDone("Not available on $displayName.")
+    fun importTmlZip(onDone: (String?) -> Unit) = onDone(resString(Res.string.platform_not_available_on, displayName))
 
     fun enabledModCount(serverId: String): Int? = null
     fun checkModDependencies(server: ServerConfig): DependencyReport = DependencyReport.EMPTY
-    fun enableMods(server: ServerConfig, modIds: List<String>): String? = "Not available on $displayName."
+    fun enableMods(server: ServerConfig, modIds: List<String>): String? = resString(Res.string.platform_not_available_on, displayName)
 
     fun loadHomeSyncBadges(): Map<String, HomeSyncBadge> = emptyMap()
     fun refreshHomeSyncBadges(onDone: (Map<String, HomeSyncBadge>) -> Unit) = onDone(loadHomeSyncBadges())
@@ -65,14 +67,14 @@ interface AppPlatform {
     fun listServerFolder(serverId: String, path: List<String>): List<ServerFileEntry> =
         if (path.isEmpty()) serverFolderEntries(serverId) else emptyList()
     fun readTextFile(serverId: String, path: List<String>): TextFileResult =
-        TextFileResult.Failed("Not available on $displayName yet.")
-    fun writeTextFile(serverId: String, path: List<String>, text: String): String? = "Not available on $displayName yet."
-    fun createFolder(serverId: String, parent: List<String>, name: String): String? = "Not available on $displayName yet."
-    fun createTextFile(serverId: String, parent: List<String>, name: String): String? = "Not available on $displayName yet."
-    fun renameItem(serverId: String, path: List<String>, newName: String): String? = "Not available on $displayName yet."
-    fun deleteItem(serverId: String, path: List<String>): String? = "Not available on $displayName yet."
-    fun importInto(serverId: String, parent: List<String>, onDone: (String?) -> Unit) = onDone("Not available on $displayName yet.")
-    fun exportItem(serverId: String, path: List<String>, onDone: (String?) -> Unit) = onDone("Not available on $displayName yet.")
+        TextFileResult.Failed(resString(Res.string.platform_not_available_yet, displayName))
+    fun writeTextFile(serverId: String, path: List<String>, text: String): String? = resString(Res.string.platform_not_available_yet, displayName)
+    fun createFolder(serverId: String, parent: List<String>, name: String): String? = resString(Res.string.platform_not_available_yet, displayName)
+    fun createTextFile(serverId: String, parent: List<String>, name: String): String? = resString(Res.string.platform_not_available_yet, displayName)
+    fun renameItem(serverId: String, path: List<String>, newName: String): String? = resString(Res.string.platform_not_available_yet, displayName)
+    fun deleteItem(serverId: String, path: List<String>): String? = resString(Res.string.platform_not_available_yet, displayName)
+    fun importInto(serverId: String, parent: List<String>, onDone: (String?) -> Unit) = onDone(resString(Res.string.platform_not_available_yet, displayName))
+    fun exportItem(serverId: String, path: List<String>, onDone: (String?) -> Unit) = onDone(resString(Res.string.platform_not_available_yet, displayName))
 }
 
 data class HomeSyncBadge(

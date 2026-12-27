@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- InstallJob.kt -->
+    <string name="job_phase_queued">Queued</string>
+    <string name="job_phase_preparing">Preparing</string>
+    <string name="job_phase_updating_indexes">Updating indexes</string>
+    <string name="job_phase_downloading">Downloading</string>
+    <string name="job_phase_verifying">Verifying</string>
+    <string name="job_phase_extracting">Extracting</string>
+    <string name="job_phase_installing">Installing</string>
+    <string name="job_phase_paused">Paused</string>
+    <string name="job_phase_completed">Installed</string>
+    <string name="job_phase_failed">Failed</string>
+    <string name="job_phase_cancelled">Cancelled</string>
+    <string name="job_phase_downloading_packages">Downloading packages</string>
+
+    <!-- InstallModels.kt -->
+    <string name="component_category_linux_distribution">Linux distributions</string>
+    <string name="component_category_dotnet_runtime">.NET runtimes</string>
+    <string name="component_category_terraria">Terraria</string>
+    <string name="component_category_tmodloader">tModLoader</string>
+    <string name="component_category_networking">Public IP &amp; Tunneling</string>
+
+    <!-- InstallNotificationModel.kt -->
+    <string name="notif_waiting_to_install">Waiting to install %1$s</string>
+    <string name="notif_downloading">Downloading %1$s</string>
+    <string name="notif_verifying">Verifying %1$s</string>
+    <string name="notif_extracting">Extracting %1$s</string>
+    <string name="notif_unpacking_files">Unpacking files</string>
+    <string name="notif_installing">Installing %1$s</string>
+    <string name="notif_moving_files">Moving files into place</string>
+    <string name="notif_phase_title">%1$s: %2$s</string>
+    <string name="notif_paused_title">Paused: %1$s</string>
+    <string name="notif_could_not_install">Could not install %1$s</string>
+    <string name="notif_install_failed">Install failed</string>
+    <string name="notif_interrupted">Interrupted: %1$s</string>
+
+    <!-- InstallNotificationModel.kt -->
+    <string name="notif_checking">Checking %1$s</string>
+    <string name="notif_file_size">file size</string>
+    <string name="notif_percent_downloaded">%1$s downloaded</string>
+
+    <!-- InstallationManager.kt -->
+    <string name="instmgr_unknown_archive_format">Unknown archive format</string>
+    <string name="instmgr_upstream_publishes_neither_a_checksum">Upstream publishes neither a checksum nor a size, so the download cannot be verified</string>
+    <string name="instmgr_are_not_defined_for">%1$s are not defined for %2$s</string>
+    <string name="instmgr_installing_distribution_packages_is_not">Installing distribution packages is not available in this build</string>
+    <string name="instmgr_install_first">Install %1$s first</string>
+    <string name="instmgr_unknown_job">Unknown job</string>
+    <string name="instmgr_another_job_for_is_running">Another job for %1$s is running</string>
+    <string name="instmgr_archive_job_has_no_format">Archive job has no format</string>
+    <string name="instmgr_crc_32_checked">CRC-32 checked: %1$s</string>
+    <string name="instmgr_interrupted_resume_repairs_any_half">Interrupted (%1$s). Resume repairs any half-installed package with dpkg --configure -a.</string>
+    <string name="instmgr_nothing_to_verify_the_download">Nothing to verify the download against</string>
+    <string name="instmgr_size_mismatch_expected_bytes_got">Size mismatch: expected %1$s bytes, got %2$s</string>
+    <string name="instmgr_manifest_path_does_not_match">Manifest path does not match the install folder</string>
+    <string name="instmgr_could_not_update_the_install">Could not update the install record</string>
+    <string name="instmgr_some_files_could_not_be">Some files could not be deleted</string>
+    <string name="instmgr_interrupted_when_the_app_was">Interrupted when the app was closed. Resume repairs any half-installed package with dpkg --configure -a.</string>
+    <string name="instmgr_interrupted_when_the_app_was_2">Interrupted when the app was closed</string>
+    <string name="instmgr_android_s_daily_time_limit">Android\'s daily time limit for background downloads was reached</string>
+    <string name="instmgr_verification_failed">Verification failed</string>
+    <string name="instmgr_extraction_failed">Extraction failed</string>
+    <string name="instmgr_preparing_the_linux_environment_failed">Preparing the Linux environment failed</string>
+    <string name="instmgr_updating_package_indexes_failed">Updating package indexes failed</string>
+
+    <!-- LinuxSetup.kt -->
+    <string name="linux_step_title_distro">Debian 13 (trixie) root filesystem</string>
+    <string name="linux_step_title_runtime">.NET 8 runtime</string>
+    <string name="linux_step_title_dependencies">.NET 8 dependencies for Debian 13</string>
+    <string name="linux_step_title_mono">Mono runtime for Terraria (Debian 13 packages)</string>
+    <string name="linux_step_title_frp_client">frp tunnel client (frpc)</string>
+    <string name="linux_step_short_distro">Linux (Debian 13)</string>
+    <string name="linux_step_short_runtime">.NET 8 runtime</string>
+    <string name="linux_step_short_dependencies">.NET 8 packages</string>
+    <string name="linux_step_short_mono">Mono packages</string>
+    <string name="linux_step_short_frp_client">frpc</string>
+    <string name="linux_group_terraria">Terraria setup</string>
+    <string name="linux_group_tmodloader">tModLoader setup</string>
+    <string name="linuxsetup_waiting_for_terraria_setup">Waiting for Terraria setup</string>
+    <string name="linuxsetup_partly_installed">Partly installed</string>
+    <string name="linuxsetup_install_cancelled">Install cancelled</string>
+    <string name="linuxsetup_install_interrupted">Install interrupted</string>
+    <string name="linuxsetup_not_available">Not available</string>
+    <string name="linuxsetup_dependency_set_not_defined">Dependency set not defined</string>
+    <string name="linuxsetup_after_debian_13">After Debian 13</string>
+    <string name="linuxsetup_mono_runtime_for_terraria">Mono runtime for Terraria</string>
+    <string name="linuxsetup_terraria_setup_incomplete">Terraria setup incomplete</string>
+    <string name="linuxsetup_this_server_needs_installed_first">This server needs %1$s installed first. Install them in Settings → Installations, then press Start again.</string>
+    <string name="linuxsetup_net_8_isn_t_installed">.NET 8 isn\'t installed</string>
+    <string name="linuxsetup_tmodloader_servers_run_on_the">tModLoader servers run on the .NET 8 runtime. Install it in Settings → Installations, then press Start again.</string>
+
+    <!-- SoftwareSetup.kt -->
+    <string name="swsetup_no_download_of_was_found">No download of %1$s was found for this device.</string>
+    <string name="swsetup_not_available_on_this_device">Not available on this device</string>
+    <string name="swsetup_linux_components">Linux components</string>
+    <string name="swsetup_tmodloader_servers">tModLoader servers</string>
+    <string name="swsetup_terraria_servers">Terraria servers</string>
+    <string name="swsetup_still_installing">Still installing</string>
+    <string name="swsetup_follow_it_in_settings_installations">Follow it in Settings → Installations, then press Start again.</string>
+    <string name="swsetup_setup_incomplete">Setup incomplete</string>
+    <string name="swsetup_settings_installations_then_press_start">Settings → Installations, then press Start again.</string>
+
+    <!-- InstallationsOverview.kt -->
+    <string name="line_status_installed">Installed</string>
+    <string name="line_status_not_installed">Not installed</string>
+    <string name="line_status_update_available">Update available</string>
+    <string name="line_status_in_progress">Installing</string>
+    <string name="line_status_paused">Paused</string>
+    <string name="line_status_failed">Install failed</string>
+    <string name="line_status_not_compatible">Not compatible with this device</string>
+    <string name="line_status_unknown">Checking versions…</string>
+    <string name="instov_tml_unverified">tModLoader is a .NET program; releases from 2025.09.2.19 on also ship Linux-arm64 native libraries (FNA, SDL2), older ones only x86-64, and Steamworks (libsteam_api) is x86-64 only. Installing stores the server files and checks what the device needs.</string>
+    <string name="instov_terraria_unverified">Runs TerrariaServer.exe from the official Linux package with the distribution\'s Mono (installed with apt when a Terraria server exists) and -nogns, because the package\'s native libraries are x86-64. Only those managed files (about 5–8 MB) are downloaded from terraria.org.</string>
+    <string name="instov_upstream_package_format_is_not">Upstream package format is not supported</string>
+    <string name="instov_this_device_app_runs_as">"This device/app runs as %1$s, not arm64-v8a or armeabi-v7a. "</string>
+    <string name="instov_these_are_linux_arm_builds">These are Linux ARM builds.</string>
+    <string name="instov_upstream_build_is_not">Upstream build is %1$s, not %2$s</string>
+    <string name="instov_needs_about_free_download_and">Needs about %1$s free (download and unpacked files); %2$s is available</string>
+    <string name="instov_net_reached_end_of_support">.NET %1$s reached end of support%2$s (Microsoft metadata). It gets no more security fixes.</string>
+    <string name="instov_supported_until">Supported until %1$s (%2$s).</string>
+    <string name="instov_required_by_an_installed_tmodloader">Required by an installed tModLoader (Microsoft.NETCore.App %1$s).</string>
+    <string name="instov_net_runtime">.NET Runtime %1$s</string>
+    <string name="instov_required_net_version_not_found">%1$s: required .NET version not found in tModLoader.runtimeconfig.json.</string>
+    <string name="instov_requires_net_from_tmodloader_runtimeconfig">"%1$s requires .NET %2$s (from tModLoader.runtimeconfig.json): "</string>
+    <string name="instov_net_is_installed">.NET %1$s is installed.</string>
+    <string name="instov_no_matching_net_runtime_is">no matching .NET %1$s runtime is installed.</string>
+    <string name="instov_the_required_net_version_is">The required .NET version is read from tModLoader.runtimeconfig.json after download.</string>
+    <string name="instov_reverse_tunnels_tcp_connections_from">Reverse-tunnels TCP connections from a public frps relay to your server behind CGNAT. Works for both Terraria and tModLoader.</string>
+    <string name="instov_not_compatible_with_this_device">Not compatible with this device</string>
+    <string name="instov_cannot_install">Cannot install</string>
+    <string name="instov_update_available">Update available: %1$s</string>
+
+    <!-- DependencyOverview.kt -->
+    <string name="dependency_status_installed">Installed</string>
+    <string name="dependency_status_verify_failed">Needs attention</string>
+    <string name="dependency_status_partial">Some packages missing</string>
+    <string name="dependency_status_not_installed">Not installed</string>
+    <string name="dependency_status_in_progress">Installing</string>
+    <string name="dependency_status_paused">Interrupted</string>
+    <string name="dependency_status_failed">Install failed</string>
+    <string name="dependency_status_unavailable">Not available</string>
+    <string name="depov_of_missing">%1$s of %2$s missing</string>
+    <string name="depov_wrong_architecture">"Wrong architecture: "</string>
+    <string name="depov_verification">Verification: %1$s: %2$s</string>
+
+    <!-- CreateServerRequirements.kt -->
+    <string name="requirement_status_installed">Installed</string>
+    <string name="requirement_status_not_installed">Not installed</string>
+    <string name="requirement_status_installing">Installing</string>
+    <string name="requirement_status_updating">Updating</string>
+    <string name="requirement_status_paused">Install paused</string>
+    <string name="requirement_status_failed">Install failed</string>
+    <string name="requirement_status_not_available_arm64">Not available on ARM64</string>
+    <string name="createreq_has_no_arm64_build_choose">%1$s has no ARM64 build. Choose another server software.</string>
+    <string name="createreq_install_in_profile_installations_to">Install %1$s in Profile → Installations to continue.</string>
+
+    <!-- SoftwareSetup.kt / units -->
+    <string name="swsetup_need_which_is_still_installing">"%1$s need %2$s, which is still installing. "</string>
+    <string name="swsetup_need_which_are_still_installing">"%1$s need %2$s, which are still installing. "</string>
+    <string name="swsetup_need_installed_first_install_it">"%1$s need %2$s installed first. Install it in "</string>
+    <string name="swsetup_need_installed_first_install_them">"%1$s need %2$s installed first. Install them in "</string>
+    <string name="unit_gb">%1$s GB</string>
+    <string name="unit_mb">%1$s MB</string>
+</resources>

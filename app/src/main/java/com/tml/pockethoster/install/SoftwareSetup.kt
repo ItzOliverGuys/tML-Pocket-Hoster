@@ -3,6 +3,9 @@ package com.tml.pockethoster.install
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.linux.DpkgDatabase
 import com.tml.pockethoster.linux.ProotAvailability
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /** One thing a server software needs, as the Create wizard's install status shows it. */
 data class SoftwareSetupItem(
@@ -134,7 +137,7 @@ object SoftwareSetup {
         fun needs(status: LinuxSetupStatus?) = status == LinuxSetupStatus.NOT_INSTALLED || status == LinuxSetupStatus.FAILED
         fun problem(component: ComponentId, name: String): String =
             catalog.firstOrNull { it.component == component }?.error?.let { "$name: $it" }
-                ?: "No download of $name was found for this device."
+                ?: AppStrings.get(R.string.swsetup_no_download_of_was_found, name)
         val distro = linux.steps.firstOrNull { it.id == LinuxSetupStepId.DISTRO }
         if (needs(distro?.status) && LinuxSetup.distroArtifact(catalog) == null) {
             return problem(LinuxSetup.DISTRO, LinuxSetupStepId.DISTRO.shortTitle)
@@ -192,9 +195,9 @@ object SoftwareSetup {
             },
             phase = serverActive?.phaseLabel,
             problem = when (serverStatus) {
-                LinuxSetupStatus.FAILED -> if (serverLatest?.phase == JobPhase.CANCELLED) "Install cancelled" else serverLatest?.error ?: "Install failed"
-                LinuxSetupStatus.PAUSED -> serverLatest?.pauseReason ?: "Install interrupted"
-                LinuxSetupStatus.UNAVAILABLE -> "Not available on this device"
+                LinuxSetupStatus.FAILED -> if (serverLatest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else serverLatest?.error ?: AppStrings.get(R.string.notif_install_failed)
+                LinuxSetupStatus.PAUSED -> serverLatest?.pauseReason ?: AppStrings.get(R.string.linuxsetup_install_interrupted)
+                LinuxSetupStatus.UNAVAILABLE -> AppStrings.get(R.string.swsetup_not_available_on_this_device)
                 else -> null
             },
         )
@@ -207,17 +210,17 @@ object SoftwareSetup {
      */
     fun missingMessage(software: ServerSoftware, linux: LinuxSetupState): Pair<String, String> {
         val pending = linux.steps.filter { !it.installed }
-        val names = pending.joinToString(", ") { it.id.shortTitle }.ifEmpty { "Linux components" }
+        val names = pending.joinToString(", ") { it.id.shortTitle }.ifEmpty { AppStrings.get(R.string.swsetup_linux_components) }
         val busy = pending.any { it.status == LinuxSetupStatus.IN_PROGRESS }
-        val what = if (software == ServerSoftware.TMODLOADER) "tModLoader servers" else "Terraria servers"
+        val what = if (software == ServerSoftware.TMODLOADER) AppStrings.get(R.string.swsetup_tmodloader_servers) else AppStrings.get(R.string.swsetup_terraria_servers)
         return if (busy) {
-            "Still installing" to
-                "$what need $names, which ${if (pending.size == 1) "is" else "are"} still installing. " +
-                "Follow it in Settings → Installations, then press Start again."
+            AppStrings.get(R.string.swsetup_still_installing) to
+                AppStrings.get(if (pending.size == 1) R.string.swsetup_need_which_is_still_installing else R.string.swsetup_need_which_are_still_installing, what, names) +
+                AppStrings.get(R.string.swsetup_follow_it_in_settings_installations)
         } else {
-            "Setup incomplete" to
-                "$what need $names installed first. Install ${if (pending.size == 1) "it" else "them"} in " +
-                "Settings → Installations, then press Start again."
+            AppStrings.get(R.string.swsetup_setup_incomplete) to
+                AppStrings.get(if (pending.size == 1) R.string.swsetup_need_installed_first_install_it else R.string.swsetup_need_installed_first_install_them, what, names) +
+                AppStrings.get(R.string.swsetup_settings_installations_then_press_start)
         }
     }
 }

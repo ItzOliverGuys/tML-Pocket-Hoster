@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.AppStrings
+
 import androidx.core.app.ServiceCompat
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,7 +42,7 @@ import com.tml.pockethoster.linux.FrpLinuxLaunch
 import com.tml.pockethoster.linux.GuestArch
 import com.tml.pockethoster.linux.FrpLogEvent
 import com.tml.pockethoster.linux.FrpLogParser
-import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
+import com.tml.pockethoster.linux.frpRelayDroppedDetail
 import com.tml.pockethoster.linux.isSessionLost
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.PublicIpIssueText
@@ -219,7 +221,7 @@ class ServerHostService : Service() {
         val server = ServerRepository(filesDir).loadServer(serverId)
         if (server == null) {
             runningFlag.set(false)
-            updateState(ServerRunState.ERROR, "Server profile not found ($serverId)")
+            updateState(ServerRunState.ERROR, getString(R.string.host_profile_not_found, serverId))
             stopSelf()
             return
         }
@@ -241,7 +243,7 @@ class ServerHostService : Service() {
         restartRequested.set(false)
         synchronized(consoleLock) { consoleRing.clear() }
 
-        val refusal = promoteToForeground(server.name, "Starting (Linux)…")
+        val refusal = promoteToForeground(server.name, getString(R.string.host_starting_linux))
         if (refusal != null) {
             // Android would not let the service run in the foreground: report it and stop
             // instead of crashing the :server process. The line stays in the console ring, so a
@@ -256,7 +258,7 @@ class ServerHostService : Service() {
         acquireWakeLock()
         openSessionWriter(ServerRuntimePaths.logsDir(filesDir, server.id))
         notice?.let { appendLine(it, isError = true) }
-        updateState(ServerRunState.STARTING, "Preparing the Linux environment…")
+        updateState(ServerRunState.STARTING, getString(R.string.host_preparing_linux))
 
         serverThread = Thread({ runServerLoop(server.id) }, "PocketHoster-LinuxServer").apply {
             isDaemon = false
@@ -269,7 +271,7 @@ class ServerHostService : Service() {
             while (true) {
                 val exit = runOnce(serverId)
                 if (forceStopped.get()) {
-                    updateState(ServerRunState.STOPPED, "Force stopped")
+                    updateState(ServerRunState.STOPPED, getString(R.string.host_force_stopped))
                     break
                 }
                 if (restartRequested.getAndSet(false) && exit != null) {
@@ -286,8 +288,8 @@ class ServerHostService : Service() {
                     closeSessionWriter(exit, "Restarted")
                     synchronized(consoleLock) { consoleRing.clear() }
                     openSessionWriter(ServerRuntimePaths.logsDir(filesDir, serverId))
-                    updateState(ServerRunState.STARTING, "Restarting…")
-                    updateNotification(activeServerName ?: "Server", "Restarting…")
+                    updateState(ServerRunState.STARTING, getString(R.string.host_restarting))
+                    updateNotification(activeServerName ?: getString(R.string.ss_page_server), getString(R.string.host_restarting))
                     continue
                 }
                 if (exit != null && exit != 0 && currentState != ServerRunState.STOPPING && activeAutomation.autoRestartOnCrash) {
@@ -297,14 +299,14 @@ class ServerHostService : Service() {
                             "$APP Crash watchdog: server exited with code $exit. Restarting in 5s (attempt $attempt/${crashGuard.maxRestarts})…",
                             isError = true,
                         )
-                        updateState(ServerRunState.STARTING, "Crash watchdog restarting ($attempt/${crashGuard.maxRestarts})…")
-                        updateNotification(activeServerName ?: "Server", "Crash watchdog restarting…")
+                        updateState(ServerRunState.STARTING, getString(R.string.host_watchdog_restarting_attempt, attempt, crashGuard.maxRestarts))
+                        updateNotification(activeServerName ?: getString(R.string.ss_page_server), getString(R.string.host_watchdog_restarting))
                         for (tick in 0 until 25) {
                             if (forceStopped.get()) break
                             runCatching { Thread.sleep(200L) }
                         }
                         if (forceStopped.get()) {
-                            updateState(ServerRunState.STOPPED, "Force stopped")
+                            updateState(ServerRunState.STOPPED, getString(R.string.host_force_stopped))
                             break
                         }
                         startedAtMillis = System.currentTimeMillis()
@@ -332,16 +334,16 @@ class ServerHostService : Service() {
                     activeRssBytes = 0L
                     playerTracker.reset()
                     if (exit == 0 || currentState == ServerRunState.STOPPING) {
-                        updateState(ServerRunState.STOPPED, "Stopped (exit $exit)")
+                        updateState(ServerRunState.STOPPED, getString(R.string.host_stopped_exit, exit))
                     } else {
-                        updateState(ServerRunState.ERROR, "Exited with code $exit")
+                        updateState(ServerRunState.ERROR, getString(R.string.host_exited_with_code, exit))
                     }
                 }
                 break
             }
         } catch (error: Throwable) {
             appendLine("$APP Fatal error: ${error.javaClass.simpleName}: ${error.message}", isError = true)
-            updateState(ServerRunState.ERROR, error.message ?: "Unexpected failure")
+            updateState(ServerRunState.ERROR, error.message ?: getString(R.string.host_unexpected_failure))
         } finally {
             activeSyncSession?.let { syncSession ->
                 activeSyncSession = null
@@ -365,7 +367,7 @@ class ServerHostService : Service() {
     /** Prepares and runs the server once. Returns its exit code, or null when it never started. */
     private fun runOnce(serverId: String): Int? {
         val server = ServerRepository(filesDir).loadServer(serverId)
-            ?: return fail("Server profile disappeared before launch.")
+            ?: return fail(getString(R.string.host_profile_disappeared))
         activePort = server.world.port
         activeSoftware = server.software
 
@@ -375,7 +377,7 @@ class ServerHostService : Service() {
         } catch (err: SyncApiException) {
             return fail(err.message)
         } catch (err: Exception) {
-            return fail("Cloud Sync failed: ${err.message ?: err.javaClass.simpleName}")
+            return fail(getString(R.string.host_cloud_sync_failed, err.message ?: err.javaClass.simpleName))
         }
         activeSyncSession = syncSession
         pendingSyncUpload = false
@@ -413,24 +415,24 @@ class ServerHostService : Service() {
         val distro = (server.linuxEnvironment ?: LinuxEnvironment.DEFAULT).component
         val environment = LinuxTools.environment(this, distro)
         (ProotRunner.availability(environment, LinuxTools.abis(), appAbi = LinuxTools.appAbi(this)) as? ProotAvailability.Unavailable)?.let {
-            return fail("${distro.displayName}: ${it.reason}. Install it in Settings → Installations.")
+            return fail(getString(R.string.host_proot_unavailable, distro.displayName, it.reason))
         }
         val targetArch = LinuxTools.targetArch(this) ?: GuestArch.ARM64
         val is32Bit = !targetArch.is64Bit
         val layout = InstallLayout(filesDir)
         val installed = ManifestStore(layout).loadAll().filter { File(filesDir, it.relativePath).isDirectory }
         val dotnet = LinuxTools.dotnet8(installed, targetArch)
-            ?: return fail(".NET 8 (${targetArch.dotnetRid}) is not installed. Install it in Settings → Installations.")
+            ?: return fail(getString(R.string.host_dotnet_not_installed, targetArch.dotnetRid))
         val dotnetDir = File(filesDir, dotnet.relativePath)
 
         val tml = TmlPackageManager(this).resolveTmlVersion(server.version)
-            ?: return fail("No tModLoader server package is installed. Install one in Profile → Installations.")
+            ?: return fail(getString(R.string.host_no_tml_package))
 
         val copier = TmlServerCopier(filesDir)
         if (!copier.isCopyPresent(server.id)) {
             val sourceDir = tml.installDir
             appendLine("$APP This server has no tModLoader copy yet. Copying tModLoader ${tml.versionTag} into its folder…", isError = false)
-            updateState(ServerRunState.STARTING, "Copying tModLoader…")
+            updateState(ServerRunState.STARTING, getString(R.string.host_copying_tml))
             var lastTenth = -1
             try {
                 val marker = copier.copy(server.id, tml.versionTag, sourceDir, isCancelled = { forceStopped.get() }) { p ->
@@ -438,12 +440,12 @@ class ServerHostService : Service() {
                     if (tenth != lastTenth) {
                         lastTenth = tenth
                         appendLine("$APP Copying tModLoader: ${p.percent}% (${p.filesDone}/${p.filesTotal} files, ${p.bytesDone / MIB}/${p.bytesTotal / MIB} MB)", isError = false)
-                        updateState(ServerRunState.STARTING, "Copying tModLoader · ${p.percent}%")
+                        updateState(ServerRunState.STARTING, getString(R.string.host_copying_tml_percent, p.percent))
                     }
                 }
                 appendLine("$APP Copied ${marker.files} files (${marker.bytes / MIB} MB).", isError = false)
             } catch (e: NotEnoughSpaceException) {
-                return fail(e.message ?: "Not enough free space")
+                return fail(e.message ?: getString(R.string.host_not_enough_space))
             }
             if (forceStopped.get()) return null
         } else {
@@ -514,14 +516,14 @@ class ServerHostService : Service() {
         val started = try {
             builder.start()
         } catch (e: Exception) {
-            return fail("Could not start PRoot: ${e.message ?: e.javaClass.simpleName}")
+            return fail(getString(R.string.host_could_not_start_proot, e.message ?: e.javaClass.simpleName))
         }
         process = started
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
-        updateState(ServerRunState.STARTING, "Starting tModLoader…")
-        updateNotification(server.name, "Starting · port ${server.world.port}")
+        updateState(ServerRunState.STARTING, getString(R.string.host_starting_tml))
+        updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
 
         val outPump = pump(started.inputStream, isError = false)
@@ -553,16 +555,16 @@ class ServerHostService : Service() {
         val distro = (server.linuxEnvironment ?: LinuxEnvironment.DEFAULT).component
         val environment = LinuxTools.environment(this, distro)
         (ProotRunner.availability(environment, LinuxTools.abis(), appAbi = LinuxTools.appAbi(this)) as? ProotAvailability.Unavailable)?.let {
-            return fail("${distro.displayName}: ${it.reason}. Install it in Settings → Installations.")
+            return fail(getString(R.string.host_proot_unavailable, distro.displayName, it.reason))
         }
         val targetArch = LinuxTools.targetArch(this) ?: GuestArch.ARM64
         val is32Bit = !targetArch.is64Bit
         val monoSet = DependencySets.get(distro, DependencySetId.MONO)
-            ?: return fail("Mono packages are not defined for ${distro.displayName}.")
+            ?: return fail(getString(R.string.host_mono_not_defined, distro.displayName))
         val dpkg = runCatching { DpkgDatabase.read(environment.rootfs) }.getOrNull()
         val missingMono = dpkg?.let { DependencySets.missing(monoSet, it) } ?: monoSet.packageNames
         if (missingMono.isNotEmpty()) {
-            return fail("Mono is not installed in ${distro.displayName} (missing: ${missingMono.joinToString()}). Install \"${monoSet.id.title}\" in Profile → Installations.")
+            return fail(getString(R.string.host_mono_not_installed, distro.displayName, missingMono.joinToString(), monoSet.id.title))
         }
         val mono = dpkg?.get("mono-runtime")
 
@@ -572,7 +574,7 @@ class ServerHostService : Service() {
         val terraria = (server.version?.let { v -> installedTerraria.firstOrNull { it.version == v } }
             ?: installedTerraria.maxWithOrNull { a, b -> VersionOrder.compare(a.version, b.version) })
             ?: return fail(
-                "Terraria ${server.version ?: ""} server files are not installed. Install them in Profile → Installations.".replace("  ", " "),
+                getString(R.string.host_terraria_not_installed, server.version ?: "").replace("  ", " "),
             )
         if (server.version != null && terraria.version != server.version) {
             appendLine("$APP Terraria ${server.version} is not installed; using the installed ${terraria.version}.", isError = true)
@@ -582,14 +584,14 @@ class ServerHostService : Service() {
         val marker = copier.readMarker(server.id)
         if (!copier.isCopyPresent(server.id) || marker?.version != terraria.version) {
             appendLine("$APP Copying the Terraria ${terraria.version} server files into this server's folder…", isError = false)
-            updateState(ServerRunState.STARTING, "Copying Terraria…")
+            updateState(ServerRunState.STARTING, getString(R.string.host_copying_terraria))
             try {
                 val copied = copier.copy(server.id, terraria.version, File(filesDir, terraria.relativePath), isCancelled = { forceStopped.get() }) { p ->
-                    updateState(ServerRunState.STARTING, "Copying Terraria · ${p.percent}%")
+                    updateState(ServerRunState.STARTING, getString(R.string.host_copying_terraria_percent, p.percent))
                 }
                 appendLine("$APP Copied ${copied.files} files (${copied.bytes / MIB} MB): ${copied.entries.joinToString(", ")}.", isError = false)
             } catch (e: NotEnoughSpaceException) {
-                return fail(e.message ?: "Not enough free space")
+                return fail(e.message ?: getString(R.string.host_not_enough_space))
             } catch (e: com.tml.pockethoster.data.CopyCancelledException) {
                 return null
             }
@@ -654,14 +656,14 @@ class ServerHostService : Service() {
         val started = try {
             builder.start()
         } catch (e: Exception) {
-            return fail("Could not start PRoot: ${e.message ?: e.javaClass.simpleName}")
+            return fail(getString(R.string.host_could_not_start_proot, e.message ?: e.javaClass.simpleName))
         }
         process = started
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
-        updateState(ServerRunState.STARTING, if (worldExists) "Starting Terraria…" else "Generating the world…")
-        updateNotification(server.name, "Starting · port ${server.world.port}")
+        updateState(ServerRunState.STARTING, if (worldExists) getString(R.string.host_starting_terraria) else getString(R.string.host_generating_world))
+        updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
 
         val outPump = pump(started.inputStream, isError = false)
@@ -684,7 +686,7 @@ class ServerHostService : Service() {
         if (exit == 0 && currentState == ServerRunState.STARTING && !forceStopped.get() && !restartRequested.get()) {
             // Terraria exits with 0 after "Server crash: …" too; never report that as a clean stop.
             lastExitCode = exit
-            return fail("Terraria exited before it finished starting (see the lines above).")
+            return fail(getString(R.string.host_terraria_exited_early))
         }
         return exit
     }
@@ -776,12 +778,12 @@ class ServerHostService : Service() {
         }
         if (ready && currentState == ServerRunState.STARTING) {
             val runningDetail = if (tunnelState == TunnelState.CONNECTED && publicAddress != null) {
-                "Running · $publicAddress"
+                getString(R.string.host_running_detail, publicAddress)
             } else {
-                "Running · ${LocalNetwork.lanEndpoint(activePort)}"
+                getString(R.string.host_running_detail, LocalNetwork.lanEndpoint(activePort))
             }
             updateState(ServerRunState.RUNNING, runningDetail)
-            updateNotification(activeServerName ?: "Server", runningDetail)
+            updateNotification(activeServerName ?: getString(R.string.ss_page_server), runningDetail)
             announcePublicIpWhenReady()
             if (!worldExistedBeforeStart &&
                 activeAutomation.restartAfterFirstWorldGen &&
@@ -925,7 +927,7 @@ class ServerHostService : Service() {
                                     pendingSyncUpload = false
                                     syncSaveSawComplete = false
                                     lastCloudSyncAt = now
-                                    syncCoordinator.uploadWorldNow(sync, reason = "auto-sync") { msg, err ->
+                                    syncCoordinator.uploadWorldNow(sync, reason = AppStrings.get(R.string.sync_reason_auto_sync)) { msg, err ->
                                         appendLine("$APP $msg", isError = err)
                                     }
                                 }
@@ -965,7 +967,7 @@ class ServerHostService : Service() {
             return
         }
         if (cmd.equals("exit", ignoreCase = true) || cmd.equals("exit-nosave", ignoreCase = true)) {
-            updateState(ServerRunState.STOPPING, "Shutting down…")
+            updateState(ServerRunState.STOPPING, getString(R.string.host_shutting_down))
             scheduleStopTimeout()
         }
     }
@@ -980,8 +982,8 @@ class ServerHostService : Service() {
         restartRequested.set(restart)
         if (restart) appendLine("$APP Restarting… sending 'exit' so the world is saved first.", isError = false)
         else appendLine("$APP Stopping… sending 'exit' so the world is saved first.", isError = false)
-        updateState(ServerRunState.STOPPING, if (restart) "Saving, then restarting…" else "Saving & stopping…")
-        updateNotification(activeServerName ?: "Server", if (restart) "Restarting…" else "Saving & stopping…")
+        updateState(ServerRunState.STOPPING, if (restart) getString(R.string.host_saving_then_restarting) else getString(R.string.host_saving_and_stopping))
+        updateNotification(activeServerName ?: getString(R.string.ss_page_server), if (restart) getString(R.string.host_restarting) else getString(R.string.host_saving_and_stopping))
         if (process == null) {
             // Still preparing (copying tModLoader): nothing to save yet.
             appendLine("$APP The server process has not started yet; cancelling.", isError = false)
@@ -1010,7 +1012,7 @@ class ServerHostService : Service() {
         appendLine("$APP Force stop: killing the server processes now (no save).", isError = true)
         forceStopped.set(true)
         restartRequested.set(false)
-        updateState(ServerRunState.STOPPING, "Force stopping…")
+        updateState(ServerRunState.STOPPING, getString(R.string.host_force_stopping))
         killProcessTree()
     }
 
@@ -1038,7 +1040,7 @@ class ServerHostService : Service() {
         val endpoint = publicIp.publicEndpoint(server.world.port)
         if (issues.isNotEmpty() || endpoint == null) {
             val reasons = PublicIpIssueText.describe(issues, publicIp, server.world.port)
-            fail("Public IP configuration is incomplete or invalid ($reasons). Check Server settings → Network.")
+            fail(getString(R.string.host_public_ip_invalid, reasons))
             return null
         }
         val targetArch = LinuxTools.targetArch(this)
@@ -1050,12 +1052,12 @@ class ServerHostService : Service() {
         val frpInstall = FrpcVersion.pick(frpInstalls.map { it.version })
             ?.let { picked -> frpInstalls.firstOrNull { it.version == picked } }
         if (frpInstall == null) {
-            skipTunnel("frpc ${FreeFrpRelay.FRPC_VERSION} is not installed, so Public IP is off for this run. Install it in Settings → Installations.")
+            skipTunnel(getString(R.string.host_frpc_not_installed, FreeFrpRelay.FRPC_VERSION))
             return null
         }
         val frpcBinary = FrpClientLocator.findBinary(File(filesDir, frpInstall.relativePath))
         if (frpcBinary == null) {
-            skipTunnel("frpc binary was not found in the installed frp folder, so Public IP is off for this run. Reinstall frpc in Settings → Installations.")
+            skipTunnel(getString(R.string.host_frpc_binary_missing))
             return null
         }
         runCatching { RootfsPreparer.prepare(environment.rootfs) }
@@ -1080,7 +1082,7 @@ class ServerHostService : Service() {
         val invocation = FrpLinuxLaunch.build(environment, frpcBinary, configDir)
         publicAddress = endpoint
         tunnelState = TunnelState.CONNECTING
-        tunnelDetail = "Connecting to ${publicIp.effectiveAddr()}:${publicIp.effectiveControlPort()}…"
+        tunnelDetail = getString(R.string.host_tunnel_connecting, publicIp.effectiveAddr(), publicIp.effectiveControlPort())
         return PreparedFrpTunnel(server, endpoint, environment, configDir, invocation)
     }
 
@@ -1105,7 +1107,7 @@ class ServerHostService : Service() {
             builder.start()
         } catch (e: Exception) {
             tunnelState = TunnelState.ERROR
-            tunnelDetail = "Could not start frpc: ${e.message ?: e.javaClass.simpleName}"
+            tunnelDetail = getString(R.string.host_could_not_start_frpc, e.message ?: e.javaClass.simpleName)
             appendLine("$APP $tunnelDetail", isError = true)
             updateState(currentState, statusDetail)
             return
@@ -1161,19 +1163,19 @@ class ServerHostService : Service() {
             FrpLogEvent.Connecting -> Unit
             FrpLogEvent.LoggedIn -> {
                 tunnelState = TunnelState.CONNECTING
-                tunnelDetail = "Logged in to relay, binding port ${prepared.server.world.port}…"
+                tunnelDetail = getString(R.string.host_relay_logged_in, prepared.server.world.port)
                 updateState(currentState, statusDetail)
                 return FrpLineResult.LOGGED_IN
             }
             FrpLogEvent.ProxyStarted -> {
                 tunnelState = TunnelState.CONNECTED
-                tunnelDetail = "Public IP active: ${prepared.endpoint}"
+                tunnelDetail = getString(R.string.host_public_ip_active, prepared.endpoint)
                 appendLine("$APP ${FrpLinuxLaunch.startedLine(prepared.server)}", isError = false)
                 appendLine("$APP Public IP active! Players can join via IP: ${prepared.endpoint}", isError = false)
-                val nextDetail = if (currentState == ServerRunState.RUNNING) "Running · ${prepared.endpoint}" else statusDetail
+                val nextDetail = if (currentState == ServerRunState.RUNNING) getString(R.string.host_running_detail, prepared.endpoint) else statusDetail
                 updateState(currentState, nextDetail)
                 if (currentState == ServerRunState.RUNNING) {
-                    updateNotification(activeServerName ?: "Server", "Running · ${prepared.endpoint}")
+                    updateNotification(activeServerName ?: getString(R.string.ss_page_server), getString(R.string.host_running_detail, prepared.endpoint))
                 }
             }
             is FrpLogEvent.LocalServiceUnreachable -> appendLine("$APP Relay: ${event.detail}", isError = true)
@@ -1196,7 +1198,7 @@ class ServerHostService : Service() {
     private fun dropFrpTunnel(process: Process) {
         if (frpProcess !== process) return
         tunnelState = TunnelState.ERROR
-        tunnelDetail = FRP_RELAY_DROPPED_DETAIL
+        tunnelDetail = frpRelayDroppedDetail()
         appendLine(
             "$APP Relay: the connection to ${FreeFrpRelay.LABEL} dropped. Players on the Public IP were cut off; " +
                 "restart the server to reconnect (same Wi-Fi joins still work).",
@@ -1214,9 +1216,9 @@ class ServerHostService : Service() {
         frpPid = null
         runCatching { frpPidFile().delete() }
         if (currentState == ServerRunState.RUNNING) {
-            val runningDetail = "Running · Public IP dropped"
+            val runningDetail = getString(R.string.host_running_public_ip_dropped)
             updateState(currentState, runningDetail)
-            updateNotification(activeServerName ?: "Server", runningDetail)
+            updateNotification(activeServerName ?: getString(R.string.ss_page_server), runningDetail)
         } else {
             updateState(currentState, statusDetail)
         }

@@ -729,9 +729,9 @@ private fun HeroMetricsRow(
             val uptimeSecs = ((nowMs - activeRun.startedAtMillis) / 1000L).coerceAtLeast(0L)
             val uptime = when {
                 activeRun.startedAtMillis <= 0L -> "—"
-                uptimeSecs < 60 -> "${uptimeSecs}s"
-                uptimeSecs < 3600 -> "${uptimeSecs / 60}m ${uptimeSecs % 60}s"
-                else -> "${uptimeSecs / 3600}h ${(uptimeSecs % 3600) / 60}m"
+                uptimeSecs < 60 -> stringResource(Res.string.duration_seconds, uptimeSecs)
+                uptimeSecs < 3600 -> stringResource(Res.string.duration_minutes_seconds, uptimeSecs / 60, uptimeSecs % 60)
+                else -> stringResource(Res.string.duration_hours_minutes, uptimeSecs / 3600, (uptimeSecs % 3600) / 60)
             }
             MetricItem(Res.drawable.pixel_players, stringResource(Res.string.dashboard_players), "${activeRun.onlinePlayers} / ${server.world.maxPlayers}") {
                 showRoster = true

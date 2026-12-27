@@ -9,17 +9,24 @@ import com.tml.pockethoster.linux.DependencySetId
 import com.tml.pockethoster.linux.DependencySets
 import com.tml.pockethoster.linux.DpkgDatabase
 import com.tml.pockethoster.linux.ProotAvailability
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 /**
  * The things the Linux (PRoot) engine needs before any server can run: the first three always,
  * [MONO] only while a vanilla Terraria server exists.
  */
-enum class LinuxSetupStepId(val title: String, val shortTitle: String) {
-    DISTRO("Debian 13 (trixie) root filesystem", "Linux (Debian 13)"),
-    RUNTIME(".NET 8 runtime", ".NET 8 runtime"),
-    DEPENDENCIES(".NET 8 dependencies for Debian 13", ".NET 8 packages"),
-    MONO("Mono runtime for Terraria (Debian 13 packages)", "Mono packages"),
-    FRP_CLIENT("frp tunnel client (frpc)", "frpc"),
+enum class LinuxSetupStepId(@StringRes private val titleRes: Int, @StringRes private val shortTitleRes: Int) {
+    DISTRO(R.string.linux_step_title_distro, R.string.linux_step_short_distro),
+    RUNTIME(R.string.linux_step_title_runtime, R.string.linux_step_short_runtime),
+    DEPENDENCIES(R.string.linux_step_title_dependencies, R.string.linux_step_short_dependencies),
+    MONO(R.string.linux_step_title_mono, R.string.linux_step_short_mono),
+    FRP_CLIENT(R.string.linux_step_title_frp_client, R.string.linux_step_short_frp_client);
+
+    val shortTitle: String get() = AppStrings.get(shortTitleRes)
+
+    val title: String get() = AppStrings.get(titleRes)
 }
 
 /**
@@ -27,9 +34,11 @@ enum class LinuxSetupStepId(val title: String, val shortTitle: String) {
  * install steps: Terraria setup is the Debian 13 root filesystem plus the Mono packages vanilla
  * Terraria runs on; tModLoader setup is the .NET 8 runtime plus its Debian packages.
  */
-enum class LinuxSetupGroupId(val title: String, val members: List<LinuxSetupStepId>) {
-    TERRARIA("Terraria setup", listOf(LinuxSetupStepId.DISTRO, LinuxSetupStepId.MONO)),
-    TMODLOADER("tModLoader setup", listOf(LinuxSetupStepId.RUNTIME, LinuxSetupStepId.DEPENDENCIES)),
+enum class LinuxSetupGroupId(@StringRes private val titleRes: Int, val members: List<LinuxSetupStepId>) {
+    TERRARIA(R.string.linux_group_terraria, listOf(LinuxSetupStepId.DISTRO, LinuxSetupStepId.MONO)),
+    TMODLOADER(R.string.linux_group_tmodloader, listOf(LinuxSetupStepId.RUNTIME, LinuxSetupStepId.DEPENDENCIES));
+
+    val title: String get() = AppStrings.get(titleRes)
 }
 
 /** One row of the dialog: its status, one status line, one detail line and overall progress. */
@@ -274,10 +283,10 @@ object LinuxSetup {
         fun make(status: LinuxSetupStatus, text: String, detail: String?, problem: String? = null) =
             LinuxSetupGroup(id, status, text, detail, if (status == LinuxSetupStatus.INSTALLED) 1.0 else progress, problem, downloadBytes)
         return when {
-            pending.isEmpty() -> make(LinuxSetupStatus.INSTALLED, "Installed", null)
+            pending.isEmpty() -> make(LinuxSetupStatus.INSTALLED, AppStrings.get(R.string.installations_detail_installed_at), null)
             running != null -> {
                 val job = running.job?.takeIf { it.phase.active }
-                val phase = job?.phaseLabel ?: "Installing"
+                val phase = job?.phaseLabel ?: AppStrings.get(R.string.job_phase_installing)
                 make(LinuxSetupStatus.IN_PROGRESS, "$phase · ${running.id.shortTitle}", job?.phaseMessage)
             }
             broken != null -> make(
@@ -291,10 +300,10 @@ object LinuxSetup {
                 val waitsForTerraria = id != LinuxSetupGroupId.TERRARIA &&
                     state.groupMembersPending(LinuxSetupGroupId.TERRARIA) &&
                     pending.any { it.id == LinuxSetupStepId.DEPENDENCIES }
-                make(LinuxSetupStatus.IN_PROGRESS, if (waitsForTerraria) "Waiting for Terraria setup" else "Queued", null)
+                make(LinuxSetupStatus.IN_PROGRESS, if (waitsForTerraria) AppStrings.get(R.string.linuxsetup_waiting_for_terraria_setup) else AppStrings.get(R.string.job_phase_queued), null)
             }
-            pending.size < members.size -> make(LinuxSetupStatus.NOT_INSTALLED, "Partly installed", null)
-            else -> make(LinuxSetupStatus.NOT_INSTALLED, "Not installed", null)
+            pending.size < members.size -> make(LinuxSetupStatus.NOT_INSTALLED, AppStrings.get(R.string.linuxsetup_partly_installed), null)
+            else -> make(LinuxSetupStatus.NOT_INSTALLED, AppStrings.get(R.string.deps_not_installed), null)
         }
     }
 
@@ -316,13 +325,13 @@ object LinuxSetup {
         }
         val progress = active?.let { it.downloadFraction.takeIf { _ -> it.phase == JobPhase.DOWNLOADING } ?: it.phaseProgress }
         val text = when (status) {
-            LinuxSetupStatus.IN_PROGRESS -> (active?.phaseLabel ?: "Installing") + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
+            LinuxSetupStatus.IN_PROGRESS -> (active?.phaseLabel ?: AppStrings.get(R.string.job_phase_installing)) + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
             LinuxSetupStatus.INSTALLED -> requirement.statusText
             else -> requirement.status.label
         }
         val problem = when (status) {
-            LinuxSetupStatus.FAILED -> if (latest?.phase == JobPhase.CANCELLED) "Install cancelled" else latest?.error ?: "Install failed"
-            LinuxSetupStatus.PAUSED -> latest?.pauseReason ?: "Install interrupted"
+            LinuxSetupStatus.FAILED -> if (latest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else latest?.error ?: AppStrings.get(R.string.notif_install_failed)
+            LinuxSetupStatus.PAUSED -> latest?.pauseReason ?: AppStrings.get(R.string.linuxsetup_install_interrupted)
             else -> null
         }
         return LinuxSetupStep(id, status, text, progress, problem, latest, downloadBytes)
@@ -338,9 +347,9 @@ object LinuxSetup {
         packageInstall: ProotAvailability,
     ): LinuxSetupStep {
         val set = DependencySets.get(DISTRO, setId)
-            ?: return LinuxSetupStep(stepId, LinuxSetupStatus.UNAVAILABLE, "Not available", null, "Dependency set not defined", null, null)
+            ?: return LinuxSetupStep(stepId, LinuxSetupStatus.UNAVAILABLE, AppStrings.get(R.string.linuxsetup_not_available), null, AppStrings.get(R.string.linuxsetup_dependency_set_not_defined), null, null)
         if (!distroInstalled) {
-            return LinuxSetupStep(stepId, LinuxSetupStatus.WAITING, "After Debian 13", null, null, null, null)
+            return LinuxSetupStep(stepId, LinuxSetupStatus.WAITING, AppStrings.get(R.string.linuxsetup_after_debian_13), null, null, null, null)
         }
         val line = DependencyOverview.line(set, db ?: DpkgDatabase.EMPTY, records, jobs, packageInstall)
         // "Detected installed" means every package of the set is in Debian's dpkg database.
@@ -356,8 +365,8 @@ object LinuxSetup {
         val job = line.job
         val progress = job?.takeIf { it.phase.active }?.let { it.downloadFraction.takeIf { _ -> it.phase == JobPhase.DOWNLOADING } ?: it.phaseProgress }
         val problem = when (status) {
-            LinuxSetupStatus.FAILED -> if (job?.phase == JobPhase.CANCELLED) "Install cancelled" else job?.error ?: line.notes.lastOrNull() ?: "Verification failed"
-            LinuxSetupStatus.PAUSED -> job?.pauseReason ?: "Install interrupted"
+            LinuxSetupStatus.FAILED -> if (job?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else job?.error ?: line.notes.lastOrNull() ?: AppStrings.get(R.string.instmgr_verification_failed)
+            LinuxSetupStatus.PAUSED -> job?.pauseReason ?: AppStrings.get(R.string.linuxsetup_install_interrupted)
             LinuxSetupStatus.UNAVAILABLE -> (packageInstall as? ProotAvailability.Unavailable)?.reason
             else -> null
         }
@@ -430,15 +439,15 @@ object LinuxSetup {
             if (!hasTerraria || missingMono.isNotEmpty()) {
                 val parts = buildList {
                     if (!hasTerraria) add("Terraria Dedicated Server")
-                    if (missingMono.isNotEmpty()) add("Mono runtime for Terraria")
+                    if (missingMono.isNotEmpty()) add(AppStrings.get(R.string.linuxsetup_mono_runtime_for_terraria))
                 }.joinToString(" and ")
-                return "Terraria setup incomplete" to
-                    "This server needs $parts installed first. Install them in Settings → Installations, then press Start again."
+                return AppStrings.get(R.string.linuxsetup_terraria_setup_incomplete) to
+                    AppStrings.get(R.string.linuxsetup_this_server_needs_installed_first, parts)
             }
         }
         if (server.software == ServerSoftware.TMODLOADER && !hasDotnet8(installed)) {
-            return ".NET 8 isn't installed" to
-                "tModLoader servers run on the .NET 8 runtime. Install it in Settings → Installations, then press Start again."
+            return AppStrings.get(R.string.linuxsetup_net_8_isn_t_installed) to
+                AppStrings.get(R.string.linuxsetup_tmodloader_servers_run_on_the)
         }
         // Public IP without frpc does not block Start: the server runs locally and shows its LAN address.
         return null
@@ -452,9 +461,9 @@ object LinuxSetup {
     fun formatBytes(bytes: Long): String {
         val gb = bytes / (1024.0 * 1024.0 * 1024.0)
         return if (gb >= 1.0) {
-            String.format(java.util.Locale.US, "%.1f GB", gb)
+            AppStrings.get(R.string.unit_gb, String.format(java.util.Locale.US, "%.1f", gb))
         } else {
-            String.format(java.util.Locale.US, "%.0f MB", bytes / (1024.0 * 1024.0))
+            AppStrings.get(R.string.unit_mb, String.format(java.util.Locale.US, "%.0f", bytes / (1024.0 * 1024.0)))
         }
     }
 }

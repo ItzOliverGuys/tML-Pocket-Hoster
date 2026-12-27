@@ -1,5 +1,8 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import com.tml.pockethoster.storage.ServerStorageLayout
 import java.io.IOException
 import java.io.InputStream
@@ -63,7 +66,7 @@ interface SharedDocumentStore {
 
 /** Thrown when an operation would overwrite an existing item. */
 class NameConflictException(name: String) :
-    IOException("An item with that name already exists: $name")
+    IOException(AppStrings.get(R.string.storage_name_exists, name))
 
 /** Thrown when a destination is not valid for an operation (e.g. a folder into itself). */
 class InvalidDestinationException(message: String) : IOException(message)
@@ -163,14 +166,14 @@ class SharedStorageRepository(
         val id = requireValidServerId(serverId)
         val serversDir = store.findChild(rootDocumentId, SERVERS_DIR_NAME) ?: return
         if (!serversDir.isDirectory) {
-            throw IOException("Servers storage entry is not a directory")
+            throw IOException(AppStrings.get(R.string.storage_servers_not_dir))
         }
         val serverDir = store.findChild(serversDir.id, id) ?: return
         if (!serverDir.isDirectory) {
-            throw IOException("Server storage entry is not a directory")
+            throw IOException(AppStrings.get(R.string.storage_server_not_dir))
         }
         if (!store.deleteDocument(serverDir.id)) {
-            throw IOException("Unable to delete server directory")
+            throw IOException(AppStrings.get(R.string.storage_delete_server_dir_failed))
         }
     }
 
@@ -197,7 +200,7 @@ class SharedStorageRepository(
     fun readTextFile(path: List<String>, maxBytes: Long = TextFiles.MAX_EDITABLE_BYTES): TextFileRead {
         val (parentPath, name) = splitParent(path)
         val document = resolveDocument(parentPath, name)
-        if (document.isDirectory) throw IOException("Not a file: $name")
+        if (document.isDirectory) throw IOException(AppStrings.get(R.string.storage_not_a_file, name))
         val size = document.sizeBytes
         if (size != null && size > maxBytes) return TextFileRead.TooLarge(size, maxBytes)
         val bytes = store.openInputStream(document.id).use { input ->
@@ -228,11 +231,11 @@ class SharedStorageRepository(
         requireModifiable(path)
         val (parentPath, name) = splitParent(path)
         if (!canCreateIn(parentPath)) {
-            throw InvalidDestinationException("Only files inside a server's folder can be edited")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_edit_outside_server))
         }
         val parent = resolveDirectory(parentPath)
         val target = findChildOrThrow(parent, name)
-        if (target.isDirectory) throw IOException("Not a file: $name")
+        if (target.isDirectory) throw IOException(AppStrings.get(R.string.storage_not_a_file, name))
         val tempName = allocateUniqueName(parent.id, TextFiles.tempNameFor(name))
         val temp = store.createFile(parent.id, tempName)
         try {
@@ -243,14 +246,14 @@ class SharedStorageRepository(
             }
             val written = store.findChild(parent.id, tempName)?.sizeBytes
             if (written != null && written != bytes.size.toLong()) {
-                throw IOException("The file could not be written completely")
+                throw IOException(AppStrings.get(R.string.storage_write_incomplete))
             }
             store.replaceDocument(temp.id, target.id, parent.id)
         } catch (error: Throwable) {
             runCatching { store.deleteDocument(temp.id) }
             throw error
         }
-        return store.findChild(parent.id, name) ?: throw IOException("Item not found: $name")
+        return store.findChild(parent.id, name) ?: throw IOException(AppStrings.get(R.string.storage_item_not_found, name))
     }
 
     /**
@@ -279,7 +282,7 @@ class SharedStorageRepository(
         val source = resolveDocument(sourceParentPath, sourceName)
         val target = resolveWritableDirectory(targetPath)
         if (source.isDirectory && isPathInside(targetPath, sourcePath)) {
-            throw InvalidDestinationException("Cannot copy a folder into itself or one of its subfolders")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_copy_into_self))
         }
         val name = allocateUniqueName(target.id, source.name)
         return copyInto(source, target.id, name)
@@ -296,7 +299,7 @@ class SharedStorageRepository(
             splitParent(path)
             requireSameServer(path, targetPath)
             if (isPathInside(targetPath, path)) {
-                throw InvalidDestinationException("Cannot copy a folder into itself or one of its subfolders")
+                throw InvalidDestinationException(AppStrings.get(R.string.storage_copy_into_self))
             }
         }
         resolveWritableDirectory(targetPath)
@@ -319,10 +322,10 @@ class SharedStorageRepository(
         if (source.id == target.id ||
             (source.isDirectory && isPathInside(targetPath, sourcePath))
         ) {
-            throw InvalidDestinationException("Cannot move a folder into itself or one of its subfolders")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_move_into_self))
         }
         if (sourceParent.id == target.id) {
-            throw InvalidDestinationException("The item is already in this folder")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_already_in_folder))
         }
         val name = allocateUniqueName(target.id, source.name)
         if (name == source.name) {
@@ -332,16 +335,16 @@ class SharedStorageRepository(
         val copy = copyInto(source, target.id, name)
         val problem = try {
             val freshSource = store.findChild(sourceParent.id, source.name)
-                ?: throw IOException("the original disappeared while copying")
+                ?: throw IOException(AppStrings.get(R.string.storage_original_disappeared))
             val freshCopy = store.findChild(target.id, name)
-                ?: throw IOException("the copy could not be found")
+                ?: throw IOException(AppStrings.get(R.string.storage_copy_not_found))
             copyMismatch(freshSource, freshCopy, source.name)
         } catch (error: Exception) {
-            "the copy could not be verified (${failureMessage(error)})"
+            AppStrings.get(R.string.storage_copy_unverified, failureMessage(error))
         }
         if (problem != null) {
             runCatching { store.deleteDocument(copy.id) }
-            throw IOException("Could not move ${source.name}: $problem. The original was kept.")
+            throw IOException(AppStrings.get(R.string.storage_move_failed_kept, source.name, problem))
         }
         val originalRemoved = runCatching { store.deleteDocument(source.id) }.getOrDefault(false)
         if (!originalRemoved) {
@@ -354,11 +357,10 @@ class SharedStorageRepository(
             }.getOrDefault(false)
             if (originalIntact) {
                 runCatching { store.deleteDocument(copy.id) }
-                throw IOException("Unable to remove the original after copying: ${source.name}. Nothing was moved.")
+                throw IOException(AppStrings.get(R.string.storage_remove_original_failed, source.name))
             }
             throw IOException(
-                "Copied ${source.name} to its new folder as $name, but the original could only be " +
-                    "partly removed. Both are kept.",
+                AppStrings.get(R.string.storage_partly_removed, source.name, name),
             )
         }
         return copy
@@ -375,7 +377,7 @@ class SharedStorageRepository(
             requireModifiable(path)
             requireSameServer(path, targetPath)
             if (isPathInside(targetPath, path)) {
-                throw InvalidDestinationException("Cannot move a folder into itself or one of its subfolders")
+                throw InvalidDestinationException(AppStrings.get(R.string.storage_move_into_self))
             }
         }
         resolveWritableDirectory(targetPath)
@@ -395,7 +397,7 @@ class SharedStorageRepository(
             val parent = resolveDirectory(parentPath)
             val entry = findChildOrThrow(parent, name)
             if (entry.id == rootDocumentId) throw ProtectedItemException(name)
-            if (!store.deleteDocument(entry.id)) throw IOException("Unable to delete item: $name")
+            if (!store.deleteDocument(entry.id)) throw IOException(AppStrings.get(R.string.storage_delete_item_failed, name))
             name
         }
     }
@@ -405,7 +407,7 @@ class SharedStorageRepository(
         val result = zipItems(listOf(sourcePath), targetPath)
         result.archive?.let { return it }
         val failure = result.items.failed.firstOrNull()
-        throw failure?.error ?: IOException(failure?.message ?: "Unable to create archive")
+        throw failure?.error ?: IOException(failure?.message ?: AppStrings.get(R.string.storage_archive_failed))
     }
 
     /**
@@ -419,12 +421,12 @@ class SharedStorageRepository(
      * removes the incomplete archive and is thrown.
      */
     fun zipItems(sourcePaths: List<List<String>>, targetPath: List<String>): ZipResult {
-        require(sourcePaths.isNotEmpty()) { "Nothing to archive" }
+        require(sourcePaths.isNotEmpty()) { AppStrings.get(R.string.storage_nothing_to_archive) }
         sourcePaths.forEach { path ->
             splitParent(path)
             requireSameServer(path, targetPath)
             if (isPathInside(targetPath, path)) {
-                throw InvalidDestinationException("Cannot archive a folder into itself")
+                throw InvalidDestinationException(AppStrings.get(R.string.storage_archive_into_self))
             }
         }
         val target = resolveWritableDirectory(targetPath)
@@ -498,7 +500,7 @@ class SharedStorageRepository(
                 throw if (error is IOException || error is SecurityException) {
                     error
                 } else {
-                    IOException("Unable to import ${plan.name}", error)
+                    IOException(AppStrings.get(R.string.storage_import_failed, plan.name), error)
                 }
             }
             created += document
@@ -510,7 +512,7 @@ class SharedStorageRepository(
     fun exportFile(path: List<String>, output: OutputStream) {
         val (parentPath, name) = splitParent(path)
         val document = resolveDocument(parentPath, name)
-        if (document.isDirectory) throw IOException("Not a file: $name")
+        if (document.isDirectory) throw IOException(AppStrings.get(R.string.storage_not_a_file, name))
         store.openInputStream(document.id).use { input -> input.copyTo(output) }
     }
 
@@ -675,8 +677,8 @@ class SharedStorageRepository(
 
     private fun snapshotImport(source: ImportSource, depth: Int): ImportPlan {
         val name = source.name
-        if (!isSafeSegment(name)) throw IllegalArgumentException("Invalid filename: $name")
-        if (depth > MAX_IMPORT_DEPTH) throw IOException("Folder structure is too deep to import")
+        if (!isSafeSegment(name)) throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_filename_named, name))
+        if (depth > MAX_IMPORT_DEPTH) throw IOException(AppStrings.get(R.string.storage_too_deep))
         if (!source.isDirectory) return ImportPlan(name, source, null)
         val children = source.children().map { snapshotImport(it, depth + 1) }
         return ImportPlan(name, source, children)
@@ -747,9 +749,9 @@ class SharedStorageRepository(
             )
 
     private fun resolveWritableDirectory(path: List<String>): SharedDocument {
-        if (path.any { !isSafeSegment(it) }) throw IllegalArgumentException("Invalid path segment")
+        if (path.any { !isSafeSegment(it) }) throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_path_segment))
         if (!canCreateIn(path)) {
-            throw InvalidDestinationException("Items can only be added inside a server's folder")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_add_outside_server))
         }
         return resolveDirectory(path)
     }
@@ -757,17 +759,17 @@ class SharedStorageRepository(
     /** Copies, moves and archives never cross from one server's folder into another's. */
     private fun requireSameServer(sourcePath: List<String>, targetPath: List<String>) {
         if (sourcePath.any { !isSafeSegment(it) } || targetPath.any { !isSafeSegment(it) }) {
-            throw IllegalArgumentException("Invalid path segment")
+            throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_path_segment))
         }
         listOf(sourcePath, targetPath).forEach { path ->
             if (path.size >= 2 && path[0] == SERVERS_DIR_NAME && !isValidServerId(path[1])) {
-                throw IllegalArgumentException("Invalid server ID")
+                throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
             }
         }
         val sourceServer = serverIdOf(sourcePath)
         val targetServer = serverIdOf(targetPath)
         if (sourceServer == null || targetServer == null || sourceServer != targetServer) {
-            throw InvalidDestinationException("Items can only be copied or moved within the same server")
+            throw InvalidDestinationException(AppStrings.get(R.string.storage_cross_server))
         }
     }
 
@@ -777,8 +779,8 @@ class SharedStorageRepository(
     }
 
     private fun splitParent(path: List<String>): Pair<List<String>, String> {
-        require(path.isNotEmpty()) { "Invalid path" }
-        require(path.all { isSafeSegment(it) }) { "Invalid path segment" }
+        require(path.isNotEmpty()) { AppStrings.get(R.string.storage_invalid_path) }
+        require(path.all { isSafeSegment(it) }) { AppStrings.get(R.string.storage_invalid_path_segment) }
         return path.dropLast(1) to path.last()
     }
 
@@ -788,28 +790,28 @@ class SharedStorageRepository(
     }
 
     private fun findChildOrThrow(parent: SharedDocument, name: String): SharedDocument {
-        if (!isSafeSegment(name)) throw IllegalArgumentException("Invalid path segment")
+        if (!isSafeSegment(name)) throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_path_segment))
         return store.findChild(parent.id, name)
-            ?: throw IOException("Item not found: $name")
+            ?: throw IOException(AppStrings.get(R.string.storage_item_not_found, name))
     }
 
     private fun resolveDirectory(path: List<String>): SharedDocument {
         if (path.any { !isSafeSegment(it) }) {
-            throw IllegalArgumentException("Invalid path segment")
+            throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_path_segment))
         }
         if (path.firstOrNull() == SERVERS_DIR_NAME &&
             path.size >= 2 &&
             !isValidServerId(path[1])
         ) {
-            throw IllegalArgumentException("Invalid server ID")
+            throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         }
 
         var current = SharedDocument(rootDocumentId, APP_DIR_NAME, true, null)
         for (segment in path) {
             val child = store.findChild(current.id, segment)
-                ?: throw IOException("Folder not found: $segment")
+                ?: throw IOException(AppStrings.get(R.string.storage_folder_not_found, segment))
             if (!child.isDirectory) {
-                throw IOException("Not a folder: $segment")
+                throw IOException(AppStrings.get(R.string.storage_not_a_folder, segment))
             }
             current = child
         }
@@ -818,12 +820,12 @@ class SharedStorageRepository(
 
     private fun findOrCreateDirectory(parentId: String, name: String): SharedDocument {
         if (!isSafeSegment(name)) {
-            throw IllegalArgumentException("Invalid directory name")
+            throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_dir_name))
         }
         val existing = store.findChild(parentId, name)
         if (existing != null) {
             if (!existing.isDirectory) {
-                throw IOException("Storage entry is not a directory: $name")
+                throw IOException(AppStrings.get(R.string.storage_entry_not_dir, name))
             }
             return existing
         }
@@ -843,7 +845,7 @@ class SharedStorageRepository(
         }
 
         fun requireValidServerId(serverId: String): String {
-            require(isValidServerId(serverId)) { "Invalid server ID" }
+            require(isValidServerId(serverId)) { AppStrings.get(R.string.storage_invalid_server_id) }
             return serverId
         }
 
@@ -905,14 +907,14 @@ class SharedStorageRepository(
 
         /** Returns a user-facing reason [name] is invalid, or null when it is a valid filename. */
         fun fileNameProblem(name: String): String? = when {
-            name.isBlank() -> "Enter a name"
-            name == "." || name == ".." -> "That name is reserved"
-            name.contains('/') || name.contains('\\') -> "Names cannot contain / or \\"
-            name.any { it.isISOControl() } -> "Names cannot contain control characters"
-            name.any { it in INVALID_NAME_CHARS } -> "Names cannot contain : * ? \" < > |"
-            name.endsWith('.') || name.endsWith(' ') -> "Names cannot end with a dot or space"
-            name.startsWith(' ') -> "Names cannot start with a space"
-            name.toByteArray(Charsets.UTF_8).size > 255 -> "That name is too long"
+            name.isBlank() -> AppStrings.get(R.string.storage_name_enter)
+            name == "." || name == ".." -> AppStrings.get(R.string.storage_name_reserved)
+            name.contains('/') || name.contains('\\') -> AppStrings.get(R.string.storage_name_slash)
+            name.any { it.isISOControl() } -> AppStrings.get(R.string.storage_name_control)
+            name.any { it in INVALID_NAME_CHARS } -> AppStrings.get(R.string.storage_name_invalid_chars)
+            name.endsWith('.') || name.endsWith(' ') -> AppStrings.get(R.string.storage_name_trailing)
+            name.startsWith(' ') -> AppStrings.get(R.string.storage_name_leading_space)
+            name.toByteArray(Charsets.UTF_8).size > 255 -> AppStrings.get(R.string.storage_name_too_long)
             else -> null
         }
 
@@ -920,7 +922,7 @@ class SharedStorageRepository(
 
         fun validateFileName(name: String) {
             val problem = fileNameProblem(name)
-            require(problem == null) { problem ?: "Invalid filename" }
+            require(problem == null) { problem ?: AppStrings.get(R.string.storage_invalid_filename) }
         }
     }
 }

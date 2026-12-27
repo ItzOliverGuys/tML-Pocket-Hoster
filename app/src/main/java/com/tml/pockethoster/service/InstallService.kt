@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import com.tml.pockethoster.R
 
 /**
  * Foreground service (type dataSync) that runs queued install jobs side by side, up to
@@ -75,7 +76,7 @@ class InstallService : Service() {
         if (refusal != null) {
             // E.g. Android 15+'s daily dataSync limit is used up: queued installs wait as paused
             // (with the reason) instead of the app crashing; Resume starts them again later.
-            refuse("Android refused to run installs in the background: ${refusal.message ?: refusal.javaClass.simpleName}")
+            refuse(getString(R.string.install_svc_android_refused_to_run_installs, refusal.message ?: refusal.javaClass.simpleName))
             return START_NOT_STICKY
         }
         pump()
@@ -94,7 +95,7 @@ class InstallService : Service() {
                         active.remove(job.id)
                         // The claimed job never started: put it back as paused with the others.
                         manager.releaseClaim(job.id)
-                        refuseLocked("Android refused to run installs in the background")
+                        refuseLocked(getString(R.string.install_svc_android_refused_to_run_installs_2))
                         return
                     }
                 } else {
@@ -164,7 +165,7 @@ class InstallService : Service() {
     private fun placeholder(): Notification = InstallNotifications.build(
         this,
         com.tml.pockethoster.install.NotificationSpec(
-            notificationId = PLACEHOLDER_ID, jobId = "", title = "Installations", text = "Checking install queue",
+            notificationId = PLACEHOLDER_ID, jobId = "", title = getString(R.string.installations_title), text = getString(R.string.install_svc_checking_install_queue),
             showProgress = true, progress = 0, indeterminate = true, ongoing = true, autoCancel = false, actions = emptyList(),
         ),
     )

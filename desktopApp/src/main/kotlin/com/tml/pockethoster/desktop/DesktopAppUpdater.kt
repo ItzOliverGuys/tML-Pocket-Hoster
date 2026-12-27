@@ -10,6 +10,8 @@ import java.net.URL
 import java.util.Properties
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 data class DesktopBuildInfo(
     val packageVersion: String,
@@ -35,11 +37,11 @@ class DesktopAppUpdater(
             ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         conn.disconnect()
         if (code !in 200..299) {
-            return AppUpdateCheckResult.Failed("GitHub returned HTTP $code while checking updates.")
+            return AppUpdateCheckResult.Failed(resString(Res.string.dupd_github_http, code))
         }
         parseReleasesResponse(body, buildInfo.packageVersion, paths.os)
     }.getOrElse { err ->
-        AppUpdateCheckResult.Failed(err.message ?: "Could not reach GitHub Releases.")
+        AppUpdateCheckResult.Failed(err.message ?: resString(Res.string.dupd_unreachable))
     }
 
     /**
@@ -62,7 +64,7 @@ class DesktopAppUpdater(
             val code = conn.responseCode
             if (code !in 200..299) {
                 conn.disconnect()
-                return "Download failed (HTTP $code)."
+                return resString(Res.string.dupd_download_http, code)
             }
             val total = conn.contentLengthLong.takeIf { it > 0L } ?: update.sizeBytes
             conn.inputStream.use { input ->
@@ -97,7 +99,7 @@ class DesktopAppUpdater(
 
         launchDownloadedFile(target, paths.os, onReadyToExit)
     }.getOrElse { err ->
-        err.message ?: "Update download failed."
+        err.message ?: resString(Res.string.dupd_download_failed)
     }
 
     private fun launchDownloadedFile(file: File, os: DesktopOs, onReadyToExit: () -> Unit): String? {
@@ -114,17 +116,17 @@ class DesktopAppUpdater(
                     if (Desktop.isDesktopSupported()) {
                         Desktop.getDesktop().open(file.parentFile)
                     }
-                    "Downloaded ${file.name}. Extract it over your portable folder to finish updating."
+                    resString(Res.string.dupd_downloaded_extract, file.name)
                 }
             }
             DesktopOs.LINUX -> {
                 runCatching { ProcessBuilder("xdg-open", file.absolutePath).start() }
                     .onFailure { runCatching { ProcessBuilder("xdg-open", file.parentFile.absolutePath).start() } }
-                "Downloaded ${file.name} to ${file.parentFile.absolutePath}. Install it with your package manager (or `sudo apt install ./${file.name}`)."
+                resString(Res.string.dupd_downloaded_linux, file.name, file.parentFile.absolutePath, file.name)
             }
             DesktopOs.MACOS -> {
                 runCatching { ProcessBuilder("open", file.parentFile.absolutePath).start() }
-                "Downloaded ${file.name} to ${file.parentFile.absolutePath}."
+                resString(Res.string.dupd_downloaded_to, file.name, file.parentFile.absolutePath)
             }
         }
     }
@@ -153,7 +155,7 @@ class DesktopAppUpdater(
                 return conn
             }
         }
-        throw IllegalStateException("Too many redirects while contacting update server.")
+        throw IllegalStateException(resString(Res.string.dupd_too_many_redirects))
     }
 
     companion object {

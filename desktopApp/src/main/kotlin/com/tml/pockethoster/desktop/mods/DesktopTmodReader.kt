@@ -1,5 +1,8 @@
 package com.tml.pockethoster.desktop.mods
 
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
+
 import com.tml.pockethoster.domain.ModReference
 import com.tml.pockethoster.domain.ModSide
 import com.tml.pockethoster.domain.TmodMetadata
@@ -81,13 +84,13 @@ object TmodReader {
 
             val magic = ByteArray(4).also(input::readFully)
             require(String(magic, Charsets.US_ASCII) == "TMOD") {
-                "Invalid .tmod file header"
+                resString(Res.string.dtmod_invalid_header)
             }
             val loader = string()
             require(
                 (loader.substringBefore('.').toIntOrNull() ?: 0) >= 1 || loader.startsWith("0.11"),
             ) {
-                "Legacy .tmod format ($loader) is not supported"
+                resString(Res.string.dtmod_legacy_format, loader)
             }
 
             val hash = ByteArray(20).also(input::readFully)
@@ -97,16 +100,16 @@ object TmodReader {
             val length = integer()
             val hashStart = input.filePointer
             require(length >= 0 && input.length() - hashStart == length.toLong()) {
-                "Corrupt or truncated .tmod archive"
+                resString(Res.string.dtmod_truncated)
             }
 
             val name = string()
             require(name.matches(MOD_INTERNAL_NAME_REGEX)) {
-                "Invalid internal mod name: $name"
+                resString(Res.string.dtmod_invalid_name, name)
             }
             val version = string()
             val count = integer()
-            require(count in 1..100_000) { "Invalid .tmod entry count" }
+            require(count in 1..100_000) { resString(Res.string.dtmod_invalid_count) }
 
             data class InfoEntry(val unpacked: Int, val packed: Int, val offset: Long)
 
@@ -121,21 +124,21 @@ object TmodReader {
                 val path = readString(table)
                 val unpacked = Integer.reverseBytes(table.readInt())
                 val packed = Integer.reverseBytes(table.readInt())
-                require(unpacked >= 0 && packed >= 0) { "Invalid .tmod entry size" }
+                require(unpacked >= 0 && packed >= 0) { resString(Res.string.dtmod_invalid_entry_size) }
                 if (path == "Info") {
-                    if (infoEntry != null) throw IOException("Duplicate Info entry in .tmod")
+                    if (infoEntry != null) throw IOException(resString(Res.string.dtmod_duplicate_info))
                     infoEntry = InfoEntry(unpacked, packed, offset)
                 }
                 offset += packed.toLong()
-                require(offset <= length.toLong()) { ".tmod file table exceeds payload size" }
+                require(offset <= length.toLong()) { resString(Res.string.dtmod_table_exceeds) }
             }
 
             val dataStart = input.filePointer - tableBuffer.unreadBytes
-            require(dataStart + offset == input.length()) { ".tmod payload is incomplete" }
+            require(dataStart + offset == input.length()) { resString(Res.string.dtmod_payload_incomplete) }
 
-            val info = infoEntry ?: throw IOException("Missing Info entry in .tmod")
+            val info = infoEntry ?: throw IOException(resString(Res.string.dtmod_missing_info))
             require(info.unpacked <= MAX_INFO_BYTES && info.packed <= MAX_INFO_BYTES) {
-                ".tmod Info metadata is too large"
+                resString(Res.string.dtmod_info_too_large)
             }
 
             if (verifyHash) {
@@ -148,7 +151,7 @@ object TmodReader {
                     digest.update(buffer, 0, read)
                 }
                 require(MessageDigest.isEqual(hash, digest.digest())) {
-                    ".tmod SHA-1 integrity check failed"
+                    resString(Res.string.dtmod_sha1_failed)
                 }
             }
 
@@ -196,7 +199,7 @@ object TmodReader {
                             var entry = text()
                             var items = 0
                             while (entry.isNotEmpty()) {
-                                require(++items <= 4096) { "Mod reference list too long" }
+                                require(++items <= 4096) { resString(Res.string.dtmod_reference_list_too_long) }
                                 if (tag == "modReferences") deps.add(entry)
                                 if (tag == "weakReferences") optionalDeps.add(entry)
                                 entry = text()
@@ -289,12 +292,12 @@ object TmodReader {
                 val read = stream.read(buffer)
                 if (read < 0) break
                 require(output.size() + read <= expectedSize && output.size() + read <= maxSize) {
-                    "Decompressed .tmod entry exceeds expected size"
+                    resString(Res.string.dtmod_entry_too_big)
                 }
                 output.write(buffer, 0, read)
             }
             require(output.size() == expectedSize) {
-                "Decompressed .tmod entry size mismatch"
+                resString(Res.string.dtmod_entry_size_mismatch)
             }
             output.toByteArray()
         }
@@ -304,13 +307,13 @@ object TmodReader {
         var shift = 0
         while (true) {
             val next = input.readUnsignedByte()
-            require(shift < 28 || next <= 7) { "Invalid 7-bit encoded string length" }
+            require(shift < 28 || next <= 7) { resString(Res.string.dtmod_invalid_string_length) }
             size = size or ((next and 127) shl shift)
             if (next and 128 == 0) break
             shift += 7
-            require(shift <= 28) { "Invalid 7-bit encoded string length" }
+            require(shift <= 28) { resString(Res.string.dtmod_invalid_string_length) }
         }
-        require(size in 0..262_144) { "String entry too long" }
+        require(size in 0..262_144) { resString(Res.string.dtmod_string_too_long) }
         return ByteArray(size).also(input::readFully).toString(Charsets.UTF_8)
     }
 

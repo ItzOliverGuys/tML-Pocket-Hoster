@@ -1,5 +1,8 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.LinuxEnvironment
 import com.tml.pockethoster.domain.PublicIpConfig
@@ -94,7 +97,7 @@ class ServerRepository(
     fun createServer(draft: ServerDraft): ServerConfig {
         val issues = ServerConfigValidator.validate(draft)
         if (issues.isNotEmpty()) {
-            throw IllegalArgumentException("Invalid server configuration: ${issues.joinToString()}")
+            throw IllegalArgumentException(AppStrings.get(R.string.repo_invalid_config, issues.joinToString()))
         }
         migrateProfilesOutOfServerFolders()
 
@@ -102,7 +105,7 @@ class ServerRepository(
         val profileDir = File(profilesDir, id)
         val filesDir = File(serversDir, id)
         if (!profileDir.mkdirs()) {
-            throw IOException("Unable to create server data directory")
+            throw IOException(AppStrings.get(R.string.repo_create_data_dir_failed))
         }
 
         try {
@@ -129,29 +132,29 @@ class ServerRepository(
             writeConfig(profileDir, server)
             // The server's own files folder starts empty; nothing is created inside it.
             if (!filesDir.isDirectory && !filesDir.mkdirs()) {
-                throw IOException("Unable to create server files directory")
+                throw IOException(AppStrings.get(R.string.repo_create_files_dir_failed))
             }
             notifyChanged()
             return server
         } catch (error: Exception) {
             FileTrees.deleteSafely(filesDir)
             FileTrees.deleteSafely(profileDir)
-            throw if (error is IOException) error else IOException("Unable to save server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_save_config_failed), error)
         }
     }
 
     fun updateServer(id: String, draft: ServerDraft): ServerConfig {
         val issues = ServerConfigValidator.validate(draft)
         if (issues.isNotEmpty()) {
-            throw IllegalArgumentException("Invalid server configuration: ${issues.joinToString()}")
+            throw IllegalArgumentException(AppStrings.get(R.string.repo_invalid_config, issues.joinToString()))
         }
         migrateProfilesOutOfServerFolders()
 
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         if (draft.software != existing.software) {
-            throw IllegalArgumentException("Server software cannot be changed after profile creation")
+            throw IllegalArgumentException(AppStrings.get(R.string.repo_software_immutable))
         }
         val updated = ServerConfig(
             id = existing.id,
@@ -182,7 +185,7 @@ class ServerRepository(
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         if (updated.name != existing.name) notifyChanged()
         return updated
@@ -194,15 +197,15 @@ class ServerRepository(
      */
     fun setMemoryLimit(id: String, memoryLimitMb: Int?): ServerConfig {
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = existing.copy(memoryLimitMb = memoryLimitMb?.let(MemoryAllocation::clamp))
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -212,17 +215,17 @@ class ServerRepository(
      * @throws IllegalArgumentException when the password is not valid for serverconfig.txt.
      */
     fun setPassword(id: String, password: String): ServerConfig {
-        require(ServerConfigValidator.validatePassword(password) == null) { "Invalid server password" }
+        require(ServerConfigValidator.validatePassword(password) == null) { AppStrings.get(R.string.repo_invalid_password) }
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = existing.copy(password = password)
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -233,17 +236,17 @@ class ServerRepository(
      */
     fun setMotd(id: String, motd: String): ServerConfig {
         val trimmed = motd.trim()
-        require(ServerConfigValidator.validateMotd(trimmed) == null) { "Invalid message of the day" }
+        require(ServerConfigValidator.validateMotd(trimmed) == null) { AppStrings.get(R.string.repo_invalid_motd) }
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = existing.copy(motd = trimmed)
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -254,19 +257,19 @@ class ServerRepository(
      */
     fun setPublicIp(id: String, publicIp: PublicIpConfig): ServerConfig {
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         // One port: the relay's public port is the server's game port, whatever remotePort says.
         val normalized = if (publicIp.enabled) publicIp.withPort(existing.world.port) else publicIp
         val issues = ServerConfigValidator.validatePublicIp(normalized)
-        require(issues.isEmpty()) { "Invalid Public IP configuration: ${issues.joinToString()}" }
+        require(issues.isEmpty()) { AppStrings.get(R.string.repo_invalid_public_ip, issues.joinToString()) }
         val updated = existing.copy(publicIp = normalized)
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -277,15 +280,15 @@ class ServerRepository(
             autoSaveIntervalMinutes = ServerAutomationConfig.normalizeAutoSaveMinutes(automation.autoSaveIntervalMinutes),
         )
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = existing.copy(automation = normalized)
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -296,15 +299,15 @@ class ServerRepository(
      */
     fun setServerConfigParameters(id: String, values: Map<String, String>): ServerConfig {
         migrateProfilesOutOfServerFolders()
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
-            ?: throw IOException("Server profile is missing or corrupted")
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = ServerConfigParameters.applyEditorValues(existing, values)
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
         } catch (error: Exception) {
-            throw if (error is IOException) error else IOException("Unable to update server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
         }
         return updated
     }
@@ -314,14 +317,14 @@ class ServerRepository(
      * the profile is kept, so the server stays listed and the delete can be retried.
      */
     fun deleteServer(id: String) {
-        val filesDir = resolveChildDir(serversDir, id) ?: throw IllegalArgumentException("Invalid server ID")
-        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException("Invalid server ID")
+        val filesDir = resolveChildDir(serversDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
         val hadAnything = filesDir.exists() || profileDir.exists()
         if (!FileTrees.deleteSafely(filesDir) || filesDir.exists()) {
-            throw IOException("Unable to delete server files directory")
+            throw IOException(AppStrings.get(R.string.repo_delete_files_dir_failed))
         }
         if (!FileTrees.deleteSafely(profileDir) || profileDir.exists()) {
-            throw IOException("Unable to delete server profile")
+            throw IOException(AppStrings.get(R.string.repo_delete_profile_failed))
         }
         if (hadAnything) notifyChanged()
     }
@@ -438,7 +441,7 @@ class ServerRepository(
             }
         } catch (error: Exception) {
             temp.delete()
-            throw if (error is IOException) error else IOException("Unable to write server configuration", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_write_config_failed), error)
         }
     }
 

@@ -17,6 +17,9 @@ import com.tml.pockethoster.linux.DependencyProgress
 import com.tml.pockethoster.linux.DependencySetId
 import com.tml.pockethoster.linux.DependencySets
 import org.json.JSONObject
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 sealed class EnqueueResult {
     data class Enqueued(val job: InstallJob) : EnqueueResult()
@@ -135,9 +138,9 @@ class InstallationManager(
     fun enqueue(artifact: RemoteArtifact, compatibility: Compatibility): EnqueueResult = synchronized(lock) {
         if (compatibility is Compatibility.Incompatible) return EnqueueResult.NotInstallable(compatibility.reason)
         artifact.notInstallableReason?.let { return EnqueueResult.NotInstallable(it) }
-        val format = artifact.format ?: return EnqueueResult.NotInstallable("Unknown archive format")
+        val format = artifact.format ?: return EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_unknown_archive_format))
         if (artifact.checksum == null && artifact.sizeBytes == null && format != ArchiveFormat.ZIP_ENTRIES) {
-            return EnqueueResult.NotInstallable("Upstream publishes neither a checksum nor a size, so the download cannot be verified")
+            return EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_upstream_publishes_neither_a_checksum))
         }
         val all = jobs.loadAll()
         all.firstOrNull { it.component == artifact.component && !it.phase.finished }?.let {
@@ -177,10 +180,10 @@ class InstallationManager(
      * distribution and never while its files are replaced.
      */
     fun enqueueDependencies(distro: ComponentId, setId: DependencySetId, missingPackages: List<String>): EnqueueResult = synchronized(lock) {
-        val set = DependencySets.get(distro, setId) ?: return EnqueueResult.NotInstallable("${setId.title} are not defined for ${distro.displayName}")
-        if (dependencyExecutor == null) return EnqueueResult.NotInstallable("Installing distribution packages is not available in this build")
+        val set = DependencySets.get(distro, setId) ?: return EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_are_not_defined_for, setId.title, distro.displayName))
+        if (dependencyExecutor == null) return EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_installing_distribution_packages_is_not))
         val distroInstall = installed().firstOrNull { it.component == distro }
-            ?: return EnqueueResult.NotInstallable("Install ${distro.displayName} first")
+            ?: return EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_install_first, distro.displayName))
         val all = jobs.loadAll()
         all.firstOrNull { it.component == distro && !it.phase.finished }?.let { return EnqueueResult.AlreadyRunning(it) }
         all.filter { it.isDependency && it.installKey == dependencyKey(distro, setId.id) && it.phase.finished }.forEach { jobs.delete(it.id) }
@@ -282,7 +285,7 @@ class InstallationManager(
      */
     fun run(jobId: String): InstallJob {
         val start = synchronized(lock) {
-            val job = jobs.load(jobId) ?: throw IOException("Unknown job")
+            val job = jobs.load(jobId) ?: throw IOException(AppStrings.get(R.string.instmgr_unknown_job))
             if (job.phase != JobPhase.QUEUED) {
                 running.remove(jobId)
                 return job
@@ -291,7 +294,7 @@ class InstallationManager(
             if (jobId !in running) {
                 val busy = jobs.loadAll().filter { it.id in running }
                 if (busy.any { conflictKey(it) == conflictKey(job) }) {
-                    throw IllegalStateException("Another job for ${job.component.displayName} is running")
+                    throw IllegalStateException(AppStrings.get(R.string.instmgr_another_job_for_is_running, job.component.displayName))
                 }
                 running += jobId
                 stopRequests.remove(jobId)
@@ -337,7 +340,7 @@ class InstallationManager(
             FileTreeOps.deleteRecursively(staging)
             val payload = File(staging, "payload")
             var lastExtractReport = -1.0
-            val extraction = extractor.extract(part, requireNotNull(job.format) { "Archive job has no format" }, payload, control) { fraction ->
+            val extraction = extractor.extract(part, requireNotNull(job.format) { AppStrings.get(R.string.instmgr_archive_job_has_no_format) }, payload, control) { fraction ->
                 if (fraction - lastExtractReport >= 0.01) {
                     lastExtractReport = fraction
                     job = update(job.copy(phaseProgress = fraction), persist = false)
@@ -426,7 +429,7 @@ class InstallationManager(
                     persist = persistNow,
                 )
             }
-            job = update(job.copy(phase = JobPhase.VERIFYING, bytesPerSecond = 0, phaseProgress = 1.0, phaseMessage = "CRC-32 checked: ${files.joinToString()}"), persist = true)
+            job = update(job.copy(phase = JobPhase.VERIFYING, bytesPerSecond = 0, phaseProgress = 1.0, phaseMessage = AppStrings.get(R.string.instmgr_crc_32_checked, files.joinToString())), persist = true)
             control.throwIfStopped()
             job = update(job.copy(phase = JobPhase.INSTALLING, phaseProgress = null, phaseMessage = null), persist = true)
             installPayload(job, payload, ExtractionResult(files.size, 0, 0, 0, 0, 0, FileTreeOps.sizeOf(payload)))
@@ -464,7 +467,7 @@ class InstallationManager(
         logFile.parentFile?.mkdirs()
         val logWriter = JobLogWriter(logFile)
         try {
-            val executor = dependencyExecutor ?: throw DependencyInstallException("Installing distribution packages is not available in this build")
+            val executor = dependencyExecutor ?: throw DependencyInstallException(AppStrings.get(R.string.instmgr_installing_distribution_packages_is_not))
             job = update(job.copy(phase = JobPhase.PREPARING, error = null, pauseReason = null, phaseProgress = null, phaseMessage = null), persist = true)
             logWriter.line("== ${job.displayName}: ${job.packages.joinToString(" ")}")
             var lastPersist = 0L
@@ -502,7 +505,7 @@ class InstallationManager(
             job = update(
                 job.copy(
                     phase = JobPhase.PAUSED,
-                    pauseReason = "Interrupted (${e.message}). Resume repairs any half-installed package with dpkg --configure -a.",
+                    pauseReason = AppStrings.get(R.string.instmgr_interrupted_resume_repairs_any_half, e.message),
                     phaseProgress = null,
                     phaseMessage = null,
                 ),
@@ -537,8 +540,8 @@ class InstallationManager(
                 }
             }
         } else {
-            val expected = job.expectedSize ?: throw IOException("Nothing to verify the download against")
-            if (part.length() != expected) throw ChecksumMismatchException("Size mismatch: expected $expected bytes, got ${part.length()}")
+            val expected = job.expectedSize ?: throw IOException(AppStrings.get(R.string.instmgr_nothing_to_verify_the_download))
+            if (part.length() != expected) throw ChecksumMismatchException(AppStrings.get(R.string.instmgr_size_mismatch_expected_bytes_got, expected, part.length()))
         }
     }
 
@@ -599,11 +602,11 @@ class InstallationManager(
             return RemoveResult.Failed(e.message ?: "Refused")
         }
         if (layout.installDir(installed.component, installed.version).canonicalFile != safe) {
-            return RemoveResult.Failed("Manifest path does not match the install folder")
+            return RemoveResult.Failed(AppStrings.get(R.string.instmgr_manifest_path_does_not_match))
         }
-        if (!manifests.delete(installKey)) return RemoveResult.Failed("Could not update the install record")
+        if (!manifests.delete(installKey)) return RemoveResult.Failed(AppStrings.get(R.string.instmgr_could_not_update_the_install))
         if (installed.component.category == ComponentCategory.LINUX_DISTRIBUTION) dependencyRecords.deleteForDistro(installed.component)
-        if (!FileTreeOps.deleteRecursively(safe)) return RemoveResult.Failed("Some files could not be deleted")
+        if (!FileTreeOps.deleteRecursively(safe)) return RemoveResult.Failed(AppStrings.get(R.string.instmgr_some_files_could_not_be))
         RemoveResult.Removed
     }
 
@@ -622,7 +625,7 @@ class InstallationManager(
                 return@map persist(
                     job.copy(
                         phase = JobPhase.PAUSED,
-                        pauseReason = "Interrupted when the app was closed. Resume repairs any half-installed package with dpkg --configure -a.",
+                        pauseReason = AppStrings.get(R.string.instmgr_interrupted_when_the_app_was),
                         phaseProgress = null,
                         phaseMessage = null,
                         updatedAtMillis = clock(),
@@ -649,7 +652,7 @@ class InstallationManager(
             persist(
                 job.copy(
                     phase = JobPhase.PAUSED,
-                    pauseReason = "Interrupted when the app was closed",
+                    pauseReason = AppStrings.get(R.string.instmgr_interrupted_when_the_app_was_2),
                     downloadedBytes = partLength(job.id),
                     bytesPerSecond = 0,
                     phaseProgress = null,
@@ -686,19 +689,19 @@ class InstallationManager(
         (all.maxOfOrNull { it.notificationId } ?: NOTIFICATION_ID_BASE) + 1
 
     private fun pauseReason(request: StopRequest): String = when (request) {
-        StopRequest.TIMEOUT -> "Android's daily time limit for background downloads was reached"
-        else -> "Paused"
+        StopRequest.TIMEOUT -> AppStrings.get(R.string.instmgr_android_s_daily_time_limit)
+        else -> AppStrings.get(R.string.job_phase_paused)
     }
 
     private fun describe(e: Exception, phase: JobPhase): String {
         val what = when (phase) {
-            JobPhase.DOWNLOADING -> "Download failed"
-            JobPhase.VERIFYING -> "Verification failed"
-            JobPhase.EXTRACTING -> "Extraction failed"
-            JobPhase.INSTALLING -> "Install failed"
-            JobPhase.PREPARING -> "Preparing the Linux environment failed"
-            JobPhase.UPDATING_INDEXES -> "Updating package indexes failed"
-            else -> "Failed"
+            JobPhase.DOWNLOADING -> AppStrings.get(R.string.cloud_download_failed)
+            JobPhase.VERIFYING -> AppStrings.get(R.string.instmgr_verification_failed)
+            JobPhase.EXTRACTING -> AppStrings.get(R.string.instmgr_extraction_failed)
+            JobPhase.INSTALLING -> AppStrings.get(R.string.notif_install_failed)
+            JobPhase.PREPARING -> AppStrings.get(R.string.instmgr_preparing_the_linux_environment_failed)
+            JobPhase.UPDATING_INDEXES -> AppStrings.get(R.string.instmgr_updating_package_indexes_failed)
+            else -> AppStrings.get(R.string.job_phase_failed)
         }
         return "$what: ${e.message ?: e.javaClass.simpleName}"
     }

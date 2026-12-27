@@ -39,8 +39,10 @@ import org.jetbrains.compose.resources.painterResource
 import com.tml.pockethoster.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 import com.tml.pockethoster.ui.formatArgs
+import com.tml.pockethoster.ui.app.labelRes
 
 fun main() {
+    com.tml.pockethoster.ui.SharedTextResources.install()
     val paths = DesktopPaths.default().apply { ensureBaseDirs() }
     val installers = DesktopInstallers(paths)
     val workshop = DesktopWorkshopBridge(paths, installers)
@@ -92,7 +94,7 @@ fun main() {
                 stringResource(
                     Res.string.dmain_tray_tooltip_active,
                     engineState.serverName ?: stringResource(Res.string.ss_page_server),
-                    engineState.runState.name.lowercase(),
+                    stringResource(engineState.runState.labelRes()),
                 )
             } else {
                 stringResource(Res.string.dmain_window_title, paths.os.displayName)

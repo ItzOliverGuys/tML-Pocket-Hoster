@@ -22,7 +22,7 @@ import com.tml.pockethoster.engine.EngineState
 import com.tml.pockethoster.engine.InstallProgress
 import com.tml.pockethoster.engine.RuntimeComponents
 import com.tml.pockethoster.engine.RuntimeInstallRequest
-import com.tml.pockethoster.linux.FRP_RELAY_DROPPED_DETAIL
+import com.tml.pockethoster.linux.frpRelayDroppedDetail
 import com.tml.pockethoster.linux.FrpLogEvent
 import com.tml.pockethoster.linux.FrpLogParser
 import com.tml.pockethoster.linux.isSessionLost
@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 class DesktopEngine(
     private val paths: DesktopPaths,
@@ -45,7 +47,7 @@ class DesktopEngine(
     private val syncCoordinator: DesktopSyncCoordinator? = null,
 ) : Engine {
     override val kind: EngineKind = EngineKind.DESKTOP
-    override val displayName: String = "${paths.os.displayName} native engine"
+    override val displayName: String = resString(Res.string.deng_display_name, paths.os.displayName)
 
     private val _state = MutableStateFlow(EngineState())
     override val currentState: EngineState get() = _state.value
@@ -101,7 +103,7 @@ class DesktopEngine(
                         installers.installTml(onProgress)
                     }
                     else -> {
-                        onResult(EngineResult.NotAvailable("Unknown component ${request.componentId}"))
+                        onResult(EngineResult.NotAvailable(resString(Res.string.deng_unknown_component, request.componentId)))
                         return@Thread
                     }
                 }
@@ -120,7 +122,7 @@ class DesktopEngine(
 
     override fun start(server: ServerConfig): EngineResult {
         if (!running.compareAndSet(false, true)) {
-            return EngineResult.Failed("Another server is already running.")
+            return EngineResult.Failed(resString(Res.string.engine_another_server_running))
         }
         // Reclaim UI image caches and stop the Steam Workshop helper before booting the server.
         runCatching { onBeforeStart() }
@@ -134,7 +136,7 @@ class DesktopEngine(
             runState = EngineRunState.STARTING,
             serverId = server.id,
             serverName = server.name,
-            detail = "Starting (${paths.os.displayName} native)…",
+            detail = resString(Res.string.deng_starting_native, paths.os.displayName),
             startedAtMillis = startedAt,
             memoryLimitMb = server.memoryLimitMb ?: 0,
             publicAddress = server.publicIp.takeIf { it.enabled }?.publicEndpoint(),
@@ -145,22 +147,22 @@ class DesktopEngine(
             isDaemon = true
             start()
         }
-        return EngineResult.Accepted("Starting ${server.name}…")
+        return EngineResult.Accepted(resString(Res.string.engine_starting_server, server.name))
     }
 
     override fun stop(): EngineResult {
         if (!running.get()) {
-            return EngineResult.Failed("No server is running.")
+            return EngineResult.Failed(resString(Res.string.engine_no_server_running))
         }
         stopRequested.set(true)
         val cur = _state.value
-        _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = "Saving and stopping…")
+        _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = resString(Res.string.engine_saving_and_stopping))
         appendLine("[Pocket Hoster] Sending 'exit' to save and stop the server…", scope = activeServerId)
 
         val sent = writeStdin(TerrariaConsoleText.EXIT_COMMAND)
         if (!sent) {
             killProcessTree(gameProcess)
-            return EngineResult.Accepted("Stopping server process…")
+            return EngineResult.Accepted(resString(Res.string.engine_stopping_process))
         }
 
         val proc = gameProcess
@@ -173,38 +175,38 @@ class DesktopEngine(
             isDaemon = true
             start()
         }
-        return EngineResult.Accepted("Stopping ${cur.serverName ?: "server"}…")
+        return EngineResult.Accepted(resString(Res.string.engine_stopping_server, cur.serverName ?: "server"))
     }
 
     override fun forceStop(): EngineResult {
         if (!running.get()) {
-            return EngineResult.Failed("No server is running.")
+            return EngineResult.Failed(resString(Res.string.engine_no_server_running))
         }
         forceStopped.set(true)
         stopRequested.set(true)
         val cur = _state.value
-        _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = "Force stopping…")
+        _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = resString(Res.string.engine_force_stopping))
         appendLine("[Pocket Hoster] Force stop: terminating server process tree immediately.", isError = true, scope = activeServerId)
         stopFrpTunnel()
         killProcessTree(gameProcess)
-        return EngineResult.Accepted("Force stopping…")
+        return EngineResult.Accepted(resString(Res.string.engine_force_stopping))
     }
 
     override fun sendCommand(command: String): EngineResult {
         val clean = command.trim()
-        if (clean.isEmpty()) return EngineResult.Failed("Empty command.")
+        if (clean.isEmpty()) return EngineResult.Failed(resString(Res.string.engine_empty_command))
         if (!running.get() || gameStdin == null) {
-            return EngineResult.Failed("The server is not accepting commands right now.")
+            return EngineResult.Failed(resString(Res.string.engine_not_accepting_commands))
         }
         appendLine("> $clean", scope = activeServerId)
         return if (writeStdin(clean)) {
             if (clean.equals("exit", ignoreCase = true) || clean.equals("exit-nosave", ignoreCase = true)) {
                 stopRequested.set(true)
-                _state.value = _state.value.copy(runState = EngineRunState.STOPPING, detail = "Shutting down…")
+                _state.value = _state.value.copy(runState = EngineRunState.STOPPING, detail = resString(Res.string.engine_shutting_down))
             }
-            EngineResult.Accepted("Sent")
+            EngineResult.Accepted(resString(Res.string.engine_sent))
         } else {
-            EngineResult.Failed("Could not write command to server stdin.")
+            EngineResult.Failed(resString(Res.string.engine_could_not_write_command))
         }
     }
 
@@ -239,7 +241,7 @@ class DesktopEngine(
                         appendLine(msg, isError = err, scope = scope)
                     }
                 } catch (e: Throwable) {
-                    failStart(server, e.message ?: "Cloud Sync blocked server startup.")
+                    failStart(server, e.message ?: resString(Res.string.engine_cloud_sync_blocked))
                     return
                 }
             }
@@ -267,7 +269,7 @@ class DesktopEngine(
             val launchSpec = when (server.software) {
                 ServerSoftware.TMODLOADER -> {
                     if (!installers.isTmlInstalled()) {
-                        failStart(server, "tModLoader is not installed. Install it in Settings → Installations.")
+                        failStart(server, resString(Res.string.engine_tml_not_installed))
                         return
                     }
                     appendLine("[Pocket Hoster] Checking .NET 8 runtime…", scope = scope)
@@ -295,11 +297,11 @@ class DesktopEngine(
                 }
                 ServerSoftware.TERRARIA -> {
                     val ver = server.version ?: run {
-                        failStart(server, "No Terraria version selected for this server.")
+                        failStart(server, resString(Res.string.engine_no_terraria_version))
                         return
                     }
                     val entry = installers.findTerrariaEntry(paths.terrariaVersionDir(ver)) ?: run {
-                        failStart(server, "Terraria $ver is not installed. Install it in Settings → Installations.")
+                        failStart(server, resString(Res.string.engine_terraria_not_installed, ver))
                         return
                     }
                     appendLine("[Pocket Hoster] Launching native Terraria $ver (${entry.name})…", scope = scope)
@@ -335,9 +337,9 @@ class DesktopEngine(
                         markedReady = true
                         val cur = _state.value
                         val detail = if (cur.tunnelState == "CONNECTED" && cur.publicAddress != null) {
-                            "Running · Public IP ${cur.publicAddress}"
+                            resString(Res.string.engine_running_public_ip, cur.publicAddress)
                         } else {
-                            "Running · Port ${server.world.port}"
+                            resString(Res.string.engine_running_port, server.world.port)
                         }
                         _state.value = cur.copy(runState = EngineRunState.RUNNING, detail = detail)
                         appendLine("[Pocket Hoster] Server ready on port ${server.world.port}.", scope = scope)
@@ -358,9 +360,9 @@ class DesktopEngine(
                 serverId = server.id,
                 serverName = server.name,
                 detail = when {
-                    forceStopped.get() -> "Force stopped"
-                    expectedStop -> "Stopped (exit $exitCode)"
-                    else -> "Exited with code $exitCode"
+                    forceStopped.get() -> resString(Res.string.engine_force_stopped)
+                    expectedStop -> resString(Res.string.engine_stopped_exit, exitCode)
+                    else -> resString(Res.string.engine_exited_with_code, exitCode)
                 },
                 lastExitCode = exitCode,
             )
@@ -478,7 +480,7 @@ class DesktopEngine(
                 _state.value = _state.value.copy(
                     publicAddress = endpoint,
                     tunnelState = "CONNECTING",
-                    tunnelDetail = "Connecting to $endpoint…",
+                    tunnelDetail = resString(Res.string.engine_tunnel_connecting, endpoint),
                 )
 
                 val spec = DesktopLaunchBuilder.buildFrpcLaunch(frpcBin, cfgFile)
@@ -503,14 +505,14 @@ class DesktopEngine(
                                 _state.value = cur.copy(
                                     publicAddress = endpoint,
                                     tunnelState = "CONNECTED",
-                                    tunnelDetail = "Public IP active: $endpoint",
-                                    detail = if (cur.runState == EngineRunState.RUNNING) "Running · Public IP $endpoint" else cur.detail,
+                                    tunnelDetail = resString(Res.string.engine_public_ip_active, endpoint),
+                                    detail = if (cur.runState == EngineRunState.RUNNING) resString(Res.string.engine_running_public_ip, endpoint) else cur.detail,
                                 )
                                 appendLine("[Pocket Hoster] Public IP active! Friends can join via: $endpoint", scope = scope)
                             }
                             event.isSessionLost(loggedIn) -> {
-                                _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = FRP_RELAY_DROPPED_DETAIL)
-                                appendLine("[Pocket Hoster] $FRP_RELAY_DROPPED_DETAIL", isError = true, scope = scope)
+                                _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = frpRelayDroppedDetail())
+                                appendLine("[Pocket Hoster] ${frpRelayDroppedDetail()}", isError = true, scope = scope)
                                 killProcessTree(proc)
                                 break
                             }

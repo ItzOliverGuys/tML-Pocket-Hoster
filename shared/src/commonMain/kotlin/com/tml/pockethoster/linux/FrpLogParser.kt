@@ -1,5 +1,8 @@
 package com.tml.pockethoster.linux
 
+import com.tml.pockethoster.text.SharedStrings
+import com.tml.pockethoster.text.SharedText
+
 // frpc log recognition, shared by the Android (PRoot frpc) and iOS (in-app frpc library) tunnels.
 
 sealed class FrpLogEvent {
@@ -26,7 +29,7 @@ sealed class FrpLogEvent {
 }
 
 /** What both apps say when a relay session that was up drops; nothing reconnects on its own. */
-const val FRP_RELAY_DROPPED_DETAIL = "Relay connection dropped. Restart the server to reconnect."
+fun frpRelayDroppedDetail(): String = SharedStrings.get(SharedText.FRP_RELAY_DROPPED)
 
 /**
  * True when [event], seen after frpc logged in ([loggedIn]), means the relay session is gone: a
@@ -55,49 +58,47 @@ object FrpLogParser {
             "try to connect to server" in lower -> FrpLogEvent.Connecting
             "connect to local service" in lower -> {
                 val m = LOCAL_SERVICE.find(line)
-                val target = m?.groupValues?.get(1) ?: "the game server"
+                val target = m?.groupValues?.get(1) ?: SharedStrings.get(SharedText.FRP_THE_GAME_SERVER)
                 val why = m?.groupValues?.get(2)?.trim().orEmpty()
                 FrpLogEvent.LocalServiceUnreachable(
-                    "A player reached the relay, but frpc could not reach the game server at $target" +
-                        (if (why.isNotEmpty()) " ($why)" else "") +
-                        ". The server may still be starting, or it is not listening on that port.",
+                    SharedStrings.get(SharedText.FRP_LOCAL_UNREACHABLE, target, if (why.isNotEmpty()) " ($why)" else ""),
                 )
             }
             "heartbeat timeout" in lower ->
-                FrpLogEvent.SessionTrouble("The relay stopped answering (heartbeat timeout).", sessionLost = true)
+                FrpLogEvent.SessionTrouble(SharedStrings.get(SharedText.FRP_HEARTBEAT_TIMEOUT), sessionLost = true)
             "start new connection to server error" in lower || "work connection write to server error" in lower ->
                 FrpLogEvent.SessionTrouble(
-                    "frpc could not open or write a player connection to the relay ($line). Players joining now will stall.",
+                    SharedStrings.get(SharedText.FRP_CONNECTION_FAILED, line),
                 )
             "端口未授权" in line || "port not allowed" in lower || "port not authorized" in lower ->
                 FrpLogEvent.Error(
-                    "freefrp.com refused this port. Pick another port between 10000 and 60000 in Server settings → Network.",
+                    SharedStrings.get(SharedText.FRP_PORT_REFUSED),
                     portConflict = true,
                 )
             "port already used" in lower || "port unavailable" in lower ->
                 FrpLogEvent.Error(
-                    "That port is already in use on freefrp.com. Pick another port in Server settings → Network.",
+                    SharedStrings.get(SharedText.FRP_PORT_IN_USE),
                     portConflict = true,
                     portInUse = true,
                 )
             "already exists" in lower && "proxy" in lower ->
                 FrpLogEvent.Error(
-                    "freefrp.com still holds this server's tunnel from the last run. Wait about a minute, then restart the server.",
+                    SharedStrings.get(SharedText.FRP_TUNNEL_HELD),
                 )
             "exceed the max_ports_per_client" in lower ->
-                FrpLogEvent.Error("freefrp.com limits how many ports one client may open. Stop other tunnels using this relay.")
+                FrpLogEvent.Error(SharedStrings.get(SharedText.FRP_MAX_PORTS))
             "start error" in lower -> FrpLogEvent.Error(line)
             "token in login doesn't match" in lower || "authorization failed" in lower ->
                 FrpLogEvent.Error(
-                    "freefrp.com rejected the auth token. Its token may have changed; check https://freefrp.com/.",
+                    SharedStrings.get(SharedText.FRP_TOKEN_REJECTED, "https://freefrp.com/"),
                 )
             ("connect to server error" in lower || "login to the server failed" in lower || "login to server failed" in lower) &&
                 ("no such host" in lower || "server misbehaving" in lower) ->
-                FrpLogEvent.Error("The relay address could not be resolved. Check the phone's internet connection.")
+                FrpLogEvent.Error(SharedStrings.get(SharedText.FRP_DNS))
             ("connect to server error" in lower || "login to the server failed" in lower || "login to server failed" in lower) &&
                 ("connection refused" in lower || "i/o timeout" in lower || "network is unreachable" in lower) ->
                 FrpLogEvent.Error(
-                    "Could not reach freefrp.com on its control port 8000. Check the phone's internet connection; the relay may be down.",
+                    SharedStrings.get(SharedText.FRP_UNREACHABLE),
                 )
             "login to server failed" in lower || "login to the server failed" in lower || "connect to server error" in lower ->
                 FrpLogEvent.Error(line)

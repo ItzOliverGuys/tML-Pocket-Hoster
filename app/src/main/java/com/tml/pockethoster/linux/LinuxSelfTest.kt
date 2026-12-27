@@ -6,6 +6,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 
 enum class SelfTestStatus { PASS, FAIL, SKIP }
 
@@ -48,8 +50,8 @@ data class SelfTestReport(
     val ok: Boolean get() = failed == 0 && passed > 0 && !cancelled
 
     fun summary(): String =
-        (if (cancelled) "Cancelled: " else "") +
-            "$passed passed, $failed failed, $skipped skipped in ${LinuxSelfTest.formatDuration(durationMillis)}"
+        (if (cancelled) AppStrings.get(R.string.selftest_cancelled) else "") +
+            AppStrings.get(R.string.selftest_passed_failed_skipped_in, passed, failed, skipped, LinuxSelfTest.formatDuration(durationMillis))
 
     /** Plain text the user can copy or share; holds no file contents beyond command output. */
     fun toLog(): String = buildString {
@@ -119,26 +121,26 @@ class LinuxSelfTest(
         fun skipRest(ids: List<Pair<String, String>>, why: String) = ids.forEach { (id, title) -> add(skip(id, title, why)) }
 
         val guestChecks = listOf(
-            "root-id" to "Fake root (id -u = 0)",
-            "arch" to "dpkg architecture is ${input.targetArch.dpkgArch}",
-            "os-release" to "/etc/os-release matches ${input.distro.displayName}",
-            "dpkg-audit" to "dpkg database healthy (dpkg --audit)",
-            "packages" to "Package states (dpkg-query)",
-            "network" to "DNS and network (apt-get update)",
-            "icu" to "ICU library loadable (ldconfig -p)",
-            "mono" to "Mono runs (mono --version)",
-            "dotnet-list" to ".NET runtimes (dotnet --list-runtimes)",
-            "dotnet-probe" to ".NET runtime check program",
+            "root-id" to AppStrings.get(R.string.selftest_fake_root_id_u_0),
+            "arch" to AppStrings.get(R.string.selftest_dpkg_architecture_is, input.targetArch.dpkgArch),
+            "os-release" to AppStrings.get(R.string.selftest_etc_os_release_matches, input.distro.displayName),
+            "dpkg-audit" to AppStrings.get(R.string.selftest_dpkg_database_healthy_dpkg_audit),
+            "packages" to AppStrings.get(R.string.selftest_package_states_dpkg_query),
+            "network" to AppStrings.get(R.string.selftest_dns_and_network_apt_get),
+            "icu" to AppStrings.get(R.string.selftest_icu_library_loadable_ldconfig_p),
+            "mono" to AppStrings.get(R.string.selftest_mono_runs_mono_version),
+            "dotnet-list" to AppStrings.get(R.string.selftest_net_runtimes_dotnet_list_runtimes),
+            "dotnet-probe" to AppStrings.get(R.string.selftest_net_runtime_check_program),
         )
 
         onRunning("PRoot")
-        add(timed("proot-available", "PRoot available for this build") { evaluateAvailability(input.availability, input.targetArch) })
+        add(timed("proot-available", AppStrings.get(R.string.selftest_proot_available_for_this_build)) { evaluateAvailability(input.availability, input.targetArch) })
         onRunning("PRoot binaries")
-        add(timed("proot-binaries", "PRoot binaries in nativeLibraryDir") {
+        add(timed("proot-binaries", AppStrings.get(R.string.selftest_proot_binaries_in_nativelibrarydir)) {
             evaluateBinaries(listOf(input.environment.prootBinary, input.environment.loaderBinary).map(BinaryFacts::of), input.targetArch)
         })
         if (checks.any { it.status == SelfTestStatus.FAIL }) {
-            skipRest(guestChecks, "Not run: PRoot is not usable in this build (see above)")
+            skipRest(guestChecks, AppStrings.get(R.string.selftest_not_run_proot_is_not))
             return report(checks, start, cancelled = false)
         }
 
@@ -153,7 +155,7 @@ class LinuxSelfTest(
             val (id, title) = next()
             if (cancel.isCancelled()) {
                 cancelled = true
-                add(skip(id, title, "Not run: cancelled"))
+                add(skip(id, title, AppStrings.get(R.string.selftest_not_run_cancelled)))
                 return false
             }
             onRunning(title)
@@ -178,24 +180,24 @@ class LinuxSelfTest(
             guest(AptDependencyInstaller.APT_GET + AptDependencyInstaller.UPDATE_OPTIONS + "update", timeout = 10 * 60_000L) { evaluateAptUpdate(it) }
         } else {
             val (id, title) = next()
-            add(skip(id, title, "Not run: you chose not to use data for this test"))
+            add(skip(id, title, AppStrings.get(R.string.selftest_not_run_you_chose_not)))
         }
 
         val dotnetSet = DependencySets.get(input.distro, DependencySetId.DOTNET8)
-        val missingDeps = dotnetSet?.packageNames?.filter { !isInstalled(states, it) } ?: listOf("(no .NET 8 set for this distribution)")
+        val missingDeps = dotnetSet?.packageNames?.filter { !isInstalled(states, it) } ?: listOf(AppStrings.get(R.string.selftest_no_net_8_set_for))
         val icuMajor = DependencySets.icuMajor(input.distro)
         if (missingDeps.isEmpty() && icuMajor != null) {
             guest(listOf("/sbin/ldconfig", "-p"), timeout = 60_000) { evaluateIcu(it, icuMajor, input.targetArch) }
         } else {
             val (id, title) = next()
-            add(skip(id, title, "Not run: .NET 8 dependencies are not installed (missing: ${missingDeps.joinToString()})"))
+            add(skip(id, title, AppStrings.get(R.string.selftest_not_run_net_8_dependencies, missingDeps.joinToString())))
         }
 
         if (isInstalled(states, "mono-runtime")) {
             guest(listOf("mono", "--version")) { evaluateMono(it) }
         } else {
             val (id, title) = next()
-            add(skip(id, title, "Not run: mono-runtime is not installed in this distribution"))
+            add(skip(id, title, AppStrings.get(R.string.selftest_not_run_mono_runtime_is)))
         }
 
         val dotnet = input.dotnet
@@ -204,14 +206,14 @@ class LinuxSelfTest(
             listed = guest(listOf(DotnetProbe.HOST, "--list-runtimes"), DotnetProbe.env(input.totalRamBytes)) { evaluateDotnetList(it, dotnet.version) }
         } else {
             val (id, title) = next()
-            add(skip(id, title, "Not run: no .NET 8 runtime is installed"))
+            add(skip(id, title, AppStrings.get(R.string.selftest_not_run_no_net_8)))
         }
 
         when {
-            dotnet == null -> next().let { (id, title) -> add(skip(id, title, "Not run: no .NET 8 runtime is installed")) }
-            !dotnet.checkProgramBound -> next().let { (id, title) -> add(skip(id, title, "Not run: RuntimeCheck.dll is not in this app build")) }
-            missingDeps.isNotEmpty() -> next().let { (id, title) -> add(skip(id, title, "Not run: .NET 8 dependencies are not installed")) }
-            !listed -> next().let { (id, title) -> add(skip(id, title, "Not run: dotnet --list-runtimes failed")) }
+            dotnet == null -> next().let { (id, title) -> add(skip(id, title, AppStrings.get(R.string.selftest_not_run_no_net_8))) }
+            !dotnet.checkProgramBound -> next().let { (id, title) -> add(skip(id, title, AppStrings.get(R.string.selftest_not_run_runtimecheck_dll_is))) }
+            missingDeps.isNotEmpty() -> next().let { (id, title) -> add(skip(id, title, AppStrings.get(R.string.selftest_not_run_net_8_dependencies_2))) }
+            !listed -> next().let { (id, title) -> add(skip(id, title, AppStrings.get(R.string.selftest_not_run_dotnet_list_runtimes))) }
             else -> guest(
                 listOf(DotnetProbe.HOST, "${DotnetProbe.CHECK_GUEST_DIR}/${DotnetProbe.CHECK_DLL}"),
                 DotnetProbe.env(input.totalRamBytes),
@@ -289,21 +291,21 @@ class LinuxSelfTest(
         }
 
         fun evaluateAvailability(a: ProotAvailability, targetArch: GuestArch = GuestArch.ARM64): Pair<Evaluation, String> = when (a) {
-            ProotAvailability.Available -> Evaluation(true, "Device and build are ${targetArch.androidAbi}; PRoot and the root filesystem are present") to "ABI, nativeLibraryDir and root filesystem"
-            is ProotAvailability.Unavailable -> Evaluation(false, a.reason) to "ABI, nativeLibraryDir and root filesystem"
+            ProotAvailability.Available -> Evaluation(true, AppStrings.get(R.string.selftest_device_and_build_are_proot, targetArch.androidAbi)) to AppStrings.get(R.string.selftest_abi_nativelibrarydir_and_root_filesystem)
+            is ProotAvailability.Unavailable -> Evaluation(false, a.reason) to AppStrings.get(R.string.selftest_abi_nativelibrarydir_and_root_filesystem)
         }
 
         fun evaluateBinaries(files: List<BinaryFacts>, targetArch: GuestArch = GuestArch.ARM64): Pair<Evaluation, String> {
             val problems = mutableListOf<String>()
             val facts = files.map { f ->
                 when {
-                    !f.exists -> { problems += "${f.name} is missing"; "${f.name}: missing" }
-                    !f.executable -> { problems += "${f.name} is not executable"; "${f.name}: not executable" }
+                    !f.exists -> { problems += AppStrings.get(R.string.selftest_is_missing, f.name); AppStrings.get(R.string.selftest_missing, f.name) }
+                    !f.executable -> { problems += AppStrings.get(R.string.selftest_is_not_executable, f.name); AppStrings.get(R.string.selftest_not_executable, f.name) }
                     f.machine != targetArch.elfMachine || f.is64Bit != targetArch.is64Bit -> {
-                        problems += "${f.name} is ${f.machine?.label ?: "not an ELF file"}, not ${targetArch.archLabel}"
+                        problems += AppStrings.get(R.string.selftest_is_not, f.name, f.machine?.label ?: AppStrings.get(R.string.selftest_not_an_elf_file), targetArch.archLabel)
                         "${f.name}: ${f.machine?.label ?: "not ELF"}"
                     }
-                    else -> "${f.name}: ${f.sizeBytes} bytes, executable, ${targetArch.archLabel}"
+                    else -> AppStrings.get(R.string.selftest_bytes_executable, f.name, f.sizeBytes, targetArch.archLabel)
                 }
             }
             val examined = files.joinToString(", ") { it.path }
@@ -314,18 +316,18 @@ class LinuxSelfTest(
         fun evaluateRootId(r: GuestResult): Evaluation {
             val out = r.stdout.trim()
             return when {
-                !r.ok -> Evaluation(false, "id -u failed (exit ${r.exitCode})")
-                out == "0" -> Evaluation(true, "uid 0 (PRoot fake root)")
-                else -> Evaluation(false, "uid is '$out', expected 0")
+                !r.ok -> Evaluation(false, AppStrings.get(R.string.selftest_id_u_failed_exit, r.exitCode))
+                out == "0" -> Evaluation(true, AppStrings.get(R.string.selftest_uid_0_proot_fake_root))
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_uid_is_expected_0, out))
             }
         }
 
         fun evaluateArchitecture(r: GuestResult, targetArch: GuestArch = GuestArch.ARM64): Evaluation {
             val out = r.stdout.trim()
             return when {
-                !r.ok -> Evaluation(false, "dpkg --print-architecture failed (exit ${r.exitCode})")
+                !r.ok -> Evaluation(false, AppStrings.get(R.string.selftest_dpkg_print_architecture_failed_exit, r.exitCode))
                 out == targetArch.dpkgArch -> Evaluation(true, targetArch.dpkgArch)
-                else -> Evaluation(false, "dpkg reports '$out', expected ${targetArch.dpkgArch}")
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_dpkg_reports_expected, out, targetArch.dpkgArch))
             }
         }
 
@@ -345,23 +347,23 @@ class LinuxSelfTest(
         }
 
         fun evaluateOsRelease(r: GuestResult, distro: ComponentId): Evaluation {
-            if (!r.ok) return Evaluation(false, "cat /etc/os-release failed (exit ${r.exitCode})")
+            if (!r.ok) return Evaluation(false, AppStrings.get(R.string.selftest_cat_etc_os_release_failed, r.exitCode))
             val kv = parseOsRelease(r.stdout)
-            val pretty = kv["PRETTY_NAME"] ?: "no PRETTY_NAME"
-            val (id, version) = expectedOsRelease(distro) ?: return Evaluation(false, "No expected os-release for ${distro.displayName}")
+            val pretty = kv["PRETTY_NAME"] ?: AppStrings.get(R.string.selftest_no_pretty_name)
+            val (id, version) = expectedOsRelease(distro) ?: return Evaluation(false, AppStrings.get(R.string.selftest_no_expected_os_release_for, distro.displayName))
             val okId = kv["ID"] == id
             val okVersion = kv["VERSION_ID"] == version
-            return if (okId && okVersion) Evaluation(true, "$pretty (ID=$id, VERSION_ID=$version)")
-            else Evaluation(false, "$pretty: ID=${kv["ID"]}, VERSION_ID=${kv["VERSION_ID"]}; expected ID=$id, VERSION_ID=$version")
+            return if (okId && okVersion) Evaluation(true, AppStrings.get(R.string.selftest_id_version_id, pretty, id, version))
+            else Evaluation(false, AppStrings.get(R.string.selftest_id_version_id_expected_id, pretty, kv["ID"], kv["VERSION_ID"], id, version))
         }
 
         /** `dpkg --audit` prints nothing and exits 0 when no package is broken or half done. */
         fun evaluateDpkgAudit(r: GuestResult): Evaluation {
             val out = r.stdout.trim()
             return when {
-                r.ok && out.isEmpty() -> Evaluation(true, "No half-installed, unconfigured or broken packages")
-                out.isNotEmpty() -> Evaluation(false, "dpkg --audit reports problems: " + out.lines().first().take(200))
-                else -> Evaluation(false, "dpkg --audit failed (exit ${r.exitCode})")
+                r.ok && out.isEmpty() -> Evaluation(true, AppStrings.get(R.string.selftest_no_half_installed_unconfigured_or))
+                out.isNotEmpty() -> Evaluation(false, AppStrings.get(R.string.selftest_dpkg_audit_reports_problems) + out.lines().first().take(200))
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_dpkg_audit_failed_exit, r.exitCode))
             }
         }
 
@@ -385,12 +387,12 @@ class LinuxSelfTest(
             states.filter { (_, a) -> a.getOrNull(1) in setOf('U', 'F', 'H', 'W', 't') || a.getOrNull(2) == 'R' }.keys.sorted()
 
         fun evaluatePackageStates(r: GuestResult, states: Map<String, String>): Evaluation {
-            if (!r.ok) return Evaluation(false, "dpkg-query failed (exit ${r.exitCode})")
-            if (states.isEmpty()) return Evaluation(false, "dpkg-query listed no packages")
+            if (!r.ok) return Evaluation(false, AppStrings.get(R.string.selftest_dpkg_query_failed_exit, r.exitCode))
+            if (states.isEmpty()) return Evaluation(false, AppStrings.get(R.string.selftest_dpkg_query_listed_no_packages))
             val bad = interrupted(states)
             val installed = states.keys.count { isInstalled(states, it) }
-            return if (bad.isEmpty()) Evaluation(true, "$installed packages installed, none half-installed")
-            else Evaluation(false, "${bad.size} package(s) left half done: ${bad.take(10).joinToString()}" + if (bad.size > 10) ", …" else "")
+            return if (bad.isEmpty()) Evaluation(true, AppStrings.get(R.string.selftest_packages_installed_none_half_installed, installed))
+            else Evaluation(false, AppStrings.get(R.string.selftest_package_s_left_half_done, bad.size, bad.take(10).joinToString()) + if (bad.size > 10) ", …" else "")
         }
 
         private val APT_FAIL = Regex("""^(E:|W: Failed to fetch|Err:)|Temporary failure resolving|Could not resolve""", RegexOption.MULTILINE)
@@ -400,24 +402,24 @@ class LinuxSelfTest(
             val hits = all.lines().count { it.startsWith("Hit:") || it.startsWith("Get:") }
             val failure = all.lines().firstOrNull { APT_FAIL.containsMatchIn(it) }
             return when {
-                r.ok && failure == null && hits > 0 -> Evaluation(true, "Reached the package servers ($hits Hit/Get lines)")
+                r.ok && failure == null && hits > 0 -> Evaluation(true, AppStrings.get(R.string.selftest_reached_the_package_servers_hit, hits))
                 failure != null -> Evaluation(false, failure.trim().take(240))
-                else -> Evaluation(false, "apt-get update failed (exit ${r.exitCode})")
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_apt_get_update_failed_exit, r.exitCode))
             }
         }
 
         fun evaluateIcu(r: GuestResult, icuMajor: Int, targetArch: GuestArch = GuestArch.ARM64): Evaluation {
-            if (!r.ok) return Evaluation(false, "ldconfig -p failed (exit ${r.exitCode})")
+            if (!r.ok) return Evaluation(false, AppStrings.get(R.string.selftest_ldconfig_p_failed_exit, r.exitCode))
             val line = r.stdout.lines().firstOrNull { it.contains("libicuuc.so.$icuMajor") && targetArch.ldconfigMatches(it) }
-            return if (line != null) Evaluation(true, line.trim()) else Evaluation(false, "libicuuc.so.$icuMajor (${targetArch.archLabel}) is not in the dynamic linker cache")
+            return if (line != null) Evaluation(true, line.trim()) else Evaluation(false, AppStrings.get(R.string.selftest_libicuuc_so_is_not_in, icuMajor, targetArch.archLabel))
         }
 
         fun evaluateMono(r: GuestResult): Evaluation {
             val parsed = MonoVersion.parse(r.stdout)
             return when {
-                r.ok && parsed != null -> Evaluation(true, "Mono ${parsed.version}" + (parsed.architecture?.let { ", architecture $it" } ?: ""))
-                parsed == null && r.ok -> Evaluation(false, "mono --version printed no version")
-                else -> Evaluation(false, "mono --version failed (exit ${r.exitCode})")
+                r.ok && parsed != null -> Evaluation(true, AppStrings.get(R.string.selftest_mono, parsed.version) + (parsed.architecture?.let { AppStrings.get(R.string.selftest_architecture, it) } ?: ""))
+                parsed == null && r.ok -> Evaluation(false, AppStrings.get(R.string.selftest_mono_version_printed_no_version))
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_mono_version_failed_exit, r.exitCode))
             }
         }
 
@@ -425,9 +427,9 @@ class LinuxSelfTest(
             val runtimes = DotnetProbe.parseListRuntimes(r.stdout)
             val names = runtimes.joinToString { "${it.framework} ${it.version}" }.ifEmpty { "none" }
             return when {
-                !r.ok -> Evaluation(false, "dotnet --list-runtimes failed (exit ${r.exitCode})")
+                !r.ok -> Evaluation(false, AppStrings.get(R.string.selftest_dotnet_list_runtimes_failed_exit, r.exitCode))
                 runtimes.any { it.framework == "Microsoft.NETCore.App" && it.version == version } -> Evaluation(true, names)
-                else -> Evaluation(false, "Microsoft.NETCore.App $version not listed ($names)")
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_microsoft_netcore_app_not_listed, version, names))
             }
         }
 
@@ -437,17 +439,17 @@ class LinuxSelfTest(
             return when {
                 r.ok && result == "ok" -> Evaluation(
                     true,
-                    "${kv["framework"] ?: ".NET"} ran as ${kv["process_arch"] ?: "?"}; ICU in use (icu=${kv["icu"]})",
+                    AppStrings.get(R.string.selftest_ran_as_icu_in_use, kv["framework"] ?: ".NET", kv["process_arch"] ?: "?", kv["icu"]),
                 )
-                result == "no-icu" -> Evaluation(false, "Runtime started but ICU is not in use (globalization_invariant=${kv["globalization_invariant"]})")
-                else -> Evaluation(false, "Runtime check failed (exit ${r.exitCode})" + (result?.let { ", result=$it" } ?: ""))
+                result == "no-icu" -> Evaluation(false, AppStrings.get(R.string.selftest_runtime_started_but_icu_is, kv["globalization_invariant"]))
+                else -> Evaluation(false, AppStrings.get(R.string.selftest_runtime_check_failed_exit, r.exitCode) + (result?.let { AppStrings.get(R.string.selftest_result, it) } ?: ""))
             }
         }
 
         fun formatDuration(millis: Long): String = when {
             millis < 1000 -> "$millis ms"
             millis < 60_000 -> String.format(Locale.US, "%.1f s", millis / 1000.0)
-            else -> "${millis / 60_000} min ${(millis % 60_000) / 1000} s"
+            else -> AppStrings.get(R.string.selftest_min_s, millis / 60_000, (millis % 60_000) / 1000)
         }
 
         fun formatTimestamp(millis: Long): String =

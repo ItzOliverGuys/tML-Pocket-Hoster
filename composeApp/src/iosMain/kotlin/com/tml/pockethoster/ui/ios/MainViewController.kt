@@ -16,6 +16,7 @@ private val pendingSyncAuthCode = MutableStateFlow<String?>(null)
 
 /** Installs the fatal-signal crash log at launch, before the UI or the server can crash. */
 fun installCrashLog() {
+    com.tml.pockethoster.ui.SharedTextResources.install()
     DarwinFs.mkdirs(paths.serversRoot)
     NativeCrashLog.install(paths.crashLogFile)
 }

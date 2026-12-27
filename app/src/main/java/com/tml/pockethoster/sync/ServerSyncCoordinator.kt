@@ -1,5 +1,8 @@
 package com.tml.pockethoster.sync
 
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
+
 import android.content.Context
 import com.tml.pockethoster.data.ModRepository
 import com.tml.pockethoster.data.ServerRepository
@@ -85,11 +88,11 @@ class ServerSyncCoordinator(
         )
         store.saveLink(link)
 
-        val notes = mutableListOf("Shared '${server.name}'")
+        val notes = mutableListOf(AppStrings.get(R.string.sync_note_shared, server.name))
         if (uploadWorld && findLocalWorldFile(server) != null) {
             runCatching { pushWorldNow(server) }
-                .onSuccess { notes += "world uploaded" }
-                .onFailure { notes += "world upload skipped (${it.message})" }
+                .onSuccess { notes += AppStrings.get(R.string.sync_note_world_uploaded) }
+                .onFailure { notes += AppStrings.get(R.string.sync_note_world_skipped, it.message) }
             link = store.getLinkForServer(server.id) ?: link
         }
         if (uploadMods && server.software.supportsMods) {
@@ -99,8 +102,8 @@ class ServerSyncCoordinator(
             )
             if (modRepo.listMods().any { it.enabled }) {
                 runCatching { pushModManifestFromServer(server) }
-                    .onSuccess { notes += "modpack uploaded" }
-                    .onFailure { notes += "mods skipped (${it.message})" }
+                    .onSuccess { notes += AppStrings.get(R.string.sync_note_modpack_uploaded) }
+                    .onFailure { notes += AppStrings.get(R.string.sync_note_mods_skipped, it.message) }
                 link = store.getLinkForServer(server.id) ?: link
             }
         }
@@ -121,7 +124,7 @@ class ServerSyncCoordinator(
         } else {
             ServerSoftware.TMODLOADER
         }
-        val safeName = group.name.trim().replace(Regex("""[\p{Cntrl}]"""), "").take(48).ifBlank { "Shared Server" }
+        val safeName = group.name.trim().replace(Regex("""[\p{Cntrl}]"""), "").take(48).ifBlank { AppStrings.get(R.string.sync_default_server_name) }
         val rawWorldName = group.world.name?.takeIf { !it.equals("null", ignoreCase = true) }
         val safeWorld = (rawWorldName ?: group.name)
             .trim()
@@ -163,7 +166,7 @@ class ServerSyncCoordinator(
         forceOverwrite: Boolean = false,
     ): String {
         val link = store.getLinkForServer(server.id)
-            ?: throw IllegalStateException("Server is not linked to a shared group")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_not_linked_shared))
         val worldFileName = TerrariaServerConfigGenerator.worldFileName(server)
         val worldsDir = ServerRuntimePaths.worldsDir(filesDir, server.id)
         val modConfigsDir = ServerRuntimePaths.modConfigsDir(filesDir, server.id)
@@ -175,7 +178,7 @@ class ServerSyncCoordinator(
                 modConfigsDir = if (server.software.supportsMods) modConfigsDir.takeIf { it.isDirectory } else null,
                 worldFileName = worldFileName,
                 outputZip = outZip,
-            ) ?: throw IllegalStateException("No local .wld world found yet — start the server once to generate a world, or import one in Files.")
+            ) ?: throw IllegalStateException(AppStrings.get(R.string.sync_no_local_world))
         } catch (err: Exception) {
             outZip.delete()
             throw err
@@ -186,8 +189,8 @@ class ServerSyncCoordinator(
         } catch (err: SyncApiException) {
             outZip.delete()
             if (err.statusCode == 409) {
-                val who = err.conflictHost?.username ?: "another friend"
-                throw SyncApiException(409, "$who is currently hosting this server — wait until they stop before uploading.", err.conflictHost)
+                val who = err.conflictHost?.username ?: AppStrings.get(R.string.sync_another_friend)
+                throw SyncApiException(409, AppStrings.get(R.string.sync_hosting_wait_upload, who), err.conflictHost)
             }
             throw err
         }
@@ -196,7 +199,7 @@ class ServerSyncCoordinator(
             if (!forceOverwrite && claim.worldRevision > link.localWorldRevision && claim.worldSha256 != packed.sha256) {
                 throw SyncApiException(
                     409,
-                    "Cloud has a newer world (rev ${claim.worldRevision} vs your rev ${link.localWorldRevision}). Download Latest first, or confirm overwrite.",
+                    AppStrings.get(R.string.sync_cloud_newer, claim.worldRevision, link.localWorldRevision),
                     currentRevision = claim.worldRevision,
                 )
             }
@@ -215,9 +218,9 @@ class ServerSyncCoordinator(
                 ),
             )
             return if (result.unchanged) {
-                "Cloud world is already identical (rev ${result.revision})"
+                AppStrings.get(R.string.sync_cloud_identical, result.revision)
             } else {
-                "Uploaded world rev ${result.revision} (${MemoryAllocation.formatBytes(result.sizeBytes)})"
+                AppStrings.get(R.string.sync_uploaded_world, result.revision, MemoryAllocation.formatBytes(result.sizeBytes))
             }
         } finally {
             outZip.delete()
@@ -260,12 +263,12 @@ class ServerSyncCoordinator(
         groupId: String,
         onProgress: (String) -> Unit = {},
     ): String {
-        if (!server.software.supportsMods) return "Vanilla Terraria servers do not use mods"
-        onProgress("Fetching group modpack…")
+        if (!server.software.supportsMods) return AppStrings.get(R.string.sync_vanilla_no_mods)
+        onProgress(AppStrings.get(R.string.sync_fetching_modpack))
         val resp = api.getMods(groupId)
         val manifest = resp.manifest
         if (resp.revision == 0 && manifest.enabled.isEmpty() && manifest.workshopIds.isEmpty() && manifest.customMods.isEmpty()) {
-            return "No modpack uploaded to this group yet"
+            return AppStrings.get(R.string.sync_no_modpack)
         }
 
         val libraryDir = ServerRuntimePaths.sharedModsLibraryDir(filesDir).apply { mkdirs() }
@@ -282,7 +285,7 @@ class ServerSyncCoordinator(
             val target = File(libraryDir, safeName)
             val alreadyValid = target.isFile && runCatching { WorldSyncPacker.sha256File(target) == custom.sha256 }.getOrDefault(false)
             if (!alreadyValid) {
-                onProgress("Downloading custom mod ${idx + 1}/${manifest.customMods.size}: $safeName…")
+                onProgress(AppStrings.get(R.string.sync_downloading_custom_mod, idx + 1, manifest.customMods.size, safeName))
                 api.downloadCustomMod(groupId, custom.sha256, target)
                 downloadedCustom++
             }
@@ -297,14 +300,14 @@ class ServerSyncCoordinator(
         val workshopFailures = mutableListOf<String>()
 
         missingWorkshopIds.forEachIndexed { idx, wid ->
-            onProgress("Installing Workshop mod ${idx + 1}/${missingWorkshopIds.size} (#$wid)…")
+            onProgress(AppStrings.get(R.string.sync_installing_workshop_mod, idx + 1, missingWorkshopIds.size, wid))
             runCatching {
                 val dl = WorkshopBridgeClient.download(
                     context = context,
                     appId = WorkshopBridgeClient.APP_TMODLOADER,
                     workshopId = wid,
                 ) { stage, pct ->
-                    onProgress("Mod ${idx + 1}/${missingWorkshopIds.size} (#$wid): $stage ($pct%)")
+                    onProgress(AppStrings.get(R.string.sync_workshop_mod_progress, idx + 1, missingWorkshopIds.size, wid, stage, pct))
                 }
                 WorkshopContentInstaller.installForServer(
                     context = context,
@@ -317,7 +320,7 @@ class ServerSyncCoordinator(
             }.onSuccess {
                 downloadedWorkshop++
             }.onFailure { err ->
-                workshopFailures += "#$wid (${err.message ?: "failed"})"
+                workshopFailures += "#$wid (${err.message ?: AppStrings.get(R.string.sync_failed)})"
             }
         }
 
@@ -332,12 +335,12 @@ class ServerSyncCoordinator(
         }
 
         val stillMissing = inspectMissingMods(server, manifest).missingModIds
-        val parts = mutableListOf("Synced ${manifest.enabled.size} mods (rev ${resp.revision})")
-        if (downloadedWorkshop > 0) parts += "$downloadedWorkshop installed from Workshop"
-        if (downloadedCustom > 0) parts += "$downloadedCustom custom downloaded"
-        if (replacedCustom > 0) parts += "$replacedCustom old mod file(s) replaced"
-        if (workshopFailures.isNotEmpty()) parts += "${workshopFailures.size} Workshop download(s) failed"
-        if (stillMissing.isNotEmpty()) parts += "${stillMissing.size} still missing (${stillMissing.take(3).joinToString(", ")})"
+        val parts = mutableListOf(AppStrings.get(R.string.sync_synced_mods, manifest.enabled.size, resp.revision))
+        if (downloadedWorkshop > 0) parts += AppStrings.get(R.string.sync_part_workshop_installed, downloadedWorkshop)
+        if (downloadedCustom > 0) parts += AppStrings.get(R.string.sync_part_custom_downloaded, downloadedCustom)
+        if (replacedCustom > 0) parts += AppStrings.get(R.string.sync_part_replaced, replacedCustom)
+        if (workshopFailures.isNotEmpty()) parts += AppStrings.get(R.string.sync_part_workshop_failed, workshopFailures.size)
+        if (stillMissing.isNotEmpty()) parts += AppStrings.get(R.string.sync_part_still_missing, stillMissing.size, stillMissing.take(3).joinToString(", "))
         return parts.joinToString(" · ")
     }
 
@@ -372,22 +375,22 @@ class ServerSyncCoordinator(
         if (store.loadSession() == null) {
             throw SyncApiException(
                 401,
-                "Server is linked to group '${link.groupName}', but you are not signed in (Settings → Cloud Group Sync).",
+                AppStrings.get(R.string.sync_not_signed_in, link.groupName),
             )
         }
 
         val initialAddr = server.publicIp.takeIf { it.enabled }?.publicEndpoint(server.world.port)
-        onLog("Cloud Sync: claiming host lock for '${link.groupName}'…", false)
+        onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_claiming_lock, link.groupName)), false)
         val claim = try {
             api.claimHost(link.groupId, address = initialAddr)
         } catch (err: SyncApiException) {
             if (err.statusCode == 409) {
                 val host = err.conflictHost
-                val who = host?.username ?: "another member"
-                val where = host?.address?.let { " at $it" }.orEmpty()
+                val who = host?.username ?: AppStrings.get(R.string.sync_another_member)
+                val where = host?.address?.let { AppStrings.get(R.string.sync_host_at, it) }.orEmpty()
                 throw SyncApiException(
                     409,
-                    "Group '${link.groupName}' is already hosted by $who$where — join them instead.",
+                    AppStrings.get(R.string.sync_already_hosted, link.groupName, who + where),
                     conflictHost = host,
                 )
             }
@@ -408,7 +411,7 @@ class ServerSyncCoordinator(
                     (claim.worldSha256 != null && claim.worldSha256 != link.localWorldSha256)
 
                 if (needsPull) {
-                    onLog("Cloud Sync: pulling world rev ${claim.worldRevision}…", false)
+                    onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_pulling_world, claim.worldRevision)), false)
                     val dlFile = File(tempDir, "pull-${server.id}.zip")
                     try {
                         val res = api.downloadWorld(
@@ -426,22 +429,22 @@ class ServerSyncCoordinator(
                             currentRev = res.revision.takeIf { it > 0 } ?: claim.worldRevision
                             currentSha = res.sha256 ?: WorldSyncPacker.sha256File(dlFile)
                             onLog(
-                                "Cloud Sync: pulled rev $currentRev (${MemoryAllocation.formatBytes(res.sizeBytes)}, ${extracted.size} files).",
+                                AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_pulled_rev, currentRev, MemoryAllocation.formatBytes(res.sizeBytes), extracted.size)),
                                 false,
                             )
                         } else {
                             currentRev = claim.worldRevision
                             currentSha = claim.worldSha256 ?: link.localWorldSha256
-                            onLog("Cloud Sync: local world already matches rev $currentRev.", false)
+                            onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_local_matches, currentRev)), false)
                         }
                     } finally {
                         dlFile.delete()
                     }
                 } else {
-                    onLog("Cloud Sync: local world is up to date (rev ${claim.worldRevision}).", false)
+                    onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_local_up_to_date, claim.worldRevision)), false)
                 }
             } else {
-                onLog("Cloud Sync: no cloud world yet — this session will upload the initial snapshot.", false)
+                onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_no_cloud_world_initial)), false)
             }
 
             var syncedModRev = link.localModManifestRevision
@@ -499,10 +502,10 @@ class ServerSyncCoordinator(
             session.lastHeartbeatAtMillis = nowMillis
             if (addressChanged) {
                 session.lastAddressSent = liveAddress
-                onLog("Cloud Sync: published live address $liveAddress to '${session.groupName}'.", false)
+                onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_published_address, liveAddress, session.groupName)), false)
             }
         }.onFailure { err ->
-            onLog("Cloud Sync: heartbeat warning (${err.message ?: err.javaClass.simpleName}).", true)
+            onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_heartbeat_warning, err.message ?: err.javaClass.simpleName)), true)
         }
     }
 
@@ -526,7 +529,7 @@ class ServerSyncCoordinator(
                 outputZip = outZip,
             )
             if (packed == null) {
-                onLog("Cloud Sync ($reason): no .wld file found yet — skipping upload.", false)
+                onLog(AppStrings.get(R.string.sync_log_line_reason, reason, AppStrings.get(R.string.sync_no_wld_skip)), false)
                 return false
             }
 
@@ -555,20 +558,20 @@ class ServerSyncCoordinator(
             }
             if (!result.unchanged) {
                 onLog(
-                    "Cloud Sync ($reason): uploaded rev ${result.revision} (${MemoryAllocation.formatBytes(result.sizeBytes)}).",
+                    AppStrings.get(R.string.sync_log_line_reason, reason, AppStrings.get(R.string.sync_uploaded_rev, result.revision, MemoryAllocation.formatBytes(result.sizeBytes))),
                     false,
                 )
             }
             return !result.unchanged
         } catch (err: SyncApiException) {
             if (err.statusCode == 429 && err.retryAfterSeconds != null) {
-                onLog("Cloud Sync ($reason): cooldown (${err.retryAfterSeconds}s); will retry next cycle.", false)
+                onLog(AppStrings.get(R.string.sync_log_line_reason, reason, AppStrings.get(R.string.sync_cooldown, err.retryAfterSeconds)), false)
             } else {
-                onLog("Cloud Sync ($reason) failed: ${err.message}", true)
+                onLog(AppStrings.get(R.string.sync_log_reason_failed, reason, err.message), true)
             }
             return false
         } catch (err: Exception) {
-            onLog("Cloud Sync ($reason) failed: ${err.message ?: err.javaClass.simpleName}", true)
+            onLog(AppStrings.get(R.string.sync_log_reason_failed, reason, err.message ?: err.javaClass.simpleName), true)
             return false
         } finally {
             outZip.delete()
@@ -582,21 +585,21 @@ class ServerSyncCoordinator(
         onLog: (String, Boolean) -> Unit,
     ) {
         if (uploadFinalWorld) {
-            uploadWorldNow(session, reason = "final stop", onLog = onLog)
+            uploadWorldNow(session, reason = AppStrings.get(R.string.sync_reason_final_stop), onLog = onLog)
         }
         runCatching {
             api.releaseHost(session.groupId, session.leaseToken)
         }.onSuccess {
-            onLog("Cloud Sync: released host lock for '${session.groupName}'.", false)
+            onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_released_lock, session.groupName)), false)
         }.onFailure { err ->
-            onLog("Cloud Sync: release notice (${err.message ?: err.javaClass.simpleName}).", true)
+            onLog(AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_release_notice, err.message ?: err.javaClass.simpleName)), true)
         }
     }
 
     /** Manual pull from Server Settings (does not claim host lease). */
     fun pullLatestToServer(server: ServerConfig, includeMods: Boolean = true): String {
         val link = store.getLinkForServer(server.id)
-            ?: throw IllegalStateException("Server is not linked to a cloud group")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_not_linked_cloud))
         val worldFileName = TerrariaServerConfigGenerator.worldFileName(server)
         val worldsDir = ServerRuntimePaths.worldsDir(filesDir, server.id)
         val modConfigsDir = ServerRuntimePaths.modConfigsDir(filesDir, server.id)
@@ -613,7 +616,7 @@ class ServerSyncCoordinator(
                 ifNoneMatchSha256 = if (localWldExists) link.localWorldSha256 else null,
             )
             if (dl.notModified) {
-                notes += "World already up to date (rev ${dl.revision})"
+                notes += AppStrings.get(R.string.sync_world_up_to_date, dl.revision)
             } else {
                 val files = WorldSyncPacker.extractWorldBundle(
                     zipFile = dlFile,
@@ -623,11 +626,11 @@ class ServerSyncCoordinator(
                 )
                 nextRev = dl.revision
                 nextSha = dl.sha256 ?: WorldSyncPacker.sha256File(dlFile)
-                notes += "Pulled world rev $nextRev (${files.size} files)"
+                notes += AppStrings.get(R.string.sync_pulled_world, nextRev, files.size)
             }
         } catch (err: SyncApiException) {
             if (err.statusCode == 404) {
-                notes += "No cloud world snapshot yet"
+                notes += AppStrings.get(R.string.sync_no_cloud_snapshot)
             } else {
                 throw err
             }
@@ -640,7 +643,7 @@ class ServerSyncCoordinator(
             val modLogs = mutableListOf<String>()
             val modResp = pullModManifestIntoServer(server, link.groupId) { msg, _ -> modLogs += msg }
             nextModRev = modResp.revision
-            if (modLogs.isNotEmpty()) notes += modLogs.last().removePrefix("Cloud Sync: ")
+            if (modLogs.isNotEmpty()) notes += modLogs.last().removePrefix(AppStrings.get(R.string.sync_log_line, ""))
         }
 
         store.saveLink(
@@ -660,9 +663,9 @@ class ServerSyncCoordinator(
      */
     fun pushModManifestFromServer(server: ServerConfig): String {
         val link = store.getLinkForServer(server.id)
-            ?: throw IllegalStateException("Server is not linked to a cloud group")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_not_linked_cloud))
         if (!server.software.supportsMods) {
-            throw IllegalStateException("Vanilla Terraria servers do not use mods")
+            throw IllegalStateException(AppStrings.get(R.string.sync_vanilla_no_mods))
         }
         val modRepo = ModRepository(
             modsDir = ServerRuntimePaths.modsDir(filesDir, server.id),
@@ -678,8 +681,8 @@ class ServerSyncCoordinator(
             api.claimHost(link.groupId, address = null)
         } catch (err: SyncApiException) {
             if (err.statusCode == 409) {
-                val who = err.conflictHost?.username ?: "another friend"
-                throw SyncApiException(409, "$who is currently hosting — wait until they stop before updating mods.", err.conflictHost)
+                val who = err.conflictHost?.username ?: AppStrings.get(R.string.sync_another_friend)
+                throw SyncApiException(409, AppStrings.get(R.string.sync_hosting_wait_mods, who), err.conflictHost)
             }
             throw err
         }
@@ -705,8 +708,8 @@ class ServerSyncCoordinator(
                 leaseToken = claim.leaseToken,
             )
             store.saveLink(link.copy(localModManifestRevision = resp.revision, lastSyncedAtMillis = System.currentTimeMillis()))
-            val skipNote = if (skippedCustom > 0) ", $skippedCustom local skipped (Workshop-only server)" else ""
-            return "Pushed mod manifest rev ${resp.revision} (${enabledIds.size} enabled, ${workshopIds.size} Workshop, ${customMods.size} custom$skipNote)"
+            val skipNote = if (skippedCustom > 0) AppStrings.get(R.string.sync_skip_note, skippedCustom) else ""
+            return AppStrings.get(R.string.sync_pushed_manifest, resp.revision, enabledIds.size, workshopIds.size, customMods.size, skipNote)
         } finally {
             runCatching { api.releaseHost(link.groupId, claim.leaseToken) }
         }
@@ -744,12 +747,12 @@ class ServerSyncCoordinator(
         val missingMods = manifest.enabled.filter { it.lowercase(Locale.US) !in installedLower }
         if (missingMods.isNotEmpty()) {
             onLog(
-                "Cloud Sync: missing ${missingMods.size} mod(s) (${missingMods.take(4).joinToString(", ")}). Open Mods → Workshop to install Workshop IDs: ${manifest.workshopIds.take(5).joinToString(", ")}.",
+                AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_missing_mods, missingMods.size, missingMods.take(4).joinToString(", "), manifest.workshopIds.take(5).joinToString(", "))),
                 true,
             )
         } else {
             onLog(
-                "Cloud Sync: synced modpack rev ${resp.revision} (${manifest.enabled.size} enabled${if (downloadedCustom > 0) ", $downloadedCustom custom downloaded" else ""}).",
+                AppStrings.get(R.string.sync_log_line, AppStrings.get(R.string.sync_synced_modpack, resp.revision, manifest.enabled.size, if (downloadedCustom > 0) AppStrings.get(R.string.sync_custom_downloaded_suffix, downloadedCustom) else "")),
                 false,
             )
         }

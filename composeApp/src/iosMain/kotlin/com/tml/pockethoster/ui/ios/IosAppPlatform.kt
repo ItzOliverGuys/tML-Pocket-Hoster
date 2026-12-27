@@ -37,6 +37,8 @@ import platform.UIKit.popoverPresentationController
 import platform.UniformTypeIdentifiers.UTTypeFolder
 import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.darwin.NSObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /**
  * What iOS offers the shared UI. The Darwin engine runs vanilla Terraria inside the app, so there
@@ -69,7 +71,7 @@ class IosAppPlatform(
             val error = IosFrpTunnel.testRelay()
             val ms = (-started.timeIntervalSinceNow * 1000).toLong()
             val ok = error == null
-            val message = if (ok) "${FreeFrpRelay.LABEL} answered in $ms ms" else "${FreeFrpRelay.LABEL}: $error"
+            val message = if (ok) resString(Res.string.relay_answered_in_ms, FreeFrpRelay.LABEL, ms) else "${FreeFrpRelay.LABEL}: $error"
             dispatch_async(dispatch_get_main_queue()) { onDone(ok, message) }
         }
     }
@@ -112,10 +114,10 @@ class IosAppPlatform(
     }
 
     override fun saveServer(server: ServerConfig): String? =
-        runCatching { store.save(server) }.exceptionOrNull()?.let { it.message ?: "Could not save the server." }
+        runCatching { store.save(server) }.exceptionOrNull()?.let { it.message ?: resString(Res.string.ios_could_not_save_server) }
 
     override fun deleteServer(serverId: String): String? =
-        runCatching { store.delete(serverId) }.exceptionOrNull()?.let { it.message ?: "Could not delete the server." }
+        runCatching { store.delete(serverId) }.exceptionOrNull()?.let { it.message ?: resString(Res.string.ios_could_not_delete_server) }
 
     override fun serverFolderEntries(serverId: String): List<ServerFileEntry> = listServerFolder(serverId, emptyList())
 
@@ -138,11 +140,11 @@ class IosAppPlatform(
     }
 
     override fun readTextFile(serverId: String, path: List<String>): TextFileResult {
-        val file = resolve(serverId, path)?.takeIf { path.isNotEmpty() } ?: return TextFileResult.Failed("Invalid path")
-        if (DarwinFs.isDirectory(file)) return TextFileResult.Failed("Not a file")
-        val size = DarwinFs.size(file) ?: return TextFileResult.Failed("File not found")
+        val file = resolve(serverId, path)?.takeIf { path.isNotEmpty() } ?: return TextFileResult.Failed(resString(Res.string.ios_invalid_path))
+        if (DarwinFs.isDirectory(file)) return TextFileResult.Failed(resString(Res.string.ios_not_a_file))
+        val size = DarwinFs.size(file) ?: return TextFileResult.Failed(resString(Res.string.ios_file_not_found))
         if (size > MAX_EDITABLE_BYTES) return TextFileResult.TooLarge(size, MAX_EDITABLE_BYTES)
-        val bytes = DarwinFs.read(file) ?: return TextFileResult.Failed("Could not read the file")
+        val bytes = DarwinFs.read(file) ?: return TextFileResult.Failed(resString(Res.string.ios_could_not_read_file))
         if (bytes.any { it == 0.toByte() }) return TextFileResult.NotText
         val text = runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
             ?: return TextFileResult.NotText
@@ -150,45 +152,45 @@ class IosAppPlatform(
     }
 
     override fun writeTextFile(serverId: String, path: List<String>, text: String): String? {
-        val file = resolve(serverId, path)?.takeIf { path.isNotEmpty() } ?: return "Invalid path"
-        if (DarwinFs.isDirectory(file)) return "Not a file"
-        return if (DarwinFs.write(file, text.encodeToByteArray())) null else "Could not save the file"
+        val file = resolve(serverId, path)?.takeIf { path.isNotEmpty() } ?: return resString(Res.string.ios_invalid_path)
+        if (DarwinFs.isDirectory(file)) return resString(Res.string.ios_not_a_file)
+        return if (DarwinFs.write(file, text.encodeToByteArray())) null else resString(Res.string.ios_could_not_save_file)
     }
 
     override fun createFolder(serverId: String, parent: List<String>, name: String): String? {
         ServerStorageLayout.fileNameProblem(name)?.let { return it }
-        val dir = resolve(serverId, parent) ?: return "Invalid path"
+        val dir = resolve(serverId, parent) ?: return resString(Res.string.ios_invalid_path)
         if (!DarwinFs.isDirectory(dir)) DarwinFs.mkdirs(dir)
-        if (DarwinFs.exists("$dir/$name")) return "An item with that name already exists"
-        return if (DarwinFs.mkdirs("$dir/$name")) null else "Could not create the folder"
+        if (DarwinFs.exists("$dir/$name")) return resString(Res.string.files_rename_duplicate)
+        return if (DarwinFs.mkdirs("$dir/$name")) null else resString(Res.string.ios_could_not_create_folder)
     }
 
     override fun createTextFile(serverId: String, parent: List<String>, name: String): String? {
         ServerStorageLayout.fileNameProblem(name)?.let { return it }
-        val dir = resolve(serverId, parent) ?: return "Invalid path"
-        if (DarwinFs.exists("$dir/$name")) return "An item with that name already exists"
-        return if (DarwinFs.write("$dir/$name", ByteArray(0))) null else "Could not create the file"
+        val dir = resolve(serverId, parent) ?: return resString(Res.string.ios_invalid_path)
+        if (DarwinFs.exists("$dir/$name")) return resString(Res.string.files_rename_duplicate)
+        return if (DarwinFs.write("$dir/$name", ByteArray(0))) null else resString(Res.string.ios_could_not_create_file)
     }
 
     override fun renameItem(serverId: String, path: List<String>, newName: String): String? {
-        if (path.isEmpty()) return "The server's folder can't be renamed here"
+        if (path.isEmpty()) return resString(Res.string.ios_cannot_rename_server_folder)
         ServerStorageLayout.fileNameProblem(newName)?.let { return it }
-        val item = resolve(serverId, path) ?: return "Invalid path"
-        if (!DarwinFs.exists(item)) return "Item not found"
+        val item = resolve(serverId, path) ?: return resString(Res.string.ios_invalid_path)
+        if (!DarwinFs.exists(item)) return resString(Res.string.ios_item_not_found)
         val target = item.substringBeforeLast('/') + "/" + newName
         if (newName == path.last()) return null
-        if (DarwinFs.exists(target)) return "An item with that name already exists"
-        return if (DarwinFs.move(item, target)) null else "Could not rename"
+        if (DarwinFs.exists(target)) return resString(Res.string.files_rename_duplicate)
+        return if (DarwinFs.move(item, target)) null else resString(Res.string.ios_could_not_rename)
     }
 
     override fun deleteItem(serverId: String, path: List<String>): String? {
-        if (path.isEmpty()) return "The server's folder can't be deleted here; delete the server instead"
-        val item = resolve(serverId, path) ?: return "Invalid path"
-        return if (DarwinFs.remove(item)) null else "Could not delete"
+        if (path.isEmpty()) return resString(Res.string.ios_cannot_delete_server_folder)
+        val item = resolve(serverId, path) ?: return resString(Res.string.ios_invalid_path)
+        return if (DarwinFs.remove(item)) null else resString(Res.string.ios_could_not_delete)
     }
 
     override fun importInto(serverId: String, parent: List<String>, onDone: (String?) -> Unit) {
-        val dir = resolve(serverId, parent) ?: return onDone("Invalid path")
+        val dir = resolve(serverId, parent) ?: return onDone(resString(Res.string.ios_invalid_path))
         DarwinFs.mkdirs(dir)
         val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem, UTTypeFolder), asCopy = true)
         picker.allowsMultipleSelection = true
@@ -206,20 +208,20 @@ class IosAppPlatform(
                 val target = DarwinFs.uniqueChild(dir, name)
                 if (!DarwinFs.move(source, target) && !DarwinFs.copy(source, target)) failed++
             }
-            onDone(if (failed > 0) "$failed item(s) could not be imported" else null)
+            onDone(if (failed > 0) resString(Res.string.ios_items_not_imported, failed) else null)
         }
         pickerDelegate = delegate
         picker.delegate = delegate
         if (!present(picker)) {
             pickerDelegate = null
-            onDone("Could not open the file picker")
+            onDone(resString(Res.string.ios_could_not_open_picker))
         }
     }
 
     override fun exportItem(serverId: String, path: List<String>, onDone: (String?) -> Unit) {
-        val item = resolve(serverId, path)?.takeIf { path.isNotEmpty() && DarwinFs.exists(it) } ?: return onDone("Item not found")
+        val item = resolve(serverId, path)?.takeIf { path.isNotEmpty() && DarwinFs.exists(it) } ?: return onDone(resString(Res.string.ios_item_not_found))
         val sheet = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(item)), applicationActivities = null)
-        val presenter = topViewController() ?: return onDone("Could not open the share sheet")
+        val presenter = topViewController() ?: return onDone(resString(Res.string.ios_could_not_open_share))
         // iPad shows the sheet as a popover, which needs an anchor.
         sheet.popoverPresentationController?.sourceView = presenter.view
         presenter.presentViewController(sheet, animated = true, completion = null)
@@ -260,18 +262,18 @@ class IosAppPlatform(
     }
 
     override fun createWorldSnapshot(server: ServerConfig, automatic: Boolean): String? {
-        if (!ServerStorageLayout.isSafeSegment(server.id)) return "Invalid server"
+        if (!ServerStorageLayout.isSafeSegment(server.id)) return resString(Res.string.ios_invalid_server)
         val files = worldFiles(server)
-        if (files.isEmpty()) return "This world has not been generated yet. Start the server once first."
+        if (files.isEmpty()) return resString(Res.string.ios_world_not_generated)
         val now = (NSDate().timeIntervalSince1970 * 1000).toLong()
         val id = "$now-${if (automatic) "auto" else "manual"}"
         val folder = "${snapshotsDir(server.id)}/$id"
-        if (!DarwinFs.mkdirs(folder)) return "Could not create the backup folder"
+        if (!DarwinFs.mkdirs(folder)) return resString(Res.string.ios_could_not_create_backup_folder)
         val worlds = paths.worldsDir(server.id)
         val failed = files.count { !DarwinFs.copy("$worlds/$it", "$folder/$it") }
         if (failed > 0) {
             DarwinFs.remove(folder)
-            return "Could not copy the world files"
+            return resString(Res.string.ios_could_not_copy_world)
         }
         if (automatic) {
             listWorldSnapshots(server).filter { it.automatic }.drop(AUTO_SNAPSHOTS_KEPT)
@@ -281,22 +283,22 @@ class IosAppPlatform(
     }
 
     override fun restoreWorldSnapshot(server: ServerConfig, snapshotId: String): String? {
-        if (!ServerStorageLayout.isSafeSegment(server.id) || !ServerStorageLayout.isSafeSegment(snapshotId)) return "Invalid backup"
+        if (!ServerStorageLayout.isSafeSegment(server.id) || !ServerStorageLayout.isSafeSegment(snapshotId)) return resString(Res.string.ios_invalid_backup)
         val folder = "${snapshotsDir(server.id)}/$snapshotId"
         val files = DarwinFs.list(folder)
-        if (files.isEmpty()) return "Backup not found"
+        if (files.isEmpty()) return resString(Res.string.ios_backup_not_found)
         val worlds = paths.worldsDir(server.id)
         DarwinFs.mkdirs(worlds)
         // Keep what is being replaced as one more automatic backup, so a restore can be undone.
         if (worldFiles(server).isNotEmpty()) createWorldSnapshot(server, automatic = true)
         worldFiles(server).forEach { DarwinFs.remove("$worlds/$it") }
         val failed = files.count { !DarwinFs.copy("$folder/$it", "$worlds/$it") }
-        return if (failed == 0) null else "Could not restore $failed file(s)"
+        return if (failed == 0) null else resString(Res.string.ios_could_not_restore_files, failed)
     }
 
     override fun deleteWorldSnapshot(server: ServerConfig, snapshotId: String): String? {
-        if (!ServerStorageLayout.isSafeSegment(server.id) || !ServerStorageLayout.isSafeSegment(snapshotId)) return "Invalid backup"
-        return if (DarwinFs.remove("${snapshotsDir(server.id)}/$snapshotId")) null else "Could not delete the backup"
+        if (!ServerStorageLayout.isSafeSegment(server.id) || !ServerStorageLayout.isSafeSegment(snapshotId)) return resString(Res.string.ios_invalid_backup)
+        return if (DarwinFs.remove("${snapshotsDir(server.id)}/$snapshotId")) null else resString(Res.string.ios_could_not_delete_backup)
     }
 
     /** Not known yet: reading the Wi-Fi address needs network APIs this build does not use. */

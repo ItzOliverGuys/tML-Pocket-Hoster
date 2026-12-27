@@ -96,6 +96,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.StringResource
+import com.tml.pockethoster.ui.resString
 
 /** True when the viewport is wide enough (>= 840dp) for the desktop sidebar + wide layouts. */
 val LocalIsWideLayout = staticCompositionLocalOf { false }
@@ -516,7 +518,7 @@ private fun DesktopSidebar(
                 SidebarNavItem(
                     icon = Icons.Outlined.Terrain,
                     pixelIcon = if (pixel) Res.drawable.pixel_isle else null,
-                    label = "World Gen (AWG)",
+                    label = stringResource(Res.string.app_world_gen_awg),
                     selected = inPrimaryTab && state.showWorldGen,
                     badge = "AWG",
                     onClick = {
@@ -572,7 +574,7 @@ private fun DesktopSidebar(
                         }
                         val sub = buildList {
                             if (runStatus.rssBytes > 0L) add(formatRamShort(runStatus.rssBytes))
-                            if (isOnline) add("${runStatus.onlinePlayers}/${activeServer.world.maxPlayers} online")
+                            if (isOnline) add(stringResource(Res.string.app_players_online, runStatus.onlinePlayers, activeServer.world.maxPlayers))
                             else add(runStatus.statusDetail ?: stringResource(Res.string.status_starting))
                         }.joinToString(" · ")
                         Text(
@@ -822,21 +824,26 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
     var updateStatusMessage by mutableStateOf<String?>(null)
     var updateDownloadProgress by mutableStateOf<Pair<Long, Long>?>(null)
 
+    /** Sets [updateStatusMessage] to a string resource read off the main thread. */
+    private fun setUpdateStatus(resource: StringResource, vararg args: Any) {
+        mainScope.launch { updateStatusMessage = getString(resource, *args) }
+    }
+
     fun checkForAppUpdate(silent: Boolean = false) {
         if (!platform.appUpdaterSupported || checkingUpdate) return
         checkingUpdate = true
-        if (!silent) updateStatusMessage = "Checking GitHub Releases…"
+        if (!silent) setUpdateStatus(Res.string.app_update_checking)
         platform.checkForAppUpdate { result ->
             onMain {
                 checkingUpdate = false
                 when (result) {
                     is AppUpdateCheckResult.UpdateAvailable -> {
                         availableUpdate = result.update
-                        updateStatusMessage = "Update ready: ${result.update.versionLabel}"
+                        setUpdateStatus(Res.string.app_update_ready, result.update.versionLabel)
                     }
                     is AppUpdateCheckResult.UpToDate -> {
                         availableUpdate = null
-                        if (!silent) updateStatusMessage = "You're up to date (${platform.appVersionLabel})."
+                        if (!silent) setUpdateStatus(Res.string.app_update_up_to_date, platform.appVersionLabel)
                     }
                     is AppUpdateCheckResult.Failed -> {
                         if (!silent) updateStatusMessage = result.reason
@@ -851,11 +858,11 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
         if (updateDownloadProgress != null) return
         val active = engine.currentState.runState.toServerRunState() in ACTIVE_RUN_STATES
         if (active) {
-            updateStatusMessage = "Stop the running server first before installing an app update."
+            setUpdateStatus(Res.string.app_update_stop_server_first)
             return
         }
         updateDownloadProgress = 0L to update.sizeBytes
-        updateStatusMessage = "Downloading ${update.assetName}…"
+        setUpdateStatus(Res.string.app_update_downloading, update.assetName)
         platform.downloadAndApplyUpdate(
             update = update,
             onProgress = { done, total ->
@@ -864,7 +871,7 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
             onDone = { msg ->
                 onMain {
                     updateDownloadProgress = null
-                    updateStatusMessage = msg ?: "Launching installer…"
+                    if (msg != null) updateStatusMessage = msg else setUpdateStatus(Res.string.app_update_launching_installer)
                 }
             },
         )
@@ -894,7 +901,7 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
     fun deleteServer(id: String) {
         val engineState = engine.currentState
         if (engineState.serverId == id && engineState.runState.toServerRunState() in ACTIVE_RUN_STATES) {
-            storageError = "Stop the server before deleting it."
+            mainScope.launch { storageError = getString(Res.string.app_stop_server_before_deleting) }
             return
         }
         val error = platform.deleteServer(id)
@@ -972,7 +979,7 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
         }
         val hasWorld = platform.worldFileExists(server)
         if (hasWorld && server.automation.autoSnapshotOnStart && platform.worldSnapshotsSupported) {
-            platform.createWorldSnapshot(server, automatic = true)?.let { automationNote = "Pre-start backup failed: $it" }
+            platform.createWorldSnapshot(server, automatic = true)?.let { err -> mainScope.launch { automationNote = getString(Res.string.app_prestart_backup_failed, err) } }
         }
         val result = engine.start(server)
         lastMessage = result.text()
@@ -1048,12 +1055,12 @@ internal fun EngineConsoleLine.toConsoleLine(): ConsoleLine = ConsoleLine(timest
 internal val ACTIVE_RUN_STATES = setOf(ServerRunState.STARTING, ServerRunState.RUNNING, ServerRunState.STOPPING)
 
 internal fun formatRamShort(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
+    if (bytes <= 0L) return resString(Res.string.unit_mb, 0)
     val mb = bytes / (1024L * 1024L)
     return if (mb >= 1024L) {
         val tenths = (mb * 10L) / 1024L
-        "${tenths / 10}.${tenths % 10} GB"
+        resString(Res.string.unit_gb, "${tenths / 10}.${tenths % 10}")
     } else {
-        "$mb MB"
+        resString(Res.string.unit_mb, mb)
     }
 }

@@ -10,6 +10,8 @@ import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaServerConfigText
 import java.io.File
 import java.util.UUID
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 /** Active cloud hosting lease held while a linked server is running on PC. */
 class DesktopActiveSyncSession(
@@ -54,9 +56,9 @@ class DesktopSyncCoordinator(
             api.claimHost(link.groupId, address = publicAddress)
         } catch (e: SyncApiException) {
             if (e.statusCode == 409 && e.conflictHost?.active == true) {
-                val hostName = e.conflictHost.username ?: "another member"
-                val addrHint = e.conflictHost.address?.takeIf { it.isNotBlank() }?.let { " Join via $it." }.orEmpty()
-                throw IllegalStateException("Cannot start: '$hostName' is already hosting '${link.groupName}'.$addrHint")
+                val hostName = e.conflictHost.username ?: resString(Res.string.sync_another_member)
+                val addrHint = e.conflictHost.address?.takeIf { it.isNotBlank() }?.let { resString(Res.string.sync_join_via, it) }.orEmpty()
+                throw IllegalStateException(resString(Res.string.sync_cannot_start_already_hosting, hostName, link.groupName, addrHint))
             }
             log("[Cloud Sync] Host lease warning (${e.message}) — continuing locally.", true)
             return null

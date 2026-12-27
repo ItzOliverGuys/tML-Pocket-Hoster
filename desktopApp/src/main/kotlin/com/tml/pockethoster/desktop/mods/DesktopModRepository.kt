@@ -14,6 +14,8 @@ import java.nio.file.Files
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 enum class DependencyState {
     ENABLED,
@@ -285,7 +287,7 @@ class DesktopModRepository(
         val items = listMods()
         val byLower = items.filter { it.metadata != null }.associateBy { it.id.lowercase(Locale.US) }
         val target = byLower[modId.lowercase(Locale.US)]
-            ?: return ModToggleOutcome(false, errorMessage = "Mod '$modId' is not installed or is invalid.")
+            ?: return ModToggleOutcome(false, errorMessage = resString(Res.string.dmodrepo_not_installed, modId))
 
         val currentEnabled = readEnabledIds()
             .map { id -> byLower[id.lowercase(Locale.US)]?.id ?: id }
@@ -324,14 +326,14 @@ class DesktopModRepository(
             }
 
             if (!enableRecursive(target.id, mutableSetOf())) {
-                return ModToggleOutcome(false, errorMessage = "Circular dependency detected involving ${target.displayName}.")
+                return ModToggleOutcome(false, errorMessage = resString(Res.string.dmodrepo_circular_dependency, target.displayName))
             }
 
             if (missing.isNotEmpty()) {
                 return ModToggleOutcome(
                     succeeded = false,
                     missingDependencies = missing,
-                    errorMessage = "Missing required dependencies: " + missing.entries.joinToString { (k, v) ->
+                    errorMessage = resString(Res.string.dmodrepo_missing_required) + missing.entries.joinToString { (k, v) ->
                         if (v.isNotEmpty()) "$k >= $v" else k
                     },
                 )
@@ -394,7 +396,7 @@ class DesktopModRepository(
             succeeded = true,
             autoChangedIds = enabled.sorted(),
             errorMessage = if (skipped.isNotEmpty()) {
-                "Skipped ${skipped.size} mod(s) with missing dependencies: ${skipped.take(3).joinToString()}"
+                resString(Res.string.dmodrepo_skipped_missing_deps, skipped.size, skipped.take(3).joinToString())
             } else {
                 null
             },
@@ -451,7 +453,7 @@ class DesktopModRepository(
             return metadata
         } catch (error: Exception) {
             tempFile.delete()
-            throw if (error is IOException) error else IOException("Invalid .tmod file ($fallbackFileName): ${error.message}", error)
+            throw if (error is IOException) error else IOException(resString(Res.string.dmodrepo_invalid_tmod, fallbackFileName, error.message), error)
         }
     }
 
@@ -482,7 +484,7 @@ class DesktopModRepository(
             disableAll()
             return ModToggleOutcome(succeeded = true, autoChangedIds = emptyList())
         }
-        return applyModPack(ModPack("Last Run", mem.lastRunModIds, mem.lastRunAtMillis))
+        return applyModPack(ModPack(resString(Res.string.dmodrepo_pack_last_run), mem.lastRunModIds, mem.lastRunAtMillis))
     }
 
     fun copyModsFrom(sourceRepo: DesktopModRepository, copyEnabledState: Boolean): Int {
@@ -510,7 +512,7 @@ class DesktopModRepository(
         }
         if (copyEnabledState) {
             val sourceEnabled = sourceRepo.readEnabledIds()
-            applyModPack(ModPack("Copied", sourceEnabled, System.currentTimeMillis()))
+            applyModPack(ModPack(resString(Res.string.files_copied), sourceEnabled, System.currentTimeMillis()))
         }
         return copied
     }
@@ -537,7 +539,7 @@ class DesktopModRepository(
 
     fun saveModPack(packName: String, modIds: List<String> = readEnabledIds()): ModPack {
         val cleanName = packName.trim().take(48)
-        require(cleanName.isNotEmpty()) { "Mod pack name cannot be empty" }
+        require(cleanName.isNotEmpty()) { resString(Res.string.dmodrepo_pack_name_empty) }
         val existing = listModPacks().filterNot { it.name.equals(cleanName, ignoreCase = true) }
         val created = ModPack(
             name = cleanName,
@@ -573,8 +575,8 @@ class DesktopModRepository(
         }
 
         val warnings = buildList {
-            if (missingMods.isNotEmpty()) add("Not installed: ${missingMods.joinToString()}")
-            if (missingDeps.isNotEmpty()) add("Missing deps: ${missingDeps.keys.joinToString()}")
+            if (missingMods.isNotEmpty()) add(resString(Res.string.dmodrepo_not_installed_list, missingMods.joinToString()))
+            if (missingDeps.isNotEmpty()) add(resString(Res.string.dmodrepo_missing_deps_list, missingDeps.keys.joinToString()))
         }
         return ModToggleOutcome(
             succeeded = missingMods.isEmpty() && missingDeps.isEmpty(),

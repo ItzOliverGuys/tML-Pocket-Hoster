@@ -101,4 +101,34 @@
 
     <!-- IosCloudSyncScreen.kt -->
     <string name="ios_live_hosted_by">LIVE · Hosted by @%1$s</string>
+
+    <!-- IosAppPlatform.kt -->
+    <string name="ios_could_not_save_server">Could not save the server.</string>
+    <string name="ios_could_not_delete_server">Could not delete the server.</string>
+    <string name="ios_invalid_path">Invalid path</string>
+    <string name="ios_not_a_file">Not a file</string>
+    <string name="ios_file_not_found">File not found</string>
+    <string name="ios_could_not_read_file">Could not read the file</string>
+    <string name="ios_could_not_save_file">Could not save the file</string>
+    <string name="ios_could_not_create_folder">Could not create the folder</string>
+    <string name="ios_could_not_create_file">Could not create the file</string>
+    <string name="ios_cannot_rename_server_folder">The server's folder can't be renamed here</string>
+    <string name="ios_item_not_found">Item not found</string>
+    <string name="ios_could_not_rename">Could not rename</string>
+    <string name="ios_cannot_delete_server_folder">The server's folder can't be deleted here; delete the server instead</string>
+    <string name="ios_could_not_delete">Could not delete</string>
+    <string name="ios_items_not_imported">%1$s item(s) could not be imported</string>
+    <string name="ios_could_not_open_picker">Could not open the file picker</string>
+    <string name="ios_could_not_open_share">Could not open the share sheet</string>
+    <string name="ios_invalid_server">Invalid server</string>
+    <string name="ios_world_not_generated">This world has not been generated yet. Start the server once first.</string>
+    <string name="ios_could_not_create_backup_folder">Could not create the backup folder</string>
+    <string name="ios_could_not_copy_world">Could not copy the world files</string>
+    <string name="ios_invalid_backup">Invalid backup</string>
+    <string name="ios_backup_not_found">Backup not found</string>
+    <string name="ios_could_not_restore_files">Could not restore %1$s file(s)</string>
+    <string name="ios_could_not_delete_backup">Could not delete the backup</string>
+
+    <!-- IosCloudSyncScreen.kt -->
+    <string name="ios_auto_sync_label">Auto-sync:</string>
 </resources>

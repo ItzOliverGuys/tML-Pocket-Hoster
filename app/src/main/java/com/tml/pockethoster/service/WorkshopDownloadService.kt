@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.tml.pockethoster.install.NotificationSpec
 import com.tml.pockethoster.runtime.WorkshopDownloads
+import com.tml.pockethoster.R
 
 /**
  * Foreground service (type dataSync) that keeps the app process alive while Steam Workshop
@@ -87,8 +88,8 @@ class WorkshopDownloadService : Service() {
     private fun placeholder(): Notification = InstallNotifications.build(
         this,
         NotificationSpec(
-            notificationId = PLACEHOLDER_ID, jobId = InstallNotifications.WORKSHOP_JOB_PREFIX, title = "Steam Workshop",
-            text = "Checking downloads", showProgress = true, progress = 0, indeterminate = true,
+            notificationId = PLACEHOLDER_ID, jobId = InstallNotifications.WORKSHOP_JOB_PREFIX, title = getString(R.string.workshop_svc_steam_workshop),
+            text = getString(R.string.workshop_svc_checking_downloads), showProgress = true, progress = 0, indeterminate = true,
             ongoing = true, autoCancel = false, actions = emptyList(),
         ),
     )

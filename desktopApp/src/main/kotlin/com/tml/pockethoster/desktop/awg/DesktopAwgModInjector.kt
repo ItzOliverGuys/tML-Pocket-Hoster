@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
+import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 
 data class AwgModCatalogItem(
     val modName: String,
@@ -147,12 +149,12 @@ class DesktopAwgModInjector(
         onLogLine: (String) -> Unit = {},
     ): AwgRunResult {
         if (!isTmlInstalled()) {
-            return AwgRunResult.Failed("tModLoader server runtime is not installed yet. Install it from Installations first.")
+            return AwgRunResult.Failed(resString(Res.string.awg_tml_not_installed))
         }
         val dotnetBin = resolveDotnetBinary(paths)
-            ?: return AwgRunResult.Failed(".NET 8 runtime was not found. Start any tModLoader server once or install .NET 8 from Installations.")
+            ?: return AwgRunResult.Failed(resString(Res.string.awg_dotnet_not_found))
         if (!isBridgeBundled()) {
-            return AwgRunResult.Failed("PocketHosterAwgBridge.tmod is not bundled in this build. Use a CI release build or toggle Mod WorldGen Injection off.")
+            return AwgRunResult.Failed(resString(Res.string.awg_bridge_not_bundled_build))
         }
 
         val startMs = System.currentTimeMillis()
@@ -224,7 +226,7 @@ class DesktopAwgModInjector(
                 command.add(paths.saveDataDir(server.id).absolutePath)
             }
 
-            onStatus("Injecting ${cleanSelected.size} mod(s) onto Terra AWG world via tModLoader…")
+            onStatus(resString(Res.string.awg_injecting_mods, cleanSelected.size))
             onLogLine("[AWG Bridge] Launching headless tModLoader for Mod WorldGen injection (port $injectPort)…")
 
             val pb = ProcessBuilder(command)
@@ -257,7 +259,7 @@ class DesktopAwgModInjector(
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     serverReady.set(true)
                                     exitSent.set(true)
-                                    onStatus("WorldGen complete — saving .wld & .twld and shutting down injector…")
+                                    onStatus(resString(Res.string.awg_worldgen_complete_saving))
                                     onLogLine("[AWG Bridge] Server started after Mod WorldGen; sending 'exit' to save cleanly…")
                                     runCatching {
                                         proc.outputStream.write("exit\n".toByteArray(stdinCharset))
@@ -277,13 +279,13 @@ class DesktopAwgModInjector(
             if (!finished) {
                 proc.destroyForcibly()
                 activeInjectProcess.compareAndSet(proc, null)
-                return AwgRunResult.Failed("tModLoader mod injection timed out after 8 minutes. Try disabling heavy mods or skipping a stuck pass.")
+                return AwgRunResult.Failed(resString(Res.string.awg_injection_timed_out))
             }
             readerThread.join(4_000)
             activeInjectProcess.compareAndSet(proc, null)
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
-                return AwgRunResult.Failed("Headless tModLoader exited (code ${proc.exitValue()}) without writing ${targetWld.name}. Inspect the log above for mod errors.")
+                return AwgRunResult.Failed(resString(Res.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name))
             }
 
             val savedPreview = awgService.savePreviewMetadata(server.id, staged)
@@ -304,7 +306,7 @@ class DesktopAwgModInjector(
                 injectedModCount = cleanSelected.size,
             )
         } catch (t: Throwable) {
-            AwgRunResult.Failed(t.message ?: "Mod WorldGen injection failed.")
+            AwgRunResult.Failed(t.message ?: resString(Res.string.awg_injection_failed))
         } finally {
             // CRITICAL: Always strip the temporary bridge mod and restore enabled.json to ONLY user-selected mods.
             runCatching { if (bridgeFile.exists()) bridgeFile.delete() }
