@@ -10,8 +10,6 @@ data class SyncUser(
 
 data class SyncAuthConfig(
     val discordEnabled: Boolean = false,
-    val passwordRegisterEnabled: Boolean = true,
-    val passwordLoginEnabled: Boolean = true,
     val requireGuild: Boolean = false,
     val guildInviteUrl: String? = null,
     val minDiscordAccountAgeDays: Int = 14,

@@ -58,8 +58,6 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -89,8 +87,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.data.ImportSource
@@ -160,13 +156,9 @@ fun CloudSyncScreen(
     var bannerMessage by remember { mutableStateOf<String?>(null) }
     var bannerIsError by remember { mutableStateOf(false) }
 
-    var isRegisterMode by remember { mutableStateOf(false) }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
     var authConfig by remember { mutableStateOf(SyncAuthConfig()) }
+    var authConfigLoaded by remember { mutableStateOf(false) }
     var authConfigVersion by remember { mutableStateOf(0) }
-    var showPasswordLogin by remember { mutableStateOf(false) }
     var showManualCodeBox by remember { mutableStateOf(false) }
     var manualLoginCode by remember { mutableStateOf("") }
 
@@ -222,11 +214,10 @@ fun CloudSyncScreen(
 
     LaunchedEffect(session, authConfigVersion) {
         if (session == null) {
+            authConfigLoaded = false
             val loaded = withContext(Dispatchers.IO) { runCatching { api.getAuthConfig() }.getOrNull() }
-            if (loaded != null) {
-                authConfig = loaded
-                if (!loaded.passwordRegisterEnabled) isRegisterMode = false
-            }
+            authConfig = loaded ?: SyncAuthConfig()
+            authConfigLoaded = true
         }
     }
 
@@ -384,7 +375,13 @@ fun CloudSyncScreen(
 
                     item(key = "auth-card") {
                         SyncCard {
-                            if (authConfig.discordEnabled) {
+                            if (!authConfigLoaded) {
+                                Text(
+                                    text = stringResource(R.string.cloud_checking_sign_in_options),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else if (authConfig.discordEnabled) {
                                 Button(
                                     onClick = {
                                         setBanner(null)
@@ -424,17 +421,6 @@ fun CloudSyncScreen(
                                         enabled = !busy,
                                     ) {
                                         Text(if (showManualCodeBox) stringResource(R.string.cloud_hide_sign_in_code) else stringResource(R.string.cloud_paste_sign_in_code))
-                                    }
-                                    if (authConfig.passwordLoginEnabled) {
-                                        TextButton(
-                                            onClick = {
-                                                showPasswordLogin = !showPasswordLogin
-                                                if (!authConfig.passwordRegisterEnabled) isRegisterMode = false
-                                            },
-                                            enabled = !busy,
-                                        ) {
-                                            Text(if (showPasswordLogin) stringResource(R.string.cloud_hide_password) else stringResource(R.string.cloud_existing_password))
-                                        }
                                     }
                                 }
 
@@ -476,89 +462,12 @@ fun CloudSyncScreen(
                                         Text(stringResource(R.string.cloud_complete_discord_sign_in))
                                     }
                                 }
-                            }
-
-                            val renderPasswordForm =
-                                (!authConfig.discordEnabled || showPasswordLogin) &&
-                                    (authConfig.passwordLoginEnabled || authConfig.passwordRegisterEnabled)
-
-                            if (renderPasswordForm) {
-                                if (authConfig.discordEnabled) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                }
-                                if (authConfig.passwordRegisterEnabled) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(
-                                            selected = !isRegisterMode,
-                                            onClick = { if (!busy) { isRegisterMode = false; setBanner(null) } },
-                                            label = { Text(stringResource(R.string.cloud_sign_in)) },
-                                        )
-                                        FilterChip(
-                                            selected = isRegisterMode,
-                                            onClick = { if (!busy) { isRegisterMode = true; setBanner(null) } },
-                                            label = { Text(stringResource(R.string.cloud_create_account)) },
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                }
-                                OutlinedTextField(
-                                    value = username,
-                                    onValueChange = { username = it },
-                                    label = { Text(stringResource(R.string.cloud_username_3_chars)) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.cloud_sign_in_unavailable),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = password,
-                                    onValueChange = { password = it },
-                                    label = { Text(stringResource(R.string.cloud_password_min_8_chars)) },
-                                    singleLine = true,
-                                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                                    trailingIcon = {
-                                        IconButton(onClick = { showPassword = !showPassword }) {
-                                            Icon(
-                                                imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                                contentDescription = if (showPassword) stringResource(R.string.ss_password_hide) else stringResource(R.string.ss_password_show),
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Button(
-                                    onClick = {
-                                        val register = isRegisterMode && authConfig.passwordRegisterEnabled
-                                        val user = username.trim()
-                                        val secret = password
-                                        busy = true
-                                        scope.launch {
-                                            busyLabel = if (register) context.getString(R.string.cloud_creating_account) else context.getString(R.string.cloud_signing_in)
-                                            setBanner(null)
-                                            runCatching {
-                                                withContext(Dispatchers.IO) {
-                                                    if (register) api.register(user, secret) else api.login(user, secret)
-                                                }
-                                            }.onSuccess { signedIn ->
-                                                session = signedIn
-                                                password = ""
-                                                showPassword = false
-                                                onSyncStateChanged()
-                                                refreshAll()
-                                            }.onFailure { err ->
-                                                setBanner(err.message ?: context.getString(R.string.cloud_authentication_failed), isError = true)
-                                                busy = false
-                                                busyLabel = null
-                                            }
-                                        }
-                                    },
-                                    enabled = !busy && username.trim().length >= 3 && password.length >= 8,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(if (isRegisterMode && authConfig.passwordRegisterEnabled) stringResource(R.string.cloud_create_free_account) else stringResource(R.string.cloud_sign_in))
-                                }
                             }
                         }
                     }

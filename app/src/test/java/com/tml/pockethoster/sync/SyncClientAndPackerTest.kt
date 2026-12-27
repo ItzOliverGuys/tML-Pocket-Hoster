@@ -120,7 +120,7 @@ class SyncClientAndPackerTest {
 
         val server = MiniHttpServer { req ->
             when {
-                req.path == "/auth/login" && req.method == "POST" -> jsonResponse(
+                req.path == "/auth/discord/exchange" && req.method == "POST" -> jsonResponse(
                     200,
                     JSONObject()
                         .put("user", JSONObject().put("id", "u1").put("username", "Alice"))
@@ -226,7 +226,7 @@ class SyncClientAndPackerTest {
             store.setServerUrl("http://127.0.0.1:${server.port}")
             val api = SyncApiClient(store)
 
-            val session = api.login("Alice", "password123")
+            val session = api.exchangeDiscordCode("code-1")
             assertEquals("Alice", session.user.username)
 
             // First call gets 401 -> auto-refreshes -> succeeds
@@ -320,8 +320,6 @@ class SyncClientAndPackerTest {
 
             val cfg = api.getAuthConfig()
             assertTrue(cfg.discordEnabled)
-            assertFalse(cfg.passwordRegisterEnabled)
-            assertTrue(cfg.passwordLoginEnabled)
             assertTrue(cfg.requireGuild)
             assertEquals("https://discord.gg/tmlp", cfg.guildInviteUrl)
             assertEquals(14, cfg.minDiscordAccountAgeDays)
@@ -343,7 +341,6 @@ class SyncClientAndPackerTest {
             config404 = true
             val fallback = api.getAuthConfig()
             assertFalse(fallback.discordEnabled)
-            assertTrue(fallback.passwordRegisterEnabled)
         }
     }
 

@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +93,8 @@ import com.tml.pockethoster.awg.AndroidAwgRunner
 import com.tml.pockethoster.awg.AndroidAwgSpawn
 import com.tml.pockethoster.awg.AndroidAwgTrack
 import com.tml.pockethoster.awg.AndroidAwgWorldSize
+import com.tml.pockethoster.awg.AndroidAwgWorldMarker
+import com.tml.pockethoster.R
 import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
@@ -146,6 +149,11 @@ fun AndroidAwgScreen(
         mutableStateOf(selectedServerId?.let { runner.previewFileFor(it) })
     }
     var previewRevision by remember { mutableIntStateOf(0) }
+    var selectedHasAwgWorld by remember(selectedServerId) { mutableStateOf(false) }
+    LaunchedEffect(selectedServer, previewRevision) {
+        val srv = selectedServer
+        selectedHasAwgWorld = srv != null && withContext(Dispatchers.IO) { AndroidAwgWorldMarker.isAwgWorld(context, srv) }
+    }
     var revealSpoilers by remember { mutableStateOf(false) }
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
@@ -299,9 +307,13 @@ fun AndroidAwgScreen(
                                 )
                             }
                             if (selectedServer.software == ServerSoftware.TMODLOADER) {
+                                // Terra AWG only runs vanilla worldgen, so tModLoader users get a heads-up (never shown for vanilla Terraria).
                                 MobileAwgNotice(
-                                    isWarning = false,
-                                    text = "tModLoader note: Terra AWG generates vanilla tiles & biomes natively (QoL, boss & weapon mods work normally; modded biomes like Calamity's Abyss aren't placed).",
+                                    isWarning = true,
+                                    text = stringResource(
+                                        if (selectedHasAwgWorld) R.string.awg_tml_vanilla_world_notice
+                                        else R.string.awg_tml_vanilla_world_notice_upcoming,
+                                    ),
                                 )
                             }
                             if (activeRunningServerId == selectedServer.id) {

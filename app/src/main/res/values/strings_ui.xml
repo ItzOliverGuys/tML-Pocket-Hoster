@@ -24,19 +24,11 @@
     <string name="cloud_verified_via_discord_to_prevent_spam">Verified via Discord (%1$s%2$s) to prevent spam &amp; storage abuse.</string>
     <string name="cloud_hide_sign_in_code">Hide Sign-In Code</string>
     <string name="cloud_paste_sign_in_code">Paste Sign-In Code</string>
-    <string name="cloud_hide_password">Hide Password</string>
-    <string name="cloud_existing_password">Existing Password</string>
     <string name="cloud_one_time_discord_sign_in_code">One-time Discord Sign-In Code</string>
     <string name="cloud_invalid_or_expired_sign_in_code">Invalid or expired sign-in code</string>
     <string name="cloud_complete_discord_sign_in">Complete Discord Sign-In</string>
-    <string name="cloud_sign_in">Sign In</string>
-    <string name="cloud_create_account">Create Account</string>
-    <string name="cloud_username_3_chars">Username (3+ chars)</string>
-    <string name="cloud_password_min_8_chars">Password (min 8 chars)</string>
-    <string name="cloud_creating_account">Creating account…</string>
-    <string name="cloud_signing_in">Signing in…</string>
-    <string name="cloud_authentication_failed">Authentication failed</string>
-    <string name="cloud_create_free_account">Create Free Account</string>
+    <string name="cloud_checking_sign_in_options">Checking sign-in options…</string>
+    <string name="cloud_sign_in_unavailable">Sign-in is unavailable on this server right now. Cloud Sync only supports Discord sign-in.</string>
     <string name="cloud_signing_out">Signing out…</string>
     <string name="cloud_sign_out">Sign Out</string>
     <string name="cloud_share_a_server">Share a Server</string>
@@ -105,8 +97,8 @@
     <string name="cloud_could_not_reach_sync_server">Could not reach sync server</string>
     <string name="cloud_friend_access_sync">Friend Access &amp; Sync</string>
     <string name="cloud_sign_in_to_share">Sign in to share \'%1$s\'</string>
-    <string name="cloud_create_a_free_account_so_your">Create a free account so your friends can start this server when you\'re offline — with automatic world &amp; mod sync.</string>
-    <string name="cloud_sign_in_create_account">Sign In / Create Account</string>
+    <string name="cloud_create_a_free_account_so_your">Sign in with Discord so your friends can start this server when you\'re offline — with automatic world &amp; mod sync.</string>
+    <string name="cloud_sign_in_create_account">Sign In with Discord</string>
     <string name="cloud_share_this_server_with_friends">Share This Server With Friends</string>
     <string name="cloud_creates_a_shared_group_for_uploads">Creates a shared group for \'%1$s\', uploads your current world &amp; mods (if present), and gives you an invite code.</string>
     <string name="cloud_share_now">Share Now</string>
@@ -622,4 +614,8 @@
 
     <!-- CloudSyncScreen.kt -->
     <string name="cloud_label_copied">%1$s copied</string>
+
+    <!-- Terra AWG (AndroidAwgScreen.kt, ServerDetailsScreen.kt) -->
+    <string name="awg_tml_vanilla_world_notice">This world was made with Terra AWG, which generates vanilla worlds. Modded content (ores, biomes, structures from mods) won\'t be generated in it.</string>
+    <string name="awg_tml_vanilla_world_notice_upcoming">Terra AWG generates vanilla worlds. Modded content (ores, biomes, structures from mods) won\'t be generated in a world it makes for this tModLoader server.</string>
 </resources>

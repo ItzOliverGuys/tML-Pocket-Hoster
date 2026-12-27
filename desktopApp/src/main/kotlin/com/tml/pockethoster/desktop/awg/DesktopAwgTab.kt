@@ -480,6 +480,19 @@ fun DesktopAwgTab(
                                     text = stringResource(Res.string.awg_version_mismatch, selectedServer.name, if (isTmlServer) "tModLoader (1.4.4.9)" else "Terraria ${selectedServer.version ?: ""}".trim(), recommendedTrack.shortLabel),
                                 )
                             }
+                            // Terra AWG only runs vanilla worldgen: warn tModLoader servers unless mod WorldGen injection will run.
+                            if (isTmlServer && !(injectModWorldGen && selectedModIds.isNotEmpty())) {
+                                val hasAwgWorld = remember(selectedServer, previewRevision) {
+                                    DesktopAwgWorldMarker.isAwgWorld(paths, selectedServer)
+                                }
+                                AwgNoticeBanner(
+                                    isWarning = true,
+                                    text = stringResource(
+                                        if (hasAwgWorld) Res.string.awg_tml_vanilla_world_notice
+                                        else Res.string.awg_tml_vanilla_world_notice_upcoming,
+                                    ),
+                                )
+                            }
                             if (activeRunningServerId == selectedServer.id) {
                                 AwgNoticeBanner(
                                     isWarning = true,
@@ -1334,6 +1347,9 @@ private fun QuickCreateAwgServerDialog(
                     FilterChip(selected = useTml, onClick = { useTml = true }, label = { Text("tModLoader (1.4.4.9)") })
                     FilterChip(selected = !useTml && vanillaVersion == "1.4.4.9", onClick = { useTml = false; vanillaVersion = "1.4.4.9" }, label = { Text("Terraria 1.4.4.9") })
                     FilterChip(selected = !useTml && vanillaVersion == "1.4.5", onClick = { useTml = false; vanillaVersion = "1.4.5" }, label = { Text("Terraria 1.4.5") })
+                }
+                if (useTml) {
+                    AwgNoticeBanner(isWarning = true, text = stringResource(Res.string.awg_tml_vanilla_world_notice_upcoming))
                 }
                 Text(stringResource(Res.string.files_details_size), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
