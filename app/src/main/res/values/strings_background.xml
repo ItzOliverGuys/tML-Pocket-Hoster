@@ -2,7 +2,6 @@
 <resources>
     <string name="bg_dialog_title">Keep servers running</string>
     <string name="bg_dialog_body">Let tML Pocket Hoster run in the background so servers keep running when the screen is off. Android asks next; you can change it any time in Profile → Background access.</string>
-    <string name="bg_allow">Allow</string>
     <string name="bg_not_now">Not now</string>
     <string name="bg_card_title">Background access</string>
     <string name="bg_card_all_set">Servers can keep running with the screen off.</string>

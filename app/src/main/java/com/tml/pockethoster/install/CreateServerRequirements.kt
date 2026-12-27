@@ -20,13 +20,13 @@ val LinuxEnvironment.component: ComponentId
     }
 
 enum class RequirementStatus(@StringRes private val labelRes: Int) {
-    INSTALLED(R.string.requirement_status_installed),
-    NOT_INSTALLED(R.string.requirement_status_not_installed),
-    INSTALLING(R.string.requirement_status_installing),
+    INSTALLED(R.string.installations_detail_installed_at),
+    NOT_INSTALLED(R.string.deps_not_installed),
+    INSTALLING(R.string.create_installing),
     UPDATING(R.string.requirement_status_updating),
     PAUSED(R.string.requirement_status_paused),
-    FAILED(R.string.requirement_status_failed),
-    NOT_AVAILABLE_ARM64(R.string.requirement_status_not_available_arm64);
+    FAILED(R.string.line_status_failed),
+    NOT_AVAILABLE_ARM64(R.string.rec_state_not_available);
 
     val label: String get() = AppStrings.get(labelRes)
 }

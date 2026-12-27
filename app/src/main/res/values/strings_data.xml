@@ -47,7 +47,6 @@
 
     <!-- TmlServerCopy.kt -->
     <string name="copy_not_enough_space">Not enough free space to copy %1$s into this server: needs %2$s, %3$s free</string>
-    <string name="copy_size_mb">%1$s MB</string>
     <string name="copy_cancelled">Copy cancelled</string>
     <string name="copy_label_tmodloader" translatable="false">tModLoader</string>
     <string name="copy_label_terraria">the Terraria server</string>
@@ -60,8 +59,6 @@
     <string name="copy_replace_failed">Could not replace %1$s in the server folder</string>
 
     <!-- MemoryAllocation.kt -->
-    <string name="mem_unit_mb">%1$s MB</string>
-    <string name="mem_unit_gb">%1$s GB</string>
 
     <!-- ServerRepository.kt -->
     <string name="repo_invalid_config">Invalid server configuration: %1$s</string>

@@ -317,7 +317,7 @@ fun NameInputSheet(
                 value = it
                 localError = null
             },
-            label = { Text(stringResource(R.string.files_new_name_label)) },
+            label = { Text(stringResource(R.string.sort_title)) },
             singleLine = true,
             isError = shownError != null,
             supportingText = { if (shownError != null) Text(shownError) },
@@ -343,7 +343,7 @@ fun NameInputSheet(
             } else {
                 Text(
                     text = stringResource(
-                        if (mode == NameSheetMode.Rename) R.string.files_action_rename else R.string.files_create,
+                        if (mode == NameSheetMode.Rename) R.string.files_rename_title else R.string.nav_create,
                     ),
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -358,7 +358,7 @@ fun NameInputSheet(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = stringResource(R.string.files_cancel),
+                text = stringResource(R.string.cancel),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -420,9 +420,9 @@ fun ItemActionsSheet(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickAction(Icons.Outlined.ContentCopy, stringResource(R.string.files_action_copy), onCopy, Modifier.weight(1f))
+                QuickAction(Icons.Outlined.ContentCopy, stringResource(R.string.files_copy), onCopy, Modifier.weight(1f))
                 if (canMove) {
-                    QuickAction(Icons.Outlined.ContentCut, stringResource(R.string.files_action_cut), onCut, Modifier.weight(1f))
+                    QuickAction(Icons.Outlined.ContentCut, stringResource(R.string.files_cut), onCut, Modifier.weight(1f))
                     QuickAction(
                         Icons.AutoMirrored.Outlined.DriveFileMove,
                         stringResource(R.string.files_action_move_short),
@@ -434,11 +434,11 @@ fun ItemActionsSheet(
             }
             Spacer(modifier = Modifier.height(12.dp))
             if (canRename) {
-                SheetListAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.files_action_rename), null, onRename)
+                SheetListAction(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.files_rename_title), null, onRename)
             }
             SheetListAction(
                 Icons.Outlined.FileUpload,
-                stringResource(R.string.files_action_export),
+                stringResource(R.string.files_export_title),
                 stringResource(R.string.files_export_subtitle),
                 onExport,
             )
@@ -687,7 +687,7 @@ fun MoveDestinationSheet(
             onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.files_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -716,7 +716,7 @@ fun DetailsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_close)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.oss_close)) }
         },
     )
 }
@@ -755,7 +755,7 @@ fun DeleteConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.files_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )

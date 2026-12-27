@@ -195,7 +195,7 @@ object SoftwareSetup {
             },
             phase = serverActive?.phaseLabel,
             problem = when (serverStatus) {
-                LinuxSetupStatus.FAILED -> if (serverLatest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else serverLatest?.error ?: AppStrings.get(R.string.notif_install_failed)
+                LinuxSetupStatus.FAILED -> if (serverLatest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else serverLatest?.error ?: AppStrings.get(R.string.line_status_failed)
                 LinuxSetupStatus.PAUSED -> serverLatest?.pauseReason ?: AppStrings.get(R.string.linuxsetup_install_interrupted)
                 LinuxSetupStatus.UNAVAILABLE -> AppStrings.get(R.string.swsetup_not_available_on_this_device)
                 else -> null

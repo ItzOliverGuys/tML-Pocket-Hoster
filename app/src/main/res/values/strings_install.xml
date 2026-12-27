@@ -2,24 +2,14 @@
 <resources>
 
     <!-- InstallJob.kt -->
-    <string name="job_phase_queued">Queued</string>
-    <string name="job_phase_preparing">Preparing</string>
-    <string name="job_phase_updating_indexes">Updating indexes</string>
     <string name="job_phase_downloading">Downloading</string>
-    <string name="job_phase_verifying">Verifying</string>
     <string name="job_phase_extracting">Extracting</string>
-    <string name="job_phase_installing">Installing</string>
     <string name="job_phase_paused">Paused</string>
-    <string name="job_phase_completed">Installed</string>
     <string name="job_phase_failed">Failed</string>
-    <string name="job_phase_cancelled">Cancelled</string>
-    <string name="job_phase_downloading_packages">Downloading packages</string>
 
     <!-- InstallModels.kt -->
     <string name="component_category_linux_distribution">Linux distributions</string>
     <string name="component_category_dotnet_runtime">.NET runtimes</string>
-    <string name="component_category_terraria">Terraria</string>
-    <string name="component_category_tmodloader">tModLoader</string>
     <string name="component_category_networking">Public IP &amp; Tunneling</string>
 
     <!-- InstallNotificationModel.kt -->
@@ -33,7 +23,6 @@
     <string name="notif_phase_title">%1$s: %2$s</string>
     <string name="notif_paused_title">Paused: %1$s</string>
     <string name="notif_could_not_install">Could not install %1$s</string>
-    <string name="notif_install_failed">Install failed</string>
     <string name="notif_interrupted">Interrupted: %1$s</string>
 
     <!-- InstallNotificationModel.kt -->
@@ -67,12 +56,10 @@
 
     <!-- LinuxSetup.kt -->
     <string name="linux_step_title_distro">Debian 13 (trixie) root filesystem</string>
-    <string name="linux_step_title_runtime">.NET 8 runtime</string>
     <string name="linux_step_title_dependencies">.NET 8 dependencies for Debian 13</string>
     <string name="linux_step_title_mono">Mono runtime for Terraria (Debian 13 packages)</string>
     <string name="linux_step_title_frp_client">frp tunnel client (frpc)</string>
     <string name="linux_step_short_distro">Linux (Debian 13)</string>
-    <string name="linux_step_short_runtime">.NET 8 runtime</string>
     <string name="linux_step_short_dependencies">.NET 8 packages</string>
     <string name="linux_step_short_mono">Mono packages</string>
     <string name="linux_step_short_frp_client">frpc</string>
@@ -103,11 +90,7 @@
     <string name="swsetup_settings_installations_then_press_start">Settings → Installations, then press Start again.</string>
 
     <!-- InstallationsOverview.kt -->
-    <string name="line_status_installed">Installed</string>
-    <string name="line_status_not_installed">Not installed</string>
     <string name="line_status_update_available">Update available</string>
-    <string name="line_status_in_progress">Installing</string>
-    <string name="line_status_paused">Paused</string>
     <string name="line_status_failed">Install failed</string>
     <string name="line_status_not_compatible">Not compatible with this device</string>
     <string name="line_status_unknown">Checking versions…</string>
@@ -128,31 +111,20 @@
     <string name="instov_no_matching_net_runtime_is">no matching .NET %1$s runtime is installed.</string>
     <string name="instov_the_required_net_version_is">The required .NET version is read from tModLoader.runtimeconfig.json after download.</string>
     <string name="instov_reverse_tunnels_tcp_connections_from">Reverse-tunnels TCP connections from a public frps relay to your server behind CGNAT. Works for both Terraria and tModLoader.</string>
-    <string name="instov_not_compatible_with_this_device">Not compatible with this device</string>
     <string name="instov_cannot_install">Cannot install</string>
     <string name="instov_update_available">Update available: %1$s</string>
 
     <!-- DependencyOverview.kt -->
-    <string name="dependency_status_installed">Installed</string>
     <string name="dependency_status_verify_failed">Needs attention</string>
     <string name="dependency_status_partial">Some packages missing</string>
-    <string name="dependency_status_not_installed">Not installed</string>
-    <string name="dependency_status_in_progress">Installing</string>
     <string name="dependency_status_paused">Interrupted</string>
-    <string name="dependency_status_failed">Install failed</string>
-    <string name="dependency_status_unavailable">Not available</string>
     <string name="depov_of_missing">%1$s of %2$s missing</string>
     <string name="depov_wrong_architecture">"Wrong architecture: "</string>
     <string name="depov_verification">Verification: %1$s: %2$s</string>
 
     <!-- CreateServerRequirements.kt -->
-    <string name="requirement_status_installed">Installed</string>
-    <string name="requirement_status_not_installed">Not installed</string>
-    <string name="requirement_status_installing">Installing</string>
     <string name="requirement_status_updating">Updating</string>
     <string name="requirement_status_paused">Install paused</string>
-    <string name="requirement_status_failed">Install failed</string>
-    <string name="requirement_status_not_available_arm64">Not available on ARM64</string>
     <string name="createreq_has_no_arm64_build_choose">%1$s has no ARM64 build. Choose another server software.</string>
     <string name="createreq_install_in_profile_installations_to">Install %1$s in Profile → Installations to continue.</string>
 

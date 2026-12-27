@@ -44,7 +44,6 @@
     <string name="econsole_send_command">Send command</string>
     <string name="econsole_tmodloader_runtime_required">tModLoader runtime required</string>
     <string name="econsole_terraria_required">Terraria %1$s required</string>
-    <string name="econsole_downloading">Downloading %1$s…</string>
     <string name="econsole_downloading_2">Downloading…</string>
     <string name="econsole_download_once_and_reuse_across_all">Download once and reuse across all servers.</string>
 
@@ -298,18 +297,14 @@
     <string name="duration_minutes">%1$sm</string>
     <string name="duration_minutes_seconds">%1$sm %2$ss</string>
     <string name="duration_hours_minutes">%1$sh %2$sm</string>
-    <string name="run_state_stopped">Stopped</string>
     <string name="run_state_starting">Starting</string>
-    <string name="run_state_running">Running</string>
     <string name="run_state_stopping">Stopping</string>
-    <string name="run_state_error">Error</string>
     <string name="app_world_gen_awg">World Gen (AWG)</string>
     <string name="app_players_online">%1$s/%2$s online</string>
     <string name="app_update_checking">Checking GitHub Releases…</string>
     <string name="app_update_ready">Update ready: %1$s</string>
     <string name="app_update_up_to_date">You're up to date (%1$s).</string>
     <string name="app_update_stop_server_first">Stop the running server first before installing an app update.</string>
-    <string name="app_update_downloading">Downloading %1$s…</string>
     <string name="app_update_launching_installer">Launching installer…</string>
     <string name="app_stop_server_before_deleting">Stop the server before deleting it.</string>
     <string name="app_prestart_backup_failed">Pre-start backup failed: %1$s</string>

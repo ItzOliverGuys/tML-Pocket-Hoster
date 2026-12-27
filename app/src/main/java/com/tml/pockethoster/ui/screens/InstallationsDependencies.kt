@@ -127,7 +127,7 @@ internal fun DependencyCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (line.canInstall) Button(onClick = onInstall) { Text(stringResource(R.string.deps_install)) }
-                if (line.canRetry) Button(onClick = onRetry) { Text(stringResource(R.string.installations_retry)) }
+                if (line.canRetry) Button(onClick = onRetry) { Text(stringResource(R.string.linux_setup_retry)) }
                 if (line.canResume) Button(onClick = onResume) { Text(stringResource(R.string.installations_resume)) }
                 if (line.canCancel) OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
                 TextButton(onClick = onDetails) { Text(stringResource(R.string.installations_details)) }
@@ -176,10 +176,10 @@ internal fun DependencyDetailsSheet(
     ) {
         Text(line.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(line.statusText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        DepKeyValue(stringResource(R.string.deps_target), line.distroName)
-        DepKeyValue(stringResource(R.string.installations_detail_arch), line.architecture)
+        DepKeyValue(stringResource(R.string.recommendation_linux), line.distroName)
+        DepKeyValue(stringResource(R.string.recommendation_architecture), line.architecture)
         DepKeyValue(stringResource(R.string.deps_method), stringResource(R.string.deps_method_value))
-        if (line.installedSizeBytes > 0) DepKeyValue(stringResource(R.string.installations_detail_size), Bytes.format(line.installedSizeBytes))
+        if (line.installedSizeBytes > 0) DepKeyValue(stringResource(R.string.files_details_size), Bytes.format(line.installedSizeBytes))
         line.record?.let { r ->
             if (r.addedPackages.isNotEmpty()) {
                 DepKeyValue(stringResource(R.string.deps_added), stringResource(R.string.deps_added_value, r.addedPackages.size, Bytes.format(r.addedSizeBytes)))

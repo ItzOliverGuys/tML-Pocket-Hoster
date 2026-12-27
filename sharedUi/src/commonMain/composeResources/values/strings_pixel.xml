@@ -34,5 +34,4 @@
     <string name="dashboard_mods">%1$d mods</string>
     <string name="dashboard_welcome">Your first server</string>
     <string name="dashboard_welcome_hint">Create a Terraria or tModLoader server, then invite your friends to play.</string>
-    <string name="action_create_first_server">Create server</string>
 </resources>

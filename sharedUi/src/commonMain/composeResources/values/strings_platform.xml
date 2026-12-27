@@ -11,23 +11,15 @@
     <string name="platform_engine_label">ENGINE</string>
     <string name="platform_install_server">Install Terraria %1$s from terraria.org</string>
     <string name="platform_installing">Installing… %1$s of %2$s</string>
-    <string name="platform_installing_plain">Installing…</string>
-    <string name="platform_installed">Installed</string>
-    <string name="platform_not_installed">Not installed</string>
     <string name="platform_needs_install">Install Terraria %1$s first</string>
-    <string name="platform_files_root">Servers</string>
     <string name="platform_files_empty">This server has no files yet. Its world is created the first time it starts.</string>
-    <string name="platform_installations">Installations</string>
     <string name="platform_installations_description">Server software downloaded to this device</string>
     <string name="platform_appearance">Appearance</string>
     <string name="platform_theme_mode">Theme</string>
     <string name="platform_theme_style">Style</string>
     <string name="platform_waiting_output">Waiting for output from %1$s…</string>
     <string name="platform_no_output">No console output for %1$s yet. Tap Start to launch.</string>
-    <string name="platform_world_section">World</string>
-    <string name="platform_open_console">Console</string>
     <string name="platform_latest_version">Latest</string>
-    <string name="platform_details">Server details</string>
 
     <!-- DesktopAppPlatform.kt -->
     <string name="dplat_enable_deps_failed">Failed to enable dependency mods.</string>

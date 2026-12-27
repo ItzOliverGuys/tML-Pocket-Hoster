@@ -14,7 +14,7 @@ enum class DependencyPhase(@StringRes private val labelRes: Int) {
     REPAIRING(R.string.apt_phase_repairing),
     UPDATING_INDEXES(R.string.apt_phase_updating_indexes),
     DOWNLOADING(R.string.apt_phase_downloading),
-    INSTALLING(R.string.apt_phase_installing),
+    INSTALLING(R.string.create_installing),
     VERIFYING(R.string.apt_phase_verifying);
 
     val label: String get() = AppStrings.get(labelRes)
@@ -404,7 +404,7 @@ class AptDependencyInstaller(
                 VerificationItem(
                     "mono --version",
                     r.ok && parsed != null,
-                    parsed?.let { it.architecture?.let { a -> AppStrings.get(R.string.apt_verify_mono_arch, it.version, a) } ?: AppStrings.get(R.string.apt_verify_mono, it.version) } ?: r.describe(),
+                    parsed?.let { it.architecture?.let { a -> AppStrings.get(R.string.apt_verify_mono_arch, it.version, a) } ?: AppStrings.get(R.string.selftest_mono, it.version) } ?: r.describe(),
                 ),
             )
         }

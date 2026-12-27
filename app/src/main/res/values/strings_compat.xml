@@ -2,9 +2,6 @@
 <resources>
 
     <!-- RecommendationEngine.kt -->
-    <string name="rec_state_installed">Installed</string>
-    <string name="rec_state_installing">Installing</string>
-    <string name="rec_state_missing">Not installed</string>
     <string name="rec_state_cannot_install">Can\'t be installed by the app yet</string>
     <string name="rec_state_not_available">Not available on ARM64</string>
     <string name="rec_upstream_not_loaded_installed_only">Upstream versions are not loaded yet, so only installed versions were considered.</string>
@@ -40,7 +37,6 @@
     <string name="rec_terraria_mono_note">%1$s Its managed TerrariaServer.exe would need Mono; Mono can be installed in the Linux environment, but the server files themselves cannot be installed on ARM64.</string>
     <string name="rec_not_in_upstream">Not found in the upstream version list.</string>
     <string name="rec_upstream_not_loaded">Upstream versions are not loaded yet.</string>
-    <string name="rec_dotnet_runtime_name">.NET Runtime %1$s</string>
     <string name="rec_channel_latest">%1$s.x (latest)</string>
     <string name="rec_dotnet_reused">Needs Microsoft.NETCore.App %1$s or newer in the %2$s line; %3$s is installed and reused.</string>
     <string name="rec_dotnet_offered_only">This app offers .NET %1$s only.</string>
@@ -51,7 +47,6 @@
     <string name="rec_pkgs_missing_unavailable">Missing: %1$s. %2$s</string>
     <string name="rec_pkg_installs_unavailable">Package installs are not available on this device.</string>
     <string name="rec_pkgs_missing_in">Missing in %1$s: %2$s. Installed with apt inside the Linux environment, never on Android.</string>
-    <string name="rec_installed_lower">installed</string>
     <plurals name="rec_package_count">
         <item quantity="one">%1$d package</item>
         <item quantity="other">%1$d packages</item>

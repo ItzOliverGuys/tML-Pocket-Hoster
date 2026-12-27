@@ -144,7 +144,7 @@ fun BatteryExplainerDialog(onAllow: () -> Unit, onNotNow: () -> Unit) {
         icon = { Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text(stringResource(R.string.bg_dialog_title)) },
         text = { Text(stringResource(R.string.bg_dialog_body)) },
-        confirmButton = { Button(onClick = onAllow) { Text(stringResource(R.string.bg_allow)) } },
+        confirmButton = { Button(onClick = onAllow) { Text(stringResource(R.string.bg_fix)) } },
         dismissButton = { TextButton(onClick = onNotNow) { Text(stringResource(R.string.bg_not_now)) } },
     )
 }

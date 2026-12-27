@@ -382,7 +382,7 @@ fun ModsScreen(
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                 }
-                ToolHeading(stringResource(R.string.mods_title), R.drawable.pixel_mods, Modifier.weight(1f),
+                ToolHeading(stringResource(R.string.nav_mods), R.drawable.pixel_mods, Modifier.weight(1f),
                     detail = if (selectedServer == null) stringResource(R.string.mods_shared_library) else null)
 
                 IconButton(
@@ -1044,7 +1044,7 @@ fun ModsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAllConfigsDialog = false }) {
-                    Text(stringResource(R.string.files_close))
+                    Text(stringResource(R.string.oss_close))
                 }
             },
         )
@@ -1123,7 +1123,7 @@ fun ModsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCopySelectionDialog = false }) {
-                    Text(stringResource(R.string.files_close))
+                    Text(stringResource(R.string.oss_close))
                 }
             },
         )

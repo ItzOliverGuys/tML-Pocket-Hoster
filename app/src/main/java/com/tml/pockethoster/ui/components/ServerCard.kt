@@ -280,7 +280,7 @@ fun ServerCard(
                         }
                     }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.card_more_actions, server.name))
+                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.files_more_actions, server.name))
                     }
                 }
             }
@@ -329,7 +329,7 @@ fun ServerCard(
                                 DashAction(Icons.Outlined.Settings, stringResource(R.string.settings_shortcut), Modifier.width(48.dp), iconOnly = true, onClick = onOpenSettings)
                             } else {
                                 DashAction(
-                                    Icons.Outlined.Terminal, stringResource(R.string.action_console), Modifier.weight(1.25f),
+                                    Icons.Outlined.Terminal, stringResource(R.string.nav_console), Modifier.weight(1.25f),
                                     hostable, colors.primary, colors.onPrimary, false, onOpenConsole,
                                 )
                                 if (controls.showStopRestart) {
@@ -404,7 +404,7 @@ private fun WorldHeader(
             }
             IconButton(onClick = onMenu) {
                 Box(Modifier.size(36.dp).background(Color(0xCF121632), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.card_more_actions, server.name), tint = Color.White)
+                    Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.files_more_actions, server.name), tint = Color.White)
                 }
             }
         }
@@ -586,7 +586,7 @@ private fun ServerMenuSheet(
         if (hostable) {
             SheetActionRow(
                 icon = Icons.Outlined.Terminal,
-                title = stringResource(R.string.action_console),
+                title = stringResource(R.string.nav_console),
                 subtitle = stringResource(R.string.card_view_live_logs_and_send_commands),
                 tint = MaterialTheme.colorScheme.onSurface,
                 enabled = true,
@@ -620,7 +620,7 @@ private fun ServerMenuSheet(
             }
             SheetActionRow(
                 icon = if (danger) Icons.Outlined.Delete else Icons.Outlined.Info,
-                title = stringResource(if (danger) R.string.delete_server else R.string.card_menu_details),
+                title = stringResource(if (danger) R.string.delete_server else R.string.server_details_title),
                 subtitle = hint,
                 tint = color,
                 enabled = enabled,

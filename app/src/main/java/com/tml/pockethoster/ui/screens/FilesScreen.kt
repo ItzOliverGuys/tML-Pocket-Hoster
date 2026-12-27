@@ -339,7 +339,7 @@ private fun FilesRoot(
             .padding(horizontal = UiTokens.ScreenPadding, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ToolHeading(stringResource(R.string.files_title), R.drawable.pixel_files, Modifier.weight(1f),
+            ToolHeading(stringResource(R.string.nav_files), R.drawable.pixel_files, Modifier.weight(1f),
                 when {
                     servers == null -> stringResource(R.string.files_subtitle)
                     query.isNotBlank() -> stringResource(R.string.files_of_folders, visible.size, servers.size)
@@ -405,7 +405,7 @@ private fun FilesRoot(
             servers == null -> FilesLoading(modifier = Modifier.weight(1f))
             servers.isEmpty() -> EmptyState(
                 icon = Icons.Outlined.Folder,
-                title = stringResource(R.string.files_no_servers_title),
+                title = stringResource(R.string.servers_empty_title),
                 description = stringResource(R.string.files_no_servers_description),
                 modifier = Modifier.weight(1f),
             )
@@ -539,7 +539,7 @@ private fun MigrationNotice(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_migration_dismiss)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.create_landed_dismiss)) }
                     if (showRetry) {
                         TextButton(onClick = onRetry) { Text(stringResource(R.string.files_retry)) }
                     }
@@ -1015,7 +1015,7 @@ private fun ServerFilesBrowser(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    ToolHeading(stringResource(R.string.files_title), R.drawable.pixel_files, Modifier.weight(1f), server.name)
+                    ToolHeading(stringResource(R.string.nav_files), R.drawable.pixel_files, Modifier.weight(1f), server.name)
                     if (onOpenWorkshop != null) {
                         IconButton(onClick = onOpenWorkshop, enabled = !busy) {
                             Icon(
@@ -1353,12 +1353,12 @@ private fun SelectionChip.icon(): ImageVector = when (this) {
 }
 
 private fun SelectionChip.labelRes(): Int = when (this) {
-    SelectionChip.COPY -> R.string.files_action_copy
-    SelectionChip.CUT -> R.string.files_action_cut
-    SelectionChip.MOVE -> R.string.files_action_move
+    SelectionChip.COPY -> R.string.files_copy
+    SelectionChip.CUT -> R.string.files_cut
+    SelectionChip.MOVE -> R.string.files_move_title
     SelectionChip.ZIP -> R.string.files_action_zip
-    SelectionChip.EXPORT -> R.string.files_action_export
-    SelectionChip.RENAME -> R.string.files_action_rename
+    SelectionChip.EXPORT -> R.string.files_export_title
+    SelectionChip.RENAME -> R.string.files_rename_title
     SelectionChip.DELETE -> R.string.files_action_delete
 }
 
@@ -1437,7 +1437,7 @@ private fun SortChips(
                     Text(
                         text = stringResource(
                             when (mode) {
-                                FileSortMode.Name -> R.string.files_sort_name
+                                FileSortMode.Name -> R.string.sort_title
                                 FileSortMode.Newest -> R.string.files_sort_newest
                                 FileSortMode.Largest -> R.string.files_sort_largest
                             },
@@ -1544,7 +1544,7 @@ private fun Breadcrumbs(
 ) {
     val scrollState = rememberScrollState()
     LaunchedEffect(labels) { scrollState.animateScrollTo(scrollState.maxValue) }
-    val all = listOf(stringResource(R.string.files_home)) + labels
+    val all = listOf(stringResource(R.string.nav_home)) + labels
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1711,7 +1711,7 @@ private fun ClipboardBar(
                 )
             }
             IconButton(onClick = onCancel) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.files_cancel))
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel))
             }
             Button(onClick = onPaste, enabled = canPaste) {
                 Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1886,7 +1886,7 @@ internal fun fileIcon(document: SharedDocument): ImageVector {
 private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase(Locale.US)
 
 private fun fileTypeLabel(context: Context, document: SharedDocument): String {
-    if (document.isDirectory) return context.getString(R.string.files_type_folder)
+    if (document.isDirectory) return context.getString(R.string.files_folder_label)
     val res = when (extensionOf(document.name)) {
         "txt", "md" -> R.string.files_type_text
         "log" -> R.string.files_type_log
@@ -1897,7 +1897,7 @@ private fun fileTypeLabel(context: Context, document: SharedDocument): String {
         "mp3", "ogg", "wav", "flac", "m4a" -> R.string.files_type_audio
         "mp4", "mkv", "webm", "mov" -> R.string.files_type_video
         "cs", "kt", "java", "lua", "js", "sh", "py" -> R.string.files_type_code
-        "wld", "twld" -> R.string.files_type_world
+        "wld", "twld" -> R.string.dashboard_world
         "tmod", "dll" -> R.string.files_type_mod
         else -> R.string.files_type_file
     }
@@ -1917,7 +1917,7 @@ private fun folderDetail(context: Context, childCount: Int?, lastModified: Long?
     parts += if (childCount != null) {
         context.resources.getQuantityString(R.plurals.files_item_count, childCount, childCount)
     } else {
-        context.getString(R.string.files_type_folder)
+        context.getString(R.string.files_folder_label)
     }
     lastModified?.let { parts += relativeTime(it) }
     return parts.joinToString(" · ")
@@ -1941,10 +1941,10 @@ private fun detailRows(
     entry: DirectoryEntry,
 ): List<Pair<String, String>> {
     val document = entry.document
-    val unknown = context.getString(R.string.files_details_unknown)
+    val unknown = context.getString(R.string.recommendation_unknown)
     return buildList {
-        add(context.getString(R.string.files_details_name) to document.name)
-        add(context.getString(R.string.files_details_type) to fileTypeLabel(context, document))
+        add(context.getString(R.string.sort_title) to document.name)
+        add(context.getString(R.string.sort_type) to fileTypeLabel(context, document))
         if (document.isDirectory) {
             add(
                 context.getString(R.string.files_details_contents) to (
@@ -1971,7 +1971,7 @@ private fun detailRows(
         )
         add(
             context.getString(R.string.files_details_location) to
-                (listOf(context.getString(R.string.files_home), serverName) + path.dropLast(1)).joinToString(" › "),
+                (listOf(context.getString(R.string.nav_home), serverName) + path.dropLast(1)).joinToString(" › "),
         )
     }
 }

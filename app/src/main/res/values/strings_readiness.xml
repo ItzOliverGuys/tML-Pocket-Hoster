@@ -2,14 +2,10 @@
 <resources>
 
     <!-- Readiness.kt -->
-    <string name="readiness_state_unsupported">Unsupported</string>
-    <string name="readiness_state_needs_attention">Needs attention</string>
     <string name="readiness_state_needs_installation">Needs installation</string>
     <string name="readiness_state_unverified">Unverified</string>
     <string name="readiness_state_ready">Ready</string>
     <string name="check_status_passed">Passed</string>
-    <string name="check_status_missing">Missing</string>
-    <string name="check_status_failed">Failed</string>
     <string name="check_status_unsupported">Unsupported</string>
     <string name="check_status_not_checked">Not checked yet</string>
     <string name="check_status_limited">Passed with limitations</string>
@@ -40,7 +36,6 @@
     <string name="readiness_see_installations">see Installations</string>
     <string name="readiness_missing_in">Missing in %1$s: %2$s.</string>
     <string name="readiness_installed_but_verification_failed">"Installed, but verification failed: "</string>
-    <string name="readiness_wrong_architecture">"Wrong architecture: "</string>
     <string name="readiness_all_installed_all_per_dpkg">All installed (%1$s/all) per dpkg</string>
     <string name="readiness_verified">; verified %1$s</string>
     <string name="readiness_with_failures">with failures</string>

@@ -558,9 +558,9 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                                 when {
                                     installing && progress != null && progress.bytesTotal > 0 ->
                                         stringResource(Res.string.platform_installing, mb(progress.bytesDone), mb(progress.bytesTotal))
-                                    installing -> stringResource(Res.string.platform_installing_plain)
-                                    installed -> stringResource(Res.string.platform_installed)
-                                    else -> stringResource(Res.string.platform_not_installed)
+                                    installing -> stringResource(Res.string.linux_setup_installing)
+                                    installed -> stringResource(Res.string.installations_detail_installed_at)
+                                    else -> stringResource(Res.string.deps_not_installed)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -569,7 +569,7 @@ internal fun InstallationsScreen(state: AppState, onBack: () -> Unit) {
                         }
                         if (!installed) {
                             OutlinedButton(onClick = { state.install(version) }, enabled = !installing) {
-                                Text(stringResource(Res.string.installations_install_version, version))
+                                Text(stringResource(Res.string.recommendation_install, version))
                             }
                         }
                     }
@@ -606,9 +606,9 @@ private fun TmlInstallRow(state: AppState) {
                         when {
                             installing && progress != null && progress.bytesTotal > 0 ->
                                 stringResource(Res.string.platform_installing, mb(progress.bytesDone), mb(progress.bytesTotal))
-                            installing -> stringResource(Res.string.platform_installing_plain)
-                            installed -> stringResource(Res.string.platform_installed)
-                            else -> stringResource(Res.string.platform_not_installed)
+                            installing -> stringResource(Res.string.linux_setup_installing)
+                            installed -> stringResource(Res.string.installations_detail_installed_at)
+                            else -> stringResource(Res.string.deps_not_installed)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -653,7 +653,7 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
                 DetailLine(stringResource(Res.string.port_label), server.world.port.toString())
                 DetailLine(stringResource(Res.string.max_players_label), server.world.maxPlayers.toString())
                 if (server.publicIp.enabled) {
-                    DetailLine(stringResource(Res.string.public_ip_details_label), "${com.tml.pockethoster.domain.FreeFrpRelay.HOST}:${server.world.port}")
+                    DetailLine(stringResource(Res.string.dashboard_public), "${com.tml.pockethoster.domain.FreeFrpRelay.HOST}:${server.world.port}")
                 }
                 if (state.platform.memoryAllocationSupported) {
                     // Saved when the finger lifts; applies from the next app session's first start (see MemorySlider).
@@ -697,7 +697,7 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
             Button(onClick = {
                 onDismiss()
                 state.consoleServerId = server.id
-            }) { Text(stringResource(Res.string.platform_open_console)) }
+            }) { Text(stringResource(Res.string.nav_console)) }
         },
         dismissButton = {
             TextButton(

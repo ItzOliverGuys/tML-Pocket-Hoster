@@ -337,11 +337,11 @@ private fun SettingsRow.page(): SettingsPage = when (this) {
 
 private fun SettingsRow.titleRes(): Int = when (this) {
     SettingsRow.GAMEPLAY -> R.string.ss_row_gameplay
-    SettingsRow.WORLD -> R.string.ss_row_world
-    SettingsRow.MODS -> R.string.ss_row_mods
-    SettingsRow.SOFTWARE -> R.string.ss_row_software
+    SettingsRow.WORLD -> R.string.dashboard_world
+    SettingsRow.MODS -> R.string.nav_mods
+    SettingsRow.SOFTWARE -> R.string.review_software
     SettingsRow.PERFORMANCE -> R.string.ss_row_performance
-    SettingsRow.NETWORK -> R.string.ss_row_network
+    SettingsRow.NETWORK -> R.string.settings_section_network
 }
 
 private fun SettingsRow.sprite(): Int = when (this) {
@@ -1164,7 +1164,7 @@ private fun WorldPage(
     val worldNameIssue = ServerConfigValidator.validateWorldName(worldName)
     val seedIssue = ServerConfigValidator.validateSeed(seed)
     SettingsSubPage(
-        title = stringResource(R.string.ss_row_world),
+        title = stringResource(R.string.dashboard_world),
         onBack = onBack,
         saving = saver.saving,
         dirty = worldName != server.world.worldName || worldSize != server.world.worldSize || seed != server.world.seed,
@@ -1242,7 +1242,7 @@ private fun ModsPage(
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPage(
-        title = stringResource(R.string.ss_row_mods),
+        title = stringResource(R.string.nav_mods),
         onBack = onBack,
         saving = false,
         saveFailed = false,
@@ -1271,7 +1271,7 @@ private fun ModsPage(
 @Composable
 private fun SoftwarePage(server: ServerConfig, onBack: () -> Unit, modifier: Modifier = Modifier) {
     SettingsSubPage(
-        title = stringResource(R.string.ss_row_software),
+        title = stringResource(R.string.review_software),
         onBack = onBack,
         saving = false,
         saveFailed = false,
@@ -1292,7 +1292,7 @@ private fun SoftwarePage(server: ServerConfig, onBack: () -> Unit, modifier: Mod
         )
         ReadOnlySettingRow(
             icon = Icons.Outlined.Memory,
-            label = stringResource(R.string.ss_software_dotnet),
+            label = stringResource(R.string.review_dotnet_runtime),
             value = stringResource(
                 R.string.ss_software_dotnet_value,
                 server.dotnetRuntime ?: ServerSettingsLayout.dotnetMajor(null),
@@ -1301,7 +1301,7 @@ private fun SoftwarePage(server: ServerConfig, onBack: () -> Unit, modifier: Mod
         )
         ReadOnlySettingRow(
             icon = server.linuxEnvironment?.icon() ?: Icons.Outlined.Terminal,
-            label = stringResource(R.string.ss_software_linux),
+            label = stringResource(R.string.recommendation_linux),
             value = server.linuxEnvironment?.let { stringResource(it.labelRes()) } ?: stringResource(R.string.ss_linux_unknown),
             hint = "",
         )
@@ -1580,7 +1580,7 @@ private fun NetworkPage(
     }
 
     SettingsSubPage(
-        title = stringResource(R.string.ss_row_network),
+        title = stringResource(R.string.settings_section_network),
         onBack = onBack,
         saving = saver.saving,
         dirty = maxPlayersText != server.world.maxPlayers.toString() || portText != server.world.port.toString() ||

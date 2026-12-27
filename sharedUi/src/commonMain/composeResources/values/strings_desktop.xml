@@ -5,10 +5,8 @@
     <string name="dsync_loading_shared_server_groups">Loading shared server groups…</string>
     <string name="dsync_failed_to_load_sync_groups">Failed to load sync groups.</string>
     <string name="dsync_downloading_world_mods_from">Downloading world &amp; mods from %1$s…</string>
-    <string name="dsync_already_up_to_date_with_rev">Already up to date with %1$s (rev #%2$s).</string>
     <string name="dsync_pulled_rev_world_mods_from_into">Pulled rev #%1$s (world + mods) from %2$s into %3$s.</string>
     <string name="dsync_uploading_world_mods_to">Uploading %1$s (world + mods) to %2$s…</string>
-    <string name="dsync_no_world_file_found_yet_for">No world file found yet for %1$s. Start the server once to create the world.</string>
     <string name="dsync_uploaded_to_rev">Uploaded %1$s to %2$s (rev #%3$s).</string>
     <string name="dsync_push_failed">Push failed.</string>
     <string name="dsync_signed_in_as_auto_sync_enabled">Signed in as @%1$s · Auto-sync enabled on Start/Stop</string>
@@ -143,7 +141,6 @@
     <string name="dmods_filter_all">All</string>
     <string name="dmods_filter_enabled">Enabled</string>
     <string name="dmods_filter_issues">Issues</string>
-    <string name="dmods_filter_count">%1$s (%2$s)</string>
     <string name="dmods_import_dialog_title">Import .tmod Files into Shared Library</string>
     <string name="dmods_tmod_file_filter">tModLoader Mods (*.tmod)</string>
     <string name="dmods_enabled_linked">Enabled %1$s (+ %2$s linked).</string>
@@ -172,7 +169,6 @@
     <string name="engine_another_server_running">Another server is already running.</string>
     <string name="deng_starting_native">Starting (%1$s native)…</string>
     <string name="engine_starting_server">Starting %1$s…</string>
-    <string name="engine_no_server_running">No server is running.</string>
     <string name="engine_saving_and_stopping">Saving and stopping…</string>
     <string name="engine_stopping_process">Stopping server process…</string>
     <string name="engine_stopping_server">Stopping %1$s…</string>

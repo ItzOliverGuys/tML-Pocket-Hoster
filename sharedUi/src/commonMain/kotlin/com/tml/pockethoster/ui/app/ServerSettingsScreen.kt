@@ -152,7 +152,7 @@ private fun SettingsRow.page(): SettingsPage = when (this) {
 private fun SettingsRow.title(): String = stringResource(
     when (this) {
         SettingsRow.GAMEPLAY -> Res.string.ss_row_gameplay
-        SettingsRow.WORLD -> Res.string.settings_section_world
+        SettingsRow.WORLD -> Res.string.dashboard_world
         SettingsRow.MODS -> Res.string.nav_mods
         SettingsRow.SOFTWARE -> Res.string.review_software
         SettingsRow.PERFORMANCE -> Res.string.ss_row_performance
@@ -325,7 +325,7 @@ private fun SettingsOverview(
                         state.consoleServerId = server.id
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text(stringResource(Res.string.platform_open_console)) }
+                ) { Text(stringResource(Res.string.nav_console)) }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -371,7 +371,7 @@ private fun ServerHeaderCard(server: ServerConfig, onClick: () -> Unit) {
                     Text(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(softwareLabel(server), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.files_action_rename), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.files_rename_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -693,7 +693,7 @@ private fun WorldPage(server: ServerConfig, save: (ServerConfig) -> Boolean, onB
     var failed by remember { mutableStateOf(false) }
     val nameIssue = ServerConfigValidator.validateWorldName(worldName)
     val seedIssue = ServerConfigValidator.validateSeed(seed)
-    SettingsSubPage(stringResource(Res.string.settings_section_world), onBack, failed, onSave = {
+    SettingsSubPage(stringResource(Res.string.dashboard_world), onBack, failed, onSave = {
         if (nameIssue != null || seedIssue != null) {
             showErrors = true
         } else {
@@ -922,7 +922,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
             Icon(Icons.Outlined.Public, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                PageHeading(stringResource(Res.string.public_ip_details_label))
+                PageHeading(stringResource(Res.string.dashboard_public))
                 Text(
                     if (publicIpAvailable) stringResource(Res.string.sset_friends_on_other_networks_join_through, FreeFrpRelay.LABEL)
                     else stringResource(Res.string.sset_not_available_in_this_build_the),
@@ -1027,7 +1027,7 @@ private fun NetworkPage(server: ServerConfig, state: AppState, save: (ServerConf
                             clipboard.setText(AnnotatedString(endpoint))
                             copied = true
                         }) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.files_action_copy), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(Res.string.files_copy), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }

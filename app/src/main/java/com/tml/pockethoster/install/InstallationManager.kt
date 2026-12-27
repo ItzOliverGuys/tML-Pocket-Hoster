@@ -698,7 +698,7 @@ class InstallationManager(
             JobPhase.DOWNLOADING -> AppStrings.get(R.string.cloud_download_failed)
             JobPhase.VERIFYING -> AppStrings.get(R.string.instmgr_verification_failed)
             JobPhase.EXTRACTING -> AppStrings.get(R.string.instmgr_extraction_failed)
-            JobPhase.INSTALLING -> AppStrings.get(R.string.notif_install_failed)
+            JobPhase.INSTALLING -> AppStrings.get(R.string.line_status_failed)
             JobPhase.PREPARING -> AppStrings.get(R.string.instmgr_preparing_the_linux_environment_failed)
             JobPhase.UPDATING_INDEXES -> AppStrings.get(R.string.instmgr_updating_package_indexes_failed)
             else -> AppStrings.get(R.string.job_phase_failed)

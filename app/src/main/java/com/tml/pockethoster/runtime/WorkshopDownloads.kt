@@ -47,9 +47,9 @@ object WorkshopDownloads {
     private const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
 
     enum class Phase(@StringRes private val labelRes: Int) {
-        QUEUED(R.string.job_phase_queued),
+        QUEUED(R.string.create_queued_2),
         DOWNLOADING(R.string.job_phase_downloading),
-        INSTALLING(R.string.job_phase_installing),
+        INSTALLING(R.string.create_installing),
         ;
 
         val label: String get() = AppStrings.get(labelRes)
@@ -170,7 +170,7 @@ object WorkshopDownloads {
                 val fraction = if (pct >= 0) (base + (pct / 100f).coerceIn(0f, 1f)) / steps else null
                 update(context, key, Phase.DOWNLOADING, msg, fraction, known = pct >= 0)
             }
-            update(context, key, Phase.INSTALLING, AppStrings.get(R.string.job_phase_installing), 1f, known = true)
+            update(context, key, Phase.INSTALLING, AppStrings.get(R.string.create_installing), 1f, known = true)
             val res = installLock.withLock {
                 WorkshopContentInstaller.installForServer(
                     context = context,
