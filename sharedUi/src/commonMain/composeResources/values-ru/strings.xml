@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Russian (contributor translation). Keys not listed here fall back to values/. -->
+<!--
+  Russian UI text (values-ru).
+  This is the ONE strings file for the whole app (Russian). The Compose UI (:sharedUi, used by the
+  Android, iOS and desktop apps) reads it as Compose resources (Res.string.*), and the Android app
+  (:app) gets it as Android resources (R.string.*): app/build.gradle.kts copies it into
+  app/build/generated/res at build time (tasks syncSharedStrings<Variant>).
+
+  Write text the Compose way: a plain ' and " (no backslash), \n for a new line, \u0020 for a
+  kept space, %1$s / %1$d for arguments. The Gradle copy adds the backslashes Android needs.
+  Sections below are named after the file each group of strings used to live in.
+-->
 <resources>
+
+    <!-- ===================== Shared UI: strings.xml (was sharedUi/src/commonMain/composeResources/values/strings.xml) ===================== -->
     <string name="app_name">tML Pocket Hoster</string>
     <string name="home_tagline">КОНСОЛЬ СЕРВЕРА</string>
     <string name="nav_home">Главная</string>
     <string name="nav_servers">Серваки</string>
-    <string name="nav_settings">Настройки</string>
     <string name="nav_console">Консоль</string>
     <string name="nav_mods">Моды</string>
     <string name="nav_create">Создать</string>
     <string name="nav_files">Файлы</string>
     <string name="nav_profile">Профиль</string>
+    <string name="nav_settings">Настройки</string>
     <string name="connection_label">СОЕДИНЕНИЕ</string>
     <string name="connection_placeholder">Начните сервер по локалке или через публичный IP (frp)</string>
     <string name="connection_local_only">Локалка: %1$s (включите публичный IP в настройки серверов → Игра по интернету ///// Network to play over the internet)</string>
@@ -470,4 +482,48 @@
     <string name="editor_search_placeholder">Search in file…</string>
     <string name="editor_wrap_on">Wrap long lines</string>
     <string name="editor_wrap_off">Don't wrap long lines</string>
+
+    <!-- ===================== Shared UI: strings_pixel.xml (was sharedUi/src/commonMain/composeResources/values/strings_pixel.xml) ===================== -->
+    <string name="pixel_motion">Анимированные баннеры</string>
+    <string name="pixel_motion_hint">Играть гифки и переходы</string>
+    <string name="world_cover">Обложка мира</string>
+    <string name="cover_grove">Moonlit Grove</string>
+    <string name="cover_cinder">Ember Hollow</string>
+    <string name="cover_frost">Frostpeak</string>
+    <string name="cover_harbor">Starlight Harbor</string>
+    <string name="cover_dunes">Sunfire Dunes</string>
+    <string name="cover_shrine">Jade Shrine</string>
+    <string name="cover_spores">Glowcap Cavern</string>
+    <string name="cover_reef">Prism Reef</string>
+    <string name="cover_sky">Sky Gardens</string>
+    <string name="cover_mill">Breezy Meadow</string>
+    <string name="cover_eclipse">Eclipse Spires</string>
+    <string name="cover_blossom">Cherry Lagoon</string>
+    <string name="other_servers">Другие сервера</string>
+    <string name="sort_recent">Недавние</string>
+    <string name="sort_title">Название</string>
+    <string name="sort_type">Тип</string>
+    <string name="dashboard_shared">Общее</string>
+    <string name="dashboard_hosted_by">Хостится @%1$s</string>
+    <string name="dashboard_players">Игроки</string>
+    <string name="dashboard_memory">Оперативка</string>
+    <string name="dashboard_uptime">Сколько идёт</string>
+    <string name="dashboard_world">Мир</string>
+    <string name="dashboard_limits">Лимит оперативки</string>
+    <string name="dashboard_auto">Aвто</string>
+    <string name="dashboard_lan">Локалка</string>
+    <string name="dashboard_public">Публичный IP</string>
+    <string name="dashboard_start">Включить серв</string>
+    <string name="dashboard_mods">%1$d модов</string>
+    <string name="dashboard_welcome">Ваш первый серв</string>
+    <string name="dashboard_welcome_hint">Сделать сервак для тёрки или тмодлоадера и пригласить друзей поиграть</string>
+
+    <!-- ===================== Android app: strings.xml (was app/src/main/res/values/strings.xml) ===================== -->
+    <string name="settings_app_version">%1$s  ·  %2$s</string>
+    <string name="app_servers_empty_description">Сделайте сервер чтобы начать хостить ¯\_(ツ)_/¯, СУКА Я ПЕРЕВОЖУ ЭТУ ХУЕТУ ЧАСА 4, УЁБИЩНЫЕ ОБОСАННЫЕ ОБОСРАННЫЕ НЕЙРОНКИ БЛЯТЬ Я ПЕРЕВОЖУ ОДНУ И ТУЖЕ ЗАЛУПУ РАЗ ЗА ЁБАННЫМ РАЗОМ, войдите в положение если увидите ошибки в переводе</string>
+    <string name="action_new_server">Новый</string>
+    <string name="app_recommendation_install_started">Установка %1$s %2$s. Прогресс показан в настройки → установки</string>
+
+    <string name="app_settings_subtitle">Runtimes, appearance &amp; community</string>
+    <string name="app_tml_missing_body">This server needs a tModLoader server package. Install one from Settings → Installations, then press Start again.</string>
 </resources>

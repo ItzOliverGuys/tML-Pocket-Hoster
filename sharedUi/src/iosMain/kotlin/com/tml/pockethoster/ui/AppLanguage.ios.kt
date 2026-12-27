@@ -1,6 +1,7 @@
 package com.tml.pockethoster.ui
 
 import platform.Foundation.NSLocale
+import platform.Foundation.NSLocaleIdentifier
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.preferredLanguages
 
@@ -13,3 +14,6 @@ internal actual fun platformApplyLanguage(tag: String) {
 }
 
 internal actual fun platformLanguageNeedsRestart(): Boolean = true
+
+internal actual fun platformLanguageNativeName(tag: String): String =
+    NSLocale(localeIdentifier = tag).displayNameForKey(NSLocaleIdentifier, tag) ?: tag

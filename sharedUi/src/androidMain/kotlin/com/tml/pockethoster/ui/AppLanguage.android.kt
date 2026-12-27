@@ -9,3 +9,6 @@ internal actual fun platformSystemLanguage(): String? = Locale.getDefault().lang
 internal actual fun platformApplyLanguage(tag: String) = Unit
 
 internal actual fun platformLanguageNeedsRestart(): Boolean = false
+
+internal actual fun platformLanguageNativeName(tag: String): String =
+    Locale.forLanguageTag(tag).let { it.getDisplayName(it) }

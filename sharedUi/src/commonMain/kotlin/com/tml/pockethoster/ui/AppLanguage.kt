@@ -6,17 +6,34 @@ import androidx.compose.runtime.setValue
 import com.tml.pockethoster.ui.pixel.platformPrefGet
 import com.tml.pockethoster.ui.pixel.platformPrefPut
 
-/** Languages offered in Settings → Language. [tag] is the resource qualifier (values-ru). */
-enum class AppLanguage(val tag: String) {
-    ENGLISH("en"),
-    RUSSIAN("ru");
+/**
+ * A language offered in Settings → Language. [tag] is the language of a resource folder
+ * (values-ru → "ru"); the list comes from the folders that hold a strings.xml ([SupportedLanguages],
+ * generated at build time), so a new translation shows up without code changes.
+ */
+class AppLanguage private constructor(val tag: String) {
+    /** The language's own name, in itself ("English", "Русский"). */
+    val nativeName: String get() = languageNativeName(tag)
+
+    override fun equals(other: Any?): Boolean = other is AppLanguage && other.tag == tag
+    override fun hashCode(): Int = tag.hashCode()
+    override fun toString(): String = tag
 
     companion object {
+        /** Every language with a strings.xml, English first. */
+        val entries: List<AppLanguage> = SupportedLanguages.tags.map { AppLanguage(it) }
+        val ENGLISH: AppLanguage = entries.first { it.tag == "en" }
+
         fun fromTag(tag: String?): AppLanguage? = entries.firstOrNull { it.tag == tag }
-        /** Russian when the system language is Russian, English otherwise. */
-        fun forSystem(language: String?): AppLanguage = if (language == RUSSIAN.tag) RUSSIAN else ENGLISH
+        /** The system's language when the app has it, English otherwise. */
+        fun forSystem(language: String?): AppLanguage =
+            fromTag(language) ?: entries.firstOrNull { it.tag.substringBefore('-') == language } ?: ENGLISH
     }
 }
+
+/** [tag]'s name in that language itself, first letter capitalised ("English", "Русский"). */
+fun languageNativeName(tag: String): String =
+    platformLanguageNativeName(tag).ifBlank { tag }.replaceFirstChar { it.uppercaseChar() }
 
 /**
  * The shared app's language choice (desktop and iOS). Saved with the app's other preferences; with
@@ -68,3 +85,6 @@ internal expect fun platformSystemLanguage(): String?
 internal expect fun platformApplyLanguage(tag: String)
 
 internal expect fun platformLanguageNeedsRestart(): Boolean
+
+/** [tag]'s name in that language (Locale.getDisplayName(itself) / NSLocale), may be lowercase. */
+internal expect fun platformLanguageNativeName(tag: String): String

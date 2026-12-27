@@ -375,7 +375,7 @@ class ServerSyncCoordinator(
         if (store.loadSession() == null) {
             throw SyncApiException(
                 401,
-                AppStrings.get(R.string.sync_not_signed_in, link.groupName),
+                AppStrings.get(R.string.app_sync_not_signed_in, link.groupName),
             )
         }
 

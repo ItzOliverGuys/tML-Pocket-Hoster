@@ -162,7 +162,7 @@ object OpenSourceNotices {
         OpenSourceNotice(
             name = "tModLoader",
             license = "MIT",
-            usage = R.string.oss_usage_tmodloader,
+            usage = R.string.app_oss_usage_tmodloader,
             source = "https://github.com/tModLoader/tModLoader",
             licenseAsset = null,
             group = NoticeGroup.DOWNLOADED,

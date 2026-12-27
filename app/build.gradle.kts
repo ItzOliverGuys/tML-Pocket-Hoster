@@ -160,6 +160,106 @@ kotlin {
     }
 }
 
+// ---- UI text: one strings file per language ------------------------------------------------
+// All UI text lives in sharedUi/src/commonMain/composeResources/values/strings.xml (English) and
+// one values-<code>/strings.xml per translation (values-ru = Russian). A new language is just a
+// translated copy of that file in a new values-<code>/ folder. :sharedUi reads these files as
+// Compose resources (Res.string.*). This task hands every one of them to the Android app as
+// Android resources (R.string.*), so the app has no strings.xml of its own, and writes
+// res/xml/locales_config.xml listing each language. Compose takes ' and " literally while Android
+// needs them escaped, so the copy adds those backslashes (and keeps edge spaces with "...").
+@CacheableTask
+abstract class SyncSharedStringsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val stringFiles: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val tags = mutableListOf<String>()
+        stringFiles.files.sortedBy { it.path }.forEach { src ->
+            val folder = src.parentFile.name // values, values-ru, values-pt-rBR, ...
+            val dst = File(out, "$folder/strings.xml")
+            dst.parentFile.mkdirs()
+            dst.writeText(toAndroidXml(src.readText(Charsets.UTF_8)), Charsets.UTF_8)
+            languageTagOf(folder)?.let { tags += it }
+        }
+        // The manifest's android:localeConfig (Android 13+ "App languages"): one entry per folder.
+        val ordered = tags.distinct().sortedWith(compareBy({ it != "en" }, { it }))
+        File(out, "xml").mkdirs()
+        File(out, "xml/locales_config.xml").writeText(
+            buildString {
+                append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
+                append("<!-- Generated from sharedUi composeResources/values*/strings.xml. -->\n")
+                append("<locale-config xmlns:android=\"http://schemas.android.com/apk/res/android\">\n")
+                ordered.forEach { append("    <locale android:name=\"$it\" />\n") }
+                append("</locale-config>\n")
+            },
+            Charsets.UTF_8,
+        )
+    }
+
+    // values -> en (the default file is English), values-ru -> ru, values-pt-rBR -> pt-BR,
+    // values-b+sr+Latn -> sr-Latn. Same mapping as :sharedUi's generateSupportedLanguages.
+    private fun languageTagOf(folder: String): String? = when {
+        folder == "values" -> "en"
+        folder.startsWith("values-b+") -> folder.removePrefix("values-b+").replace('+', '-')
+        folder.startsWith("values-") -> folder.removePrefix("values-").split('-')
+            .let { parts -> (listOf(parts.first()) + parts.drop(1).map { it.removePrefix("r") }).joinToString("-") }
+        else -> null
+    }
+
+    private fun toAndroidXml(xml: String): String {
+        val noComments = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL).replace(xml, "")
+        val textElement = Regex("(<(string|item)(?:\\s[^>]*)?>)(.*?)(</\\2>)", RegexOption.DOT_MATCHES_ALL)
+        return textElement.replace(noComments) { m ->
+            m.groupValues[1] + toAndroidText(m.groupValues[3]) + m.groupValues[4]
+        }
+    }
+
+    // Compose text -> Android text: escape ' and ", leave existing \x escapes (\n, \u0020) alone,
+    // escape a leading @ or ?, and wrap in quotes when it starts or ends with a space.
+    private fun toAndroidText(text: String): String {
+        val s = text.replace("&quot;", "\"").replace("&apos;", "'")
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) {
+                sb.append(c).append(s[i + 1]); i += 2; continue
+            }
+            if (c == '\'' || c == '"') sb.append('\\')
+            sb.append(c)
+            i++
+        }
+        var r = sb.toString()
+        if (r.startsWith("@") || r.startsWith("?")) r = "\\" + r
+        if (r.isNotEmpty() && (r.first().isWhitespace() || r.last().isWhitespace())) r = "\"" + r + "\""
+        return r
+    }
+}
+
+val sharedStringsDir = rootProject.layout.projectDirectory.dir("sharedUi/src/commonMain/composeResources")
+
+androidComponents {
+    onVariants { variant ->
+        val syncTask = tasks.register<SyncSharedStringsTask>(
+            "syncSharedStrings" + variant.name.replaceFirstChar { it.uppercase() },
+        ) {
+            group = "build"
+            description = "Copies every shared values*/strings.xml into the app's Android resources."
+            // Every language folder: values/ (English), values-ru/, and any values-<code>/ added later.
+            stringFiles.from(sharedStringsDir.asFileTree.matching { include("values*/strings.xml") })
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(syncTask, SyncSharedStringsTask::outputDir)
+    }
+}
+
 val syncWorkshopBridge by tasks.registering {
     group = "workshop"
     description = "Packages compiled SteamKit2 Workshop bridge assemblies into assets/workshop/workshop.zip."

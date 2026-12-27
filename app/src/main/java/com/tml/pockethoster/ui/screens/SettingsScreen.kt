@@ -456,7 +456,7 @@ private fun CommunityAndSupportCard() {
     }
 }
 
-/** Settings → Language: English or Русский. Changing it recreates the screen in that language. */
+/** Settings → Language: one chip per language, in its own name. Changing it recreates the screen in that language. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageCard() {
@@ -486,13 +486,7 @@ private fun LanguageCard() {
                         FilterChip(
                             selected = current == tag,
                             onClick = { if (current != tag) com.tml.pockethoster.AppLanguage.select(context, tag) },
-                            label = {
-                                FitText(
-                                    stringResource(
-                                        if (tag == com.tml.pockethoster.AppLanguage.RUSSIAN) R.string.language_russian else R.string.language_english,
-                                    ),
-                                )
-                            },
+                            label = { FitText(com.tml.pockethoster.AppLanguage.displayName(tag)) },
                         )
                     }
                 }
