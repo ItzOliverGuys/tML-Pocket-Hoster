@@ -160,6 +160,7 @@ class DesktopAppUpdater(
 
     companion object {
         private val VERSION_REGEX = Regex("""(\d+(?:\.\d+){1,3})""")
+        private val PKG_VERSION_REGEX = Regex("""pkg(\d+(?:\.\d+){1,3})""", RegexOption.IGNORE_CASE)
 
         fun loadBuildInfo(): DesktopBuildInfo {
             val props = Properties()
@@ -229,8 +230,13 @@ class DesktopAppUpdater(
 
                 val tag = rel.optString("tag_name").trim()
                 val title = rel.optString("name").trim().ifBlank { tag }
-                val candidatePkgVer = VERSION_REGEX.find(tag)?.groupValues?.get(1)
-                    ?: VERSION_REGEX.find(asset.optString("name"))?.groupValues?.get(1)
+                // App-wide releases (tag v1.0.0) name the installer ...-windows-x64-pkg1.15.N.exe: the "pkg" number is
+                // the PC package version the installer really has, a different number line from the app version.
+                // Older PC-only releases (tag pc-v1.14.42) carry it in the tag and plain in the asset name.
+                val assetName = asset.optString("name")
+                val candidatePkgVer = PKG_VERSION_REGEX.find(assetName)?.groupValues?.get(1)
+                    ?: VERSION_REGEX.find(tag)?.groupValues?.get(1)
+                    ?: VERSION_REGEX.find(assetName)?.groupValues?.get(1)
                     ?: continue
 
                 if (isNewerVersion(candidatePkgVer, currentPackageVersion)) {

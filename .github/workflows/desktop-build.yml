@@ -22,14 +22,17 @@ on:
       - 'workshop-bridge/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
+      - '.github/workflows/desktop-build.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
+  # Installer (MSI/deb) version: must stay above every PC build ever shipped (pc-v1.14.x, 1.15.x) so each
+  # new .exe/.deb upgrades in place. It is not the app version: app releases are v1.0.0+ (see release.yml).
   PC_PKG_VERSION: 1.15.${{ github.run_number }}
-  PC_DISPLAY_VERSION: v0.15.1-awg-b${{ github.run_number }}
+  PC_DISPLAY_VERSION: v1.0.0-b${{ github.run_number }}
 
 jobs:
   test:

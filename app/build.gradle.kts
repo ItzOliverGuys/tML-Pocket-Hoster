@@ -22,6 +22,14 @@ val requestedAbis: List<String> = when (targetAbiProp) {
     else -> listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 }
 
+// -PappVersionCode wins; on GitHub Actions it is 100 + the workflow run number (always increasing);
+// local builds use 7. The floor of 7 keeps it above every APK published before 1.0.0.
+val appVersionCode: Int = (
+    (findProperty("appVersionCode") as String?)?.trim()?.toIntOrNull()
+        ?: System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull()?.let { 100 + it }
+        ?: 7
+    ).coerceAtLeast(7)
+
 val generatedWorkshopAssetsDir = layout.buildDirectory.dir("generated/workshop/assets")
 
 android {
@@ -32,8 +40,9 @@ android {
         applicationId = "com.tml.pockethoster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.2"
+        // versionCode only ever goes up (see appVersionCode above). Android refuses a lower one over a higher one.
+        versionCode = appVersionCode
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -50,43 +59,67 @@ android {
         }
     }
 
+    // Signing: a private key from the POCKETHOSTER_KEYSTORE_* env vars (CI secrets) wins when present;
+    // otherwise the committed shared key in app/signing/ signs BOTH debug and release builds, so every
+    // APK carries the same signature and installs over the previous one (no "package conflicts").
     val releaseKeystorePath = System.getenv("POCKETHOSTER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
     val releaseKeystorePassword = System.getenv("POCKETHOSTER_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
     val releaseKeyAlias = System.getenv("POCKETHOSTER_KEY_ALIAS")?.takeIf { it.isNotBlank() }
     val releaseKeyPassword = System.getenv("POCKETHOSTER_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
-    val hasReleaseSigning = releaseKeystorePath != null &&
+    val hasSecretSigning = releaseKeystorePath != null &&
         File(releaseKeystorePath).isFile &&
         releaseKeystorePassword != null &&
         releaseKeyAlias != null &&
         releaseKeyPassword != null
+    val sharedSigningDir = project.file("signing")
+    val sharedSigningProps = Properties().apply {
+        val f = File(sharedSigningDir, "shared-signing.properties")
+        if (f.isFile) f.inputStream().use { load(it) }
+    }
+    val sharedStoreFile = sharedSigningProps.getProperty("storeFile")?.let { File(sharedSigningDir, it) }
+    val hasSharedSigning = sharedStoreFile?.isFile == true
     val minifyReleaseProp = ((findProperty("minifyRelease") as String?) ?: "false").toBoolean()
 
     signingConfigs {
-        if (hasReleaseSigning) {
-            create("release") {
-                storeFile = File(releaseKeystorePath!!)
-                storePassword = releaseKeystorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
+        if (hasSecretSigning || hasSharedSigning) {
+            create("pockethoster") {
+                if (hasSecretSigning) {
+                    storeFile = File(releaseKeystorePath!!)
+                    storePassword = releaseKeystorePassword
+                    keyAlias = releaseKeyAlias
+                    keyPassword = releaseKeyPassword
+                } else {
+                    storeFile = sharedStoreFile
+                    storeType = sharedSigningProps.getProperty("storeType", "pkcs12")
+                    storePassword = sharedSigningProps.getProperty("storePassword")
+                    keyAlias = sharedSigningProps.getProperty("keyAlias")
+                    keyPassword = sharedSigningProps.getProperty("keyPassword")
+                }
             }
         }
     }
+    val appSigning = if (hasSecretSigning || hasSharedSigning) signingConfigs.getByName("pockethoster") else null
+    logger.lifecycle(
+        "tML Pocket Hoster signing: " + when {
+            hasSecretSigning -> "private key from POCKETHOSTER_KEYSTORE_* (CI secret)"
+            hasSharedSigning -> "shared key app/signing/${sharedStoreFile!!.name}"
+            else -> "Android debug key (app/signing missing)"
+        } + ", versionCode $appVersionCode",
+    )
 
     buildTypes {
+        debug {
+            // Same applicationId and same key as release, so debug and release install over each other.
+            if (appSigning != null) signingConfig = appSigning
+        }
         release {
             // Non-debuggable release build removes ART JDWP overhead & Compose debug tracing.
-            // Uses persistent release keystore when POCKETHOSTER_KEYSTORE_* env vars are supplied,
-            // falling back to debug signing on fork/PR builds without secrets.
             isDebuggable = false
             isMinifyEnabled = minifyReleaseProp
             if (minifyReleaseProp) {
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             }
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = appSigning ?: signingConfigs.getByName("debug")
         }
     }
 

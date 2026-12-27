@@ -39,7 +39,7 @@ A companion to [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-L
 
 ## Getting it
 
-Releases are coming soon. Until then, you can build the app yourself (see [Build](#build)).
+Download the latest APK (Android), IPA (iOS, sideload) or installer (Windows / Linux) from [Releases](https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/latest). Every Android build is signed with the same key, so new versions install over old ones. You can also build the app yourself (see [Build](#build)).
 
 <details>
 <summary>Compatibility and limits</summary>

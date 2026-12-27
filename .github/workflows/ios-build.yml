@@ -95,6 +95,7 @@ jobs:
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build/xcode-device ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 
       - name: Package unsigned IPA
@@ -109,6 +110,10 @@ jobs:
           # Background hosting keeps the server alive with background audio (IosBackgroundHosting).
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' ipa/Payload/PocketHoster.app/Info.plist | grep -q audio
           ! find ipa/Payload -iname 'Terraria*' -o -iname 'FNA*' | grep .
+          # Same bundle id every build (sideloads replace the old app); version 1.0.0 (run number).
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' ipa/Payload/PocketHoster.app/Info.plist | grep -qx com.tml.pockethoster.ios
+          echo "iOS version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ipa/Payload/PocketHoster.app/Info.plist) ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa/Payload/PocketHoster.app/Info.plist))"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa/Payload/PocketHoster.app/Info.plist)" = "${{ github.run_number }}"
           # The interpreter needs the AOT-compiled CoreLib on iPhone; it must be in Frameworks/ (signed when sideloaded).
           test -f ipa/Payload/PocketHoster.app/Frameworks/System.Private.CoreLib.dll.dylib
           test -f ipa/Payload/PocketHoster.app/dotnet/Mono.Cecil.dll
