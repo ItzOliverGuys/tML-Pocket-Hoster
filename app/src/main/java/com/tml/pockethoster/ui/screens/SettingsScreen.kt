@@ -82,6 +82,7 @@ fun SettingsScreen(
     onAppearanceChange: (AppAppearanceConfig) -> Unit,
     onOpenInstallations: () -> Unit,
     onOpenCloudSync: () -> Unit = {},
+    onOpenWorldGen: () -> Unit = {},
     syncRefreshTick: Int = 0,
     modifier: Modifier = Modifier,
 ) {
@@ -156,6 +157,15 @@ fun SettingsScreen(
                     title = "Shared Servers",
                     subtitle = account?.let { "Signed in as @$it" } ?: "Friend access and world sync",
                     onClick = onOpenCloudSync,
+                )
+            }
+
+            item {
+                SettingsNavCard(
+                    icon = R.drawable.pixel_leaf,
+                    title = "Terra AWG World Studio",
+                    subtitle = "Fast native alternative worldgen with presets & map previews",
+                    onClick = onOpenWorldGen,
                 )
             }
 

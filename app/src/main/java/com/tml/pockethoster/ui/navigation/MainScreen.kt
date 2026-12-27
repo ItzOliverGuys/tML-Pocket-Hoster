@@ -103,6 +103,7 @@ import com.tml.pockethoster.sync.ServerSyncLink
 import com.tml.pockethoster.sync.SyncApiClient
 import com.tml.pockethoster.sync.SyncGroup
 import com.tml.pockethoster.sync.SyncStore
+import com.tml.pockethoster.ui.screens.AndroidAwgScreen
 import com.tml.pockethoster.ui.screens.CloudSyncScreen
 import com.tml.pockethoster.ui.screens.TextEditorScreen
 import com.tml.pockethoster.ui.screens.InstallationsScreen
@@ -153,6 +154,7 @@ fun MainScreen(
     var filesServerId by rememberSaveable { mutableStateOf<String?>(null) }
     var showInstallations by rememberSaveable { mutableStateOf(false) }
     var showCloudSync by rememberSaveable { mutableStateOf(false) }
+    var showWorldGen by rememberSaveable { mutableStateOf(false) }
     var openSettingsOnSync by rememberSaveable { mutableStateOf(false) }
     var syncRefreshTick by remember { mutableIntStateOf(0) }
     var syncLinks by remember { mutableStateOf<Map<String, ServerSyncLink>>(emptyMap()) }
@@ -541,7 +543,7 @@ fun MainScreen(
     BackHandler(
         enabled = !showCreate &&
             !showInstallations &&
-            !showCloudSync && directEditorTarget == null &&
+            !showCloudSync && !showWorldGen && directEditorTarget == null &&
             openConsoleServerId == null &&
             selectedServerId == null &&
             selectedSettingsServerId == null &&
@@ -757,6 +759,19 @@ fun MainScreen(
                         setupProblems = setupProblems,
                         modifier = Modifier.fillMaxSize(),
                         focusJobId = openInstallationsJobId,
+                    )
+                }
+
+                showWorldGen -> {
+                    AndroidAwgScreen(
+                        servers = serverList,
+                        activeRunningServerId = runStatus.activeServerId.takeIf { anyServerActive },
+                        onWorldImported = {
+                            syncRefreshTick++
+                            modsRefreshTick++
+                        },
+                        onBack = { showWorldGen = false },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -1079,6 +1094,7 @@ fun MainScreen(
                                                         appearance = appearance,
                                                         onAppearanceChange = onAppearanceChange,
                                                         onOpenCloudSync = { showCloudSync = true },
+                                                        onOpenWorldGen = { showWorldGen = true },
                                                         syncRefreshTick = syncRefreshTick,
                                                         onOpenInstallations = { showInstallations = true },
                                                     )
