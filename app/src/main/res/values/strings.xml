@@ -53,7 +53,6 @@
     <string name="connection_tunnel_ready">%1$s · Public IP: %2$s</string>
     <string name="connection_tunnel_error">%1$s · Tunnel error (same Wi-Fi still works on port %2$d)</string>
     <string name="public_ip_card_label">Public: %1$s</string>
-    <string name="public_ip_details_label">Public IP</string>
     <string name="public_ip_disabled">Disabled (local network only)</string>
     <string name="public_ip_enabled_value">Enabled (%1$s)</string>
     <string name="create_public_ip_toggle">Host on a Public IP (frp tunnel)</string>
@@ -67,14 +66,12 @@
     <string name="support_us_afdian">Afdian</string>
     <string name="coming_soon">Coming soon</string>
 
-    <string name="servers_section">Servers</string>
     <string name="server_count">%1$d</string>
     <string name="loading_servers">Loading servers</string>
     <string name="servers_load_failed">Stored servers could not be loaded. Try reopening the app.</string>
     <string name="servers_empty_title">No servers yet</string>
     <string name="servers_empty_description">Create a Terraria or tModLoader server profile to start hosting on this phone.</string>
     <string name="action_new_server">New</string>
-    <string name="action_create_first_server">Create server</string>
     <string name="server_type_terraria">Terraria Dedicated Server</string>
     <string name="server_type_terraria_description">Classic Terraria dedicated server for a small group of players.</string>
     <string name="server_type_tmodloader">tModLoader Dedicated Server</string>
@@ -90,7 +87,6 @@
 
     <string name="server_settings_title">Server settings</string>
     <string name="settings_section_general">General</string>
-    <string name="settings_section_world">World</string>
     <string name="settings_section_network">Network</string>
     <string name="settings_loading">Loading server settings…</string>
     <string name="settings_load_failed_title">Could not load server settings</string>
@@ -102,7 +98,6 @@
     <string name="configuration_section">Saved configuration</string>
     <string name="software_read_only_hint">Server software is fixed after creation.</string>
     <string name="edit_server">Edit server</string>
-    <string name="edit_server_title">Edit server</string>
     <string name="cancel">Cancel</string>
     <string name="save_changes">Save changes</string>
     <string name="ram_allocation_title">RAM allocation</string>
@@ -141,17 +136,14 @@
     <string name="field_server_name">Server name</string>
     <string name="name_length_hint">Up to %1$d characters</string>
     <string name="software_section">Server software</string>
-    <string name="linux_environment_section">Linux environment</string>
     <string name="linux_debian_13">Debian 13 ARM64</string>
     <string name="linux_debian_13_description">Debian 13 (trixie) ARM64 root filesystem. Default.</string>
-    <string name="dotnet_runtime_section">.NET runtime</string>
     <string name="dotnet_runtime_8">.NET 8.0 ARM64</string>
     <string name="dotnet_runtime_8_description">Microsoft .NET 8.0 runtime (linux-arm64 / linux-arm), the version tModLoader targets.</string>
     <string name="create_open_installations">Open Installations</string>
     <string name="recommendation_section">Recommendation</string>
     <string name="recommendation_title">Recommended setup</string>
     <string name="recommendation_loading">Checking versions and compatibility…</string>
-    <string name="recommendation_version">Server version</string>
     <string name="recommendation_selected">Your selection</string>
     <string name="recommendation_runtime">Runtime</string>
     <string name="recommendation_linux">Linux environment</string>
@@ -186,7 +178,6 @@
     <string name="error_max_players">Max players must be between %1$d and %2$d</string>
     <string name="error_port">Port must be between %1$d and %2$d</string>
 
-    <string name="step_version_title">Version</string>
     <string name="step_version_description">Choose which installed version of %1$s this server uses.</string>
     <string name="version_latest_installed">Newest installed</string>
     <string name="version_none_installed">No installed version of %1$s was found. Go back and install it first.</string>
@@ -215,7 +206,6 @@
     <string name="step_review_description">Check the configuration before creating the server profile.</string>
     <string name="review_software">Software</string>
     <string name="review_version">Version</string>
-    <string name="review_linux_environment">Linux environment</string>
     <string name="review_dotnet_runtime">.NET runtime</string>
     <string name="review_memory">Memory limit</string>
     <string name="review_random_seed">Random</string>
@@ -232,12 +222,10 @@
     <string name="runtime_unavailable_profile_note">The server runtime is not available on Android ARM64 yet, so this server cannot be started. Only the saved profile exists for now.</string>
     <string name="back_to_home">Back to Home</string>
 
-    <string name="console_title">Console</string>
     <string name="console_subtitle">Live server output will appear here.</string>
     <string name="console_empty_title">No console output</string>
     <string name="console_empty_description">Start a server to see its console. A server runtime is not available yet.</string>
 
-    <string name="files_title">Files</string>
     <string name="files_subtitle">Your servers and their files.</string>
     <string name="files_up">Parent folder</string>
     <string name="files_install_from_workshop">Install from Workshop</string>
@@ -261,13 +249,8 @@
     <string name="files_add_new_folder_hint">Create a new folder.</string>
     <string name="files_add_new_text">New text file</string>
     <string name="files_add_new_text_hint">Create a new text file.</string>
-    <string name="files_new_folder_title">New folder</string>
-    <string name="files_new_text_title">New text file</string>
     <string name="files_new_folder_hint">Enter a name for the new folder.</string>
     <string name="files_new_text_hint">Enter a name for the new text file.</string>
-    <string name="files_new_name_label">Name</string>
-    <string name="files_create">Create</string>
-    <string name="files_cancel">Cancel</string>
     <string name="files_search_placeholder">Search files…</string>
     <string name="files_search_clear">Clear search</string>
     <string name="files_no_results">No matching items</string>
@@ -276,12 +259,7 @@
     <string name="files_select_all">Select all</string>
     <string name="files_clear_selection">Clear selection</string>
     <string name="files_long_press_hint">Press and hold an item to select it.</string>
-    <string name="files_action_copy">Copy</string>
-    <string name="files_action_cut">Cut</string>
-    <string name="files_action_move">Move to...</string>
     <string name="files_action_zip">ZIP</string>
-    <string name="files_action_export">Export</string>
-    <string name="files_action_rename">Rename</string>
     <string name="files_action_delete">Delete</string>
     <string name="files_move_title">Move to...</string>
     <string name="files_copy">Copy</string>
@@ -333,14 +311,11 @@
     <string name="files_search_in">in %1$s</string>
     <string name="files_selected_item">Selected</string>
     <string name="files_picker_unavailable">No app is available to pick files on this device.</string>
-    <string name="files_home">Home</string>
     <string name="files_search_servers_placeholder">Search servers…</string>
-    <string name="files_no_servers_title">No servers yet</string>
     <string name="files_no_servers_description">Create a server with the Create button. Its files will appear here.</string>
     <string name="files_no_servers_match">No server name matches your search.</string>
     <string name="files_select_mode">Select items</string>
     <string name="files_exit_selection">Exit selection</string>
-    <string name="files_sort_name">Name</string>
     <string name="files_sort_newest">Newest</string>
     <string name="files_sort_largest">Largest</string>
     <string name="files_more_actions">More actions for %1$s</string>
@@ -348,8 +323,6 @@
     <string name="files_action_select">Select</string>
     <string name="files_action_details">Details</string>
     <string name="files_export_subtitle">Save a copy to your phone</string>
-    <string name="files_close">Close</string>
-    <string name="files_type_folder">Folder</string>
     <string name="files_type_text">Text</string>
     <string name="files_type_log">Log</string>
     <string name="files_type_json">JSON</string>
@@ -359,22 +332,17 @@
     <string name="files_type_audio">Audio</string>
     <string name="files_type_video">Video</string>
     <string name="files_type_code">Code</string>
-    <string name="files_type_world">World</string>
     <string name="files_type_mod">Mod</string>
     <string name="files_type_file">File</string>
-    <string name="files_details_name">Name</string>
-    <string name="files_details_type">Type</string>
     <string name="files_details_size">Size</string>
     <string name="files_details_contents">Contents</string>
     <string name="files_details_modified">Modified</string>
     <string name="files_details_location">Location</string>
-    <string name="files_details_unknown">Unknown</string>
     <plurals name="files_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
 
-    <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Runtimes, appearance &amp; community</string>
     <string name="settings_empty_title">Nothing to configure yet</string>
     <string name="settings_empty_description">Profile and other app settings will be added in a later phase.</string>
@@ -394,17 +362,12 @@
     <string name="installations_remove_title">Remove %1$s %2$s?</string>
     <string name="installations_remove_message">This deletes %1$s (%2$s). Server profiles and server files are not affected.</string>
     <string name="installations_details">View details</string>
-    <string name="installations_install_version">Install %1$s</string>
     <string name="installations_update_to">Update to %1$s</string>
     <string name="installations_pause">Pause</string>
     <string name="installations_resume">Resume</string>
-    <string name="installations_retry">Retry</string>
     <string name="installations_detail_incompatible">Not installable: %1$s</string>
     <string name="installations_detail_arm64">Linux ARM build for this device.</string>
     <string name="installations_installed_header">Installed version %1$s</string>
-    <string name="installations_detail_location">Location</string>
-    <string name="installations_detail_size">Size</string>
-    <string name="installations_detail_arch">Architecture</string>
     <string name="installations_detail_installed_at">Installed</string>
     <string name="installations_detail_integrity">Integrity</string>
     <string name="installations_size_only">Size checked (upstream publishes no checksum)</string>
@@ -424,7 +387,6 @@
     <string name="files_migration_error">Files could not be moved from the old location: %1$s</string>
     <string name="files_migration_needs_pick">Server files from an earlier version are still in the old shared “tML Pocket Hoster” folder, which the app can no longer read. Pick that folder once to move them into the app.</string>
     <string name="files_migration_originals_kept">The originals were left in the old folder; you can delete it once you have checked your servers.</string>
-    <string name="files_migration_dismiss">Dismiss</string>
     <plurals name="files_migration_done">
         <item quantity="one">%1$d file from the old shared folder is now stored in the app.</item>
         <item quantity="other">%1$d files from the old shared folder are now stored in the app.</item>
@@ -460,7 +422,6 @@
     <string name="force_stop_title">Force stop the server</string>
     <string name="force_stop_body">Force stopping may cause data loss or server malfunction. It is recommended to stop your server normally — safer for your server and your data.</string>
     <string name="server_starting_line">Server starting up</string>
-    <string name="server_stopping_line">Stopping…</string>
     <string name="files_delete_core_warning">%1$s belongs to this server\'s own tModLoader copy. Without it the server cannot start until tModLoader is copied in again.</string>
     <string name="status_starting">Starting…</string>
     <string name="status_running">Running</string>
@@ -468,8 +429,6 @@
     <string name="status_error">Error</string>
     <string name="action_start">Start</string>
     <string name="action_stop">Stop</string>
-    <string name="action_mods">Mods</string>
-    <string name="action_console">Console</string>
     <string name="open_console">Open Console</string>
     <string name="server_controls_section">Server controls</string>
     <string name="mods_workshop_entry_title">Mods &amp; Steam Workshop</string>
@@ -481,13 +440,10 @@
     <string name="linux_setup_size_unknown">Download size unknown until the download sources have been checked.</string>
     <string name="linux_setup_checking">Checking download sources…</string>
     <string name="linux_setup_catalog_failed">Couldn\'t reach the download sources: %1$s</string>
-    <string name="linux_setup_install">Install</string>
     <string name="linux_setup_retry">Retry</string>
     <string name="linux_setup_installing">Installing…</string>
     <string name="tml_missing_title">tModLoader isn\'t installed</string>
     <string name="tml_missing_body">This server needs a tModLoader server package. Install one from Settings → Installations, then press Start again.</string>
-    <string name="tml_missing_open">Open Installations</string>
-    <string name="mods_title">Mods</string>
     <string name="mods_subtitle">Manage .tmod files, dependencies, Steam Workshop, and Mod Packs.</string>
     <string name="mods_empty_server_title">No server selected</string>
     <string name="mods_empty_server_description">Create a tModLoader server profile first to import and manage mods.</string>
@@ -501,7 +457,6 @@
     <string name="console_command_placeholder">Send server command (e.g. playing, save, exit)</string>
     <string name="console_send">Send</string>
     <string name="console_clear">Clear</string>
-    <string name="console_copy">Copy</string>
     <string name="console_force_kill">Force Kill</string>
     <!-- Linux packages (apt inside a distribution, under PRoot) -->
     <string name="deps_section">Linux packages</string>
@@ -509,7 +464,6 @@
     <string name="deps_size">%1$d packages · %2$s (dpkg Installed-Size)</string>
     <string name="deps_missing">Missing: %1$s</string>
     <string name="deps_install">Install packages</string>
-    <string name="deps_target">Linux environment</string>
     <string name="deps_method">Method</string>
     <string name="deps_method_value">apt-get install --no-install-recommends, under PRoot</string>
     <string name="deps_added">Added by the app</string>
@@ -527,16 +481,10 @@
     <string name="readiness_title">Readiness on this device</string>
     <string name="readiness_loading">Checking…</string>
     <string name="readiness_compat">Compatibility data</string>
-    <string name="readiness_software">Software</string>
-    <string name="readiness_distro">Linux environment</string>
     <string name="readiness_none">None</string>
     <string name="readiness_cpu">CPU architecture</string>
-    <string name="readiness_runtime">Runtime</string>
-    <string name="readiness_packages">Packages</string>
     <string name="readiness_packages_all">All %1$d installed</string>
-    <string name="readiness_packages_missing">Missing: %1$s</string>
     <string name="readiness_natives">Native libraries</string>
-    <string name="readiness_last_verified">Last verified</string>
     <string name="readiness_never">Never</string>
     <string name="readiness_show_checks">Show checks</string>
     <string name="readiness_hide_checks">Hide checks</string>
@@ -550,9 +498,7 @@
     <!-- Files: text editor -->
     <string name="files_cant_open_type">Can\'t open this file type</string>
     <string name="files_too_large_to_edit">%1$s is too large to edit (limit %2$s)</string>
-    <string name="editor_close">Back</string>
     <string name="editor_save">Save</string>
-    <string name="editor_saving">Saving…</string>
     <string name="editor_saved">Saved</string>
     <string name="editor_save_failed">Could not save: %1$s</string>
     <string name="editor_undo">Undo</string>
@@ -574,14 +520,12 @@
     <string name="editor_unsaved_title">Unsaved changes</string>
     <string name="editor_unsaved_message">Save your changes to %1$s?</string>
     <string name="editor_discard">Discard</string>
-    <string name="editor_edit">Edit</string>
     <string name="editor_editing_subtitle">Editing · %1$s</string>
     <string name="editor_keep_editing">Keep editing</string>
     <string name="editor_share">Share</string>
     <string name="editor_share_title">Share %1$s</string>
     <string name="editor_share_failed">No app can share this file</string>
     <string name="editor_search_placeholder">Search in file…</string>
-    <string name="editor_search_clear">Clear search</string>
     <string name="editor_wrap_on">Wrap long lines</string>
     <string name="editor_wrap_off">Don\'t wrap long lines</string>
 

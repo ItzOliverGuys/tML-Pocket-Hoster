@@ -34,5 +34,4 @@
     <string name="dashboard_mods">%1$d модов</string>
     <string name="dashboard_welcome">Ваш первый серв</string>
     <string name="dashboard_welcome_hint">Сделать сервак для тёрки или тмодлоадера и пригласить друзей поиграть</string>
-    <string name="action_create_first_server">Создать сервер</string>
 </resources>

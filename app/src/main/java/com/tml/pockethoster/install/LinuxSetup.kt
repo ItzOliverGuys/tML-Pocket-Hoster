@@ -19,7 +19,7 @@ import com.tml.pockethoster.R
  */
 enum class LinuxSetupStepId(@StringRes private val titleRes: Int, @StringRes private val shortTitleRes: Int) {
     DISTRO(R.string.linux_step_title_distro, R.string.linux_step_short_distro),
-    RUNTIME(R.string.linux_step_title_runtime, R.string.linux_step_short_runtime),
+    RUNTIME(R.string.readiness_net_8_runtime, R.string.readiness_net_8_runtime),
     DEPENDENCIES(R.string.linux_step_title_dependencies, R.string.linux_step_short_dependencies),
     MONO(R.string.linux_step_title_mono, R.string.linux_step_short_mono),
     FRP_CLIENT(R.string.linux_step_title_frp_client, R.string.linux_step_short_frp_client);
@@ -286,7 +286,7 @@ object LinuxSetup {
             pending.isEmpty() -> make(LinuxSetupStatus.INSTALLED, AppStrings.get(R.string.installations_detail_installed_at), null)
             running != null -> {
                 val job = running.job?.takeIf { it.phase.active }
-                val phase = job?.phaseLabel ?: AppStrings.get(R.string.job_phase_installing)
+                val phase = job?.phaseLabel ?: AppStrings.get(R.string.create_installing)
                 make(LinuxSetupStatus.IN_PROGRESS, "$phase · ${running.id.shortTitle}", job?.phaseMessage)
             }
             broken != null -> make(
@@ -300,7 +300,7 @@ object LinuxSetup {
                 val waitsForTerraria = id != LinuxSetupGroupId.TERRARIA &&
                     state.groupMembersPending(LinuxSetupGroupId.TERRARIA) &&
                     pending.any { it.id == LinuxSetupStepId.DEPENDENCIES }
-                make(LinuxSetupStatus.IN_PROGRESS, if (waitsForTerraria) AppStrings.get(R.string.linuxsetup_waiting_for_terraria_setup) else AppStrings.get(R.string.job_phase_queued), null)
+                make(LinuxSetupStatus.IN_PROGRESS, if (waitsForTerraria) AppStrings.get(R.string.linuxsetup_waiting_for_terraria_setup) else AppStrings.get(R.string.create_queued_2), null)
             }
             pending.size < members.size -> make(LinuxSetupStatus.NOT_INSTALLED, AppStrings.get(R.string.linuxsetup_partly_installed), null)
             else -> make(LinuxSetupStatus.NOT_INSTALLED, AppStrings.get(R.string.deps_not_installed), null)
@@ -325,12 +325,12 @@ object LinuxSetup {
         }
         val progress = active?.let { it.downloadFraction.takeIf { _ -> it.phase == JobPhase.DOWNLOADING } ?: it.phaseProgress }
         val text = when (status) {
-            LinuxSetupStatus.IN_PROGRESS -> (active?.phaseLabel ?: AppStrings.get(R.string.job_phase_installing)) + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
+            LinuxSetupStatus.IN_PROGRESS -> (active?.phaseLabel ?: AppStrings.get(R.string.create_installing)) + (progress?.let { " · ${(it * 100).toInt()}%" } ?: "")
             LinuxSetupStatus.INSTALLED -> requirement.statusText
             else -> requirement.status.label
         }
         val problem = when (status) {
-            LinuxSetupStatus.FAILED -> if (latest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else latest?.error ?: AppStrings.get(R.string.notif_install_failed)
+            LinuxSetupStatus.FAILED -> if (latest?.phase == JobPhase.CANCELLED) AppStrings.get(R.string.linuxsetup_install_cancelled) else latest?.error ?: AppStrings.get(R.string.line_status_failed)
             LinuxSetupStatus.PAUSED -> latest?.pauseReason ?: AppStrings.get(R.string.linuxsetup_install_interrupted)
             else -> null
         }

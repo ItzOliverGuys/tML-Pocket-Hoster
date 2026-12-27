@@ -1103,7 +1103,7 @@ private fun SoftwareSetupCard(
                             )
                         }
                         if (progress.retryable || sourceProblem != null) {
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.installations_retry)) }
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.linux_setup_retry)) }
                         }
                     }
                 }
@@ -1159,7 +1159,7 @@ private fun VersionStep(
 ) {
     val softwareName = stringResource(software.labelRes())
     StepHeading(
-        title = stringResource(R.string.step_version_title),
+        title = stringResource(R.string.review_version),
         description = stringResource(R.string.step_version_description, softwareName),
     )
     if (downloads.isNotEmpty()) {
@@ -1511,11 +1511,11 @@ private fun ReviewStep(
     ) {
         ReviewRow(stringResource(R.string.field_server_name), name)
         ReviewRow(stringResource(R.string.review_software), stringResource(software.labelRes()))
-        ReviewRow(stringResource(R.string.review_linux_environment), stringResource(linux.labelRes()))
+        ReviewRow(stringResource(R.string.recommendation_linux), stringResource(linux.labelRes()))
         dotnetRuntime?.let { ReviewRow(stringResource(R.string.review_dotnet_runtime), it) }
     }
     ReviewSection(
-        title = stringResource(R.string.step_version_title),
+        title = stringResource(R.string.review_version),
         onEdit = { onEditStep(1) },
     ) {
         ReviewRow(
@@ -1549,7 +1549,7 @@ private fun ReviewStep(
         ReviewRow(stringResource(R.string.max_players_label), maxPlayers.toString())
         ReviewRow(stringResource(R.string.port_label), port.toString())
         ReviewRow(
-            stringResource(R.string.public_ip_details_label),
+            stringResource(R.string.dashboard_public),
             publicIpEndpoint ?: stringResource(R.string.public_ip_disabled),
         )
     }
@@ -1691,7 +1691,7 @@ private fun CreationSuccessScreen(
                     )
                     server.version?.let { ReviewRow(stringResource(R.string.review_version), it) }
                     server.linuxEnvironment?.let {
-                        ReviewRow(stringResource(R.string.review_linux_environment), stringResource(it.labelRes()))
+                        ReviewRow(stringResource(R.string.recommendation_linux), stringResource(it.labelRes()))
                     }
                     server.dotnetRuntime?.let { ReviewRow(stringResource(R.string.review_dotnet_runtime), it) }
                     ReviewRow(stringResource(R.string.field_world_name), server.world.worldName)

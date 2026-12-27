@@ -67,9 +67,9 @@ data class RecommendationInput(
 )
 
 enum class ComponentState(@StringRes private val labelRes: Int) {
-    INSTALLED(R.string.rec_state_installed),
-    INSTALLING(R.string.rec_state_installing),
-    MISSING(R.string.rec_state_missing),
+    INSTALLED(R.string.installations_detail_installed_at),
+    INSTALLING(R.string.create_installing),
+    MISSING(R.string.deps_not_installed),
     /** Needed, but the app has no way to install it yet. */
     CANNOT_INSTALL(R.string.rec_state_cannot_install),
     /** Upstream publishes nothing this app may install on this device. */
@@ -533,7 +533,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
                     else -> ComponentState.MISSING
                 }
                 list += RequiredComponent(
-                    RequiredKind.RUNTIME, AppStrings.get(R.string.rec_dotnet_runtime_name, channel), ComponentId.DOTNET_RUNTIME, state,
+                    RequiredKind.RUNTIME, AppStrings.get(R.string.instov_net_runtime, channel), ComponentId.DOTNET_RUNTIME, state,
                     satisfying?.version, artifact?.version ?: if (offered) AppStrings.get(R.string.rec_channel_latest, channel) else null,
                     artifact?.takeIf { state == ComponentState.MISSING },
                     when (state) {
@@ -580,7 +580,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
             else -> AppStrings.get(R.string.rec_pkgs_missing_in, distro.displayName, missing.joinToString())
         }
         val installedVersion = if (state == ComponentState.INSTALLED) {
-            set.packageNames.firstOrNull { it.startsWith("libicu") || it == "mono-runtime" }?.let { db?.get(it) }?.let { "${it.name} ${it.version}" } ?: AppStrings.get(R.string.rec_installed_lower)
+            set.packageNames.firstOrNull { it.startsWith("libicu") || it == "mono-runtime" }?.let { db?.get(it) }?.let { "${it.name} ${it.version}" } ?: AppStrings.get(R.string.recommendation_installed)
         } else {
             null
         }
@@ -603,7 +603,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
         input.catalog?.firstOrNull { it.component == component }
 
     private fun formatGb(bytes: Long): String =
-        AppStrings.get(R.string.mem_unit_gb, String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0 * 1024.0)))
+        AppStrings.get(R.string.unit_gb, String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0 * 1024.0)))
 }
 
 val ServerSoftware.displayName: String

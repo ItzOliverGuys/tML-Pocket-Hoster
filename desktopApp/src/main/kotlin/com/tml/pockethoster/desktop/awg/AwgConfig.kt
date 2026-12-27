@@ -98,13 +98,13 @@ enum class AwgDifficulty(val label: StringResource, val iniValue: String, val se
 }
 
 enum class AwgEvil(val label: StringResource, val iniValue: String) {
-    RANDOM(Res.string.awg_random, "RANDOM"),
+    RANDOM(Res.string.review_random_seed, "RANDOM"),
     CORRUPTION(Res.string.awg_evil_corruption, "corruption"),
     CRIMSON(Res.string.awg_evil_crimson, "crimson"),
 }
 
 enum class AwgEquipment(val label: StringResource, val iniValue: String) {
-    NONE(Res.string.awg_equipment_none, "none"),
+    NONE(Res.string.readiness_none, "none"),
     IRON(Res.string.awg_equipment_iron, "iron"),
     PLATINUM(Res.string.awg_equipment_platinum, "platinum"),
     HELLSTONE(Res.string.awg_equipment_hellstone, "hellstone"),
@@ -112,7 +112,7 @@ enum class AwgEquipment(val label: StringResource, val iniValue: String) {
 }
 
 enum class AwgSpawn(val label: StringResource, val iniValue: String) {
-    NORMAL(Res.string.awg_spawn_normal, "normal"),
+    NORMAL(Res.string.difficulty_normal, "normal"),
     SURFACE(Res.string.awg_spawn_surface, "surface"),
     ASHEN(Res.string.awg_spawn_ashen, "ashen"),
     CLOUD(Res.string.awg_spawn_cloud, "cloud"),
@@ -128,7 +128,7 @@ enum class AwgBiomeLayout(val label: StringResource, val iniValue: String) {
 }
 
 enum class AwgAetherStyle(val label: StringResource, val iniValue: String) {
-    RANDOM(Res.string.awg_random, "RANDOM"),
+    RANDOM(Res.string.review_random_seed, "RANDOM"),
     RIFT(Res.string.awg_aether_rift, "rift"),
     CRYSTALLINE(Res.string.awg_aether_crystalline, "crystalline"),
     GROVE(Res.string.awg_aether_grove, "grove"),

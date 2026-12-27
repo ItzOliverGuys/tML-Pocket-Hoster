@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="selftest_action">Run self-test</string>
     <string name="selftest_title">Self-test: %1$s</string>
     <string name="selftest_intro">Runs real commands inside this Linux environment through PRoot: checks the PRoot binaries, fake root, ARM packages, os-release and the dpkg database, then ICU, Mono and .NET 8 when they are installed. Each result comes from a command\'s exit code and output. Nothing is installed or changed.</string>
     <string name="selftest_network">Also test DNS and network with apt-get update. This downloads package lists (typically 10–50 MB), so it uses data.</string>
@@ -37,7 +36,6 @@
     <string name="selftest_not_run_dotnet_list_runtimes">Not run: dotnet --list-runtimes failed</string>
     <string name="selftest_device_and_build_are_proot">Device and build are %1$s; PRoot and the root filesystem are present</string>
     <string name="selftest_abi_nativelibrarydir_and_root_filesystem">ABI, nativeLibraryDir and root filesystem</string>
-    <string name="selftest_is_missing">%1$s is missing</string>
     <string name="selftest_missing">%1$s: missing</string>
     <string name="selftest_is_not_executable">%1$s is not executable</string>
     <string name="selftest_not_executable">%1$s: not executable</string>
@@ -84,7 +82,5 @@
     <string name="selftest_ctl_apt_is_running_in_run">apt is running in %1$s; run the self-test after it finishes</string>
 
     <!-- LinuxSelfTestSheet.kt -->
-    <string name="selftest_status_pass">PASS</string>
-    <string name="selftest_status_fail">FAIL</string>
     <string name="selftest_status_skip">SKIP</string>
 </resources>

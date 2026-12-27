@@ -75,7 +75,7 @@ object InstallNotificationModel {
         )
         if (job.isDependency) dependencySpec(job, name, ::spec)?.let { return it }
         return when (job.phase) {
-            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.job_phase_queued), null)
+            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.create_queued_2), null)
             JobPhase.DOWNLOADING -> spec(
                 title = AppStrings.get(R.string.notif_downloading, name),
                 text = downloadText(job),
@@ -107,7 +107,7 @@ object InstallNotificationModel {
             )
             JobPhase.FAILED -> spec(
                 title = AppStrings.get(R.string.notif_could_not_install, name),
-                text = job.error ?: AppStrings.get(R.string.notif_install_failed),
+                text = job.error ?: AppStrings.get(R.string.line_status_failed),
                 fraction = null,
                 showProgress = false,
                 ongoing = false,
@@ -131,13 +131,13 @@ object InstallNotificationModel {
     ): NotificationSpec? {
         val cancel = listOf(NotificationAction.CANCEL)
         return when (job.phase) {
-            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.job_phase_queued), null, true, true, cancel, false)
+            JobPhase.QUEUED -> spec(AppStrings.get(R.string.notif_waiting_to_install, name), AppStrings.get(R.string.create_queued_2), null, true, true, cancel, false)
             JobPhase.PREPARING, JobPhase.UPDATING_INDEXES, JobPhase.DOWNLOADING ->
                 spec(AppStrings.get(R.string.notif_phase_title, job.phaseLabel, name), job.phaseMessage ?: job.packages.joinToString(" "), job.phaseProgress, true, true, cancel, false)
             JobPhase.INSTALLING, JobPhase.VERIFYING, JobPhase.EXTRACTING ->
                 spec(AppStrings.get(R.string.notif_phase_title, job.phaseLabel, name), job.phaseMessage ?: job.phaseLabel, job.phaseProgress, true, true, emptyList(), false)
             JobPhase.PAUSED -> spec(AppStrings.get(R.string.notif_interrupted, name), job.pauseReason ?: AppStrings.get(R.string.job_phase_paused), null, false, false, listOf(NotificationAction.RESUME), false)
-            JobPhase.FAILED -> spec(AppStrings.get(R.string.notif_could_not_install, name), job.error ?: AppStrings.get(R.string.notif_install_failed), null, false, false, emptyList(), true)
+            JobPhase.FAILED -> spec(AppStrings.get(R.string.notif_could_not_install, name), job.error ?: AppStrings.get(R.string.line_status_failed), null, false, false, emptyList(), true)
             else -> null
         }
     }

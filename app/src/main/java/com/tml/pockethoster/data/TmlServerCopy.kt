@@ -41,7 +41,7 @@ class NotEnoughSpaceException(val neededBytes: Long, val freeBytes: Long, what: 
     AppStrings.get(R.string.copy_not_enough_space, what, mb(neededBytes), mb(freeBytes)),
 ) {
     private companion object {
-        fun mb(bytes: Long) = AppStrings.get(R.string.copy_size_mb, bytes / (1024 * 1024))
+        fun mb(bytes: Long) = AppStrings.get(R.string.unit_mb, bytes / (1024 * 1024))
     }
 }
 

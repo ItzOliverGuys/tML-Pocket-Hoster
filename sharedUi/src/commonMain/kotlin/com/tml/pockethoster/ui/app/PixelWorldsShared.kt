@@ -427,7 +427,7 @@ fun WorldCoverPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.oss_close)) }
         },
     )
 }
@@ -696,7 +696,7 @@ internal fun PlayersModerationDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.files_close)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.oss_close)) }
         },
     )
 }

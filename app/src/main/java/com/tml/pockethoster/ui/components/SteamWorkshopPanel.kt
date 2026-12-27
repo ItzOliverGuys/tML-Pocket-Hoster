@@ -579,7 +579,7 @@ fun SteamWorkshopPanel(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         OutlinedButton(onClick = { reloadNonce++ }) {
-                            Text(stringResource(R.string.installations_retry))
+                            Text(stringResource(R.string.linux_setup_retry))
                         }
                     }
                 }

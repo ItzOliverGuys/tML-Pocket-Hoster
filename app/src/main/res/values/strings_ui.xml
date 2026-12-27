@@ -602,7 +602,6 @@
     <string name="oss_usage_apache_commons_compress">Unpacks tar.gz and zip downloads in Installations.</string>
     <string name="oss_usage_steamkit2_3_5">Unmodified library (SteamKit2.dll) used by the Workshop bridge to browse and download Steam Workshop items with an anonymous session. It is a separate file in assets/workshop/workshop.zip and can be replaced.</string>
     <string name="oss_usage_protobuf_net_3">Dependency of SteamKit2, in the Workshop bridge.</string>
-    <string name="oss_usage_zstdsharp_port_0">Dependency of SteamKit2, in the Workshop bridge.</string>
     <string name="oss_usage_system_io_hashing">Checksums in the Workshop bridge.</string>
     <string name="oss_usage_debian_13_trixie">Downloaded from the official debuerreotype images on first launch. Packages installed with apt keep their own licenses in /usr/share/doc inside the Linux environment.</string>
     <string name="oss_usage_mono_debian_package">Installed with apt from Debian when you create a Terraria server.</string>

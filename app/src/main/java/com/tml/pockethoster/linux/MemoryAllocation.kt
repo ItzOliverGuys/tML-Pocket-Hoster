@@ -71,7 +71,7 @@ object MemoryAllocation {
     fun formatBytes(bytes: Long): String {
         val safe = bytes.coerceAtLeast(0L)
         return if (safe < 1024L * MIB) {
-            AppStrings.get(R.string.mem_unit_mb, safe / MIB)
+            AppStrings.get(R.string.unit_mb, safe / MIB)
         } else {
             gb(safe, 1)
         }
@@ -124,12 +124,12 @@ object MemoryAllocation {
     }
 
     /** "512 MB", "1.75 GB", "16 GB": readable sizes for the screen and the console. */
-    fun label(mb: Int): String = if (mb < 1024) AppStrings.get(R.string.mem_unit_mb, mb) else gb(mb.toLong() * MIB)
+    fun label(mb: Int): String = if (mb < 1024) AppStrings.get(R.string.unit_mb, mb) else gb(mb.toLong() * MIB)
 
     /** Bytes as GB with up to two decimals, trailing zeros dropped ("6 GB", "2.1 GB"). */
     fun gb(bytes: Long, decimals: Int = 2): String {
         val value = bytes.toDouble() / (1024.0 * MIB)
         val text = String.format(java.util.Locale.US, "%.${decimals}f", value).trimEnd('0').trimEnd('.')
-        return AppStrings.get(R.string.mem_unit_gb, text)
+        return AppStrings.get(R.string.unit_gb, text)
     }
 }

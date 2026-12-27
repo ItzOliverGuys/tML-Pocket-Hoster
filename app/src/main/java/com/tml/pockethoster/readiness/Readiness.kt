@@ -39,8 +39,8 @@ import com.tml.pockethoster.R
  *    the app does not offer).
  */
 enum class ReadinessState(@StringRes private val labelRes: Int, val rank: Int) {
-    UNSUPPORTED(R.string.readiness_state_unsupported, 0),
-    NEEDS_ATTENTION(R.string.readiness_state_needs_attention, 1),
+    UNSUPPORTED(R.string.check_status_unsupported, 0),
+    NEEDS_ATTENTION(R.string.dependency_status_verify_failed, 1),
     NEEDS_INSTALLATION(R.string.readiness_state_needs_installation, 2),
     UNVERIFIED(R.string.readiness_state_unverified, 3),
     READY(R.string.readiness_state_ready, 4);
@@ -50,8 +50,8 @@ enum class ReadinessState(@StringRes private val labelRes: Int, val rank: Int) {
 
 enum class CheckStatus(@StringRes private val labelRes: Int) {
     PASSED(R.string.check_status_passed),
-    MISSING(R.string.check_status_missing),
-    FAILED(R.string.check_status_failed),
+    MISSING(R.string.modlist_missing),
+    FAILED(R.string.job_phase_failed),
     UNSUPPORTED(R.string.check_status_unsupported),
     NOT_CHECKED(R.string.check_status_not_checked),
     /** Passed, with an optional limitation (e.g. Steam unavailable). */
@@ -171,7 +171,7 @@ object ReadinessEngine {
         // Linux environment
         val distroInstalled = distro?.let { d -> input.installed.firstOrNull { it.component == d } }
         checks += when {
-            linux == null -> ReadinessCheck("distro", AppStrings.get(R.string.linux_environment_section), CheckStatus.MISSING, AppStrings.get(R.string.readiness_this_profile_has_no_linux))
+            linux == null -> ReadinessCheck("distro", AppStrings.get(R.string.recommendation_linux), CheckStatus.MISSING, AppStrings.get(R.string.readiness_this_profile_has_no_linux))
             distroInstalled == null -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.MISSING, AppStrings.get(R.string.readiness_not_installed))
             else -> ReadinessCheck("distro", distro!!.displayName, CheckStatus.PASSED, AppStrings.get(R.string.readiness_installed_2, distroInstalled.version, distroInstalled.architecture))
         }
@@ -245,7 +245,7 @@ object ReadinessEngine {
                     val expectedArch = distroInstalled?.architecture ?: input.targetArch.dpkgArch
                     val wrongArch = set.packageNames.mapNotNull { db.get(it) }.filter { it.architecture != expectedArch && it.architecture != "all" }
                     if (wrongArch.isNotEmpty()) {
-                        ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, AppStrings.get(R.string.readiness_wrong_architecture) + wrongArch.joinToString { "${it.name} (${it.architecture})" })
+                        ReadinessCheck("packages", set.id.title, CheckStatus.FAILED, AppStrings.get(R.string.depov_wrong_architecture) + wrongArch.joinToString { "${it.name} (${it.architecture})" })
                     } else {
                         ReadinessCheck(
                             "packages", set.id.title, CheckStatus.PASSED,

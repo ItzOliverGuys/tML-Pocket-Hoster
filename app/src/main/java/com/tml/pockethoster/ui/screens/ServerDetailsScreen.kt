@@ -358,7 +358,7 @@ private fun ServerDetailsContent(
                     value = server.world.port.toString(),
                 )
                 DetailRow(
-                    label = stringResource(R.string.public_ip_details_label),
+                    label = stringResource(R.string.dashboard_public),
                     value = server.publicIp.takeIf { it.enabled }?.publicEndpoint(server.world.port)
                         ?.let { stringResource(R.string.public_ip_enabled_value, it) }
                         ?: stringResource(R.string.public_ip_disabled),
@@ -690,7 +690,7 @@ private fun EditServerScreen(
             .navigationBarsPadding(),
     ) {
         DetailsTopBar(
-            title = stringResource(R.string.edit_server_title),
+            title = stringResource(R.string.edit_server),
             onBack = leave,
         )
         Column(
@@ -1012,7 +1012,7 @@ private fun ServerHostingActionsCard(
                 ) {
                     Icon(Icons.Outlined.Extension, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("${stringResource(R.string.action_mods)} ($enabledModsCount)")
+                    Text("${stringResource(R.string.nav_mods)} ($enabledModsCount)")
                 }
             }
             OutlinedButton(

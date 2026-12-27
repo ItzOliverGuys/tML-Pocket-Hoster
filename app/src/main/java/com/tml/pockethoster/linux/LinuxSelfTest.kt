@@ -299,7 +299,7 @@ class LinuxSelfTest(
             val problems = mutableListOf<String>()
             val facts = files.map { f ->
                 when {
-                    !f.exists -> { problems += AppStrings.get(R.string.selftest_is_missing, f.name); AppStrings.get(R.string.selftest_missing, f.name) }
+                    !f.exists -> { problems += AppStrings.get(R.string.apt_file_missing, f.name); AppStrings.get(R.string.selftest_missing, f.name) }
                     !f.executable -> { problems += AppStrings.get(R.string.selftest_is_not_executable, f.name); AppStrings.get(R.string.selftest_not_executable, f.name) }
                     f.machine != targetArch.elfMachine || f.is64Bit != targetArch.is64Bit -> {
                         problems += AppStrings.get(R.string.selftest_is_not, f.name, f.machine?.label ?: AppStrings.get(R.string.selftest_not_an_elf_file), targetArch.archLabel)

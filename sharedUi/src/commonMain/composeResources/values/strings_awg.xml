@@ -9,15 +9,12 @@
     <string name="awg_size_large">Large (8400 × 2400)</string>
     <string name="awg_size_custom">Custom (W × H)</string>
     <string name="awg_difficulty_classic">Classic</string>
-    <string name="awg_random">Random</string>
     <string name="awg_evil_corruption">Corruption</string>
     <string name="awg_evil_crimson">Crimson</string>
-    <string name="awg_equipment_none">None</string>
     <string name="awg_equipment_iron">Iron</string>
     <string name="awg_equipment_platinum">Platinum</string>
     <string name="awg_equipment_hellstone">Hellstone</string>
     <string name="awg_equipment_mythril">Mythril</string>
-    <string name="awg_spawn_normal">Normal</string>
     <string name="awg_spawn_surface">Surface</string>
     <string name="awg_spawn_ashen">Ashen Fields</string>
     <string name="awg_spawn_cloud">Sky Cloud</string>
@@ -101,8 +98,6 @@
     <string name="awg_installed_track">Installed Terra AWG %1$s.</string>
     <string name="awg_studio_title">Terra AWG + Mod World Studio</string>
     <string name="awg_studio_subtitle">Customize a Terra AWG base world first, then pick tModLoader mods to inject or attach directly.</string>
-    <string name="awg_installed">Installed</string>
-    <string name="awg_install_track">Install %1$s</string>
     <string name="awg_card_target_title">1 · Target Server</string>
     <string name="awg_card_target_subtitle">Choose which server receives the customized world and mod selection</string>
     <string name="awg_no_servers">No server profiles yet. Create a server first so Terra AWG has a Worlds folder to import into.</string>

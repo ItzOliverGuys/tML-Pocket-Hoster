@@ -122,8 +122,8 @@ private val DangerRed = Color(0xFFE5484D)
 
 private enum class DesktopWorldSort(val label: StringResource) {
     RECENT(Res.string.sort_recent),
-    NAME(Res.string.files_new_name_label),
-    TYPE(Res.string.files_details_type),
+    NAME(Res.string.sort_title),
+    TYPE(Res.string.sort_type),
 }
 
 private fun orderedDesktopServers(
@@ -393,13 +393,13 @@ private fun FeaturedServerHeroCard(
     val statusLabel = when {
         friendHost != null -> stringResource(Res.string.htab_hosted_by, friendHost)
         runState == ServerRunState.ERROR -> stringResource(Res.string.status_error)
-        installing -> stringResource(Res.string.platform_installing_plain)
+        installing -> stringResource(Res.string.linux_setup_installing)
         else -> stringResource(status.label())
     }
     val readinessHint: String? = when {
         runState == ServerRunState.ERROR -> activeRun?.statusDetail ?: stringResource(Res.string.status_error)
         status != ServerCardStatus.OFFLINE -> null
-        installing -> stringResource(Res.string.platform_installing_plain)
+        installing -> stringResource(Res.string.linux_setup_installing)
         !installed -> if (key == TML_KEY) needsInstallText(TML_KEY) else stringResource(Res.string.platform_needs_install, server.version.orEmpty())
         else -> null
     }
@@ -659,7 +659,7 @@ private fun FeaturedServerHeroCard(
                     } else {
                         DashActionButton(
                             icon = Icons.Outlined.Terminal,
-                            title = stringResource(Res.string.action_console),
+                            title = stringResource(Res.string.nav_console),
                             modifier = Modifier.weight(1.25f),
                             background = colors.primary,
                             foreground = colors.onPrimary,
@@ -760,7 +760,7 @@ private fun HeroMetricsRow(
             MetricDivider()
             MetricItem(Res.drawable.pixel_ram, stringResource(Res.string.dashboard_limits), server.memoryLimitMb?.let { memoryLabel(it) } ?: stringResource(Res.string.dashboard_auto))
             MetricDivider()
-            MetricItem(Res.drawable.pixel_leaf, stringResource(Res.string.settings_section_world), worldLabel)
+            MetricItem(Res.drawable.pixel_leaf, stringResource(Res.string.dashboard_world), worldLabel)
         }
     }
 }
@@ -856,7 +856,7 @@ private fun AddressBar(address: String, isPublic: Boolean) {
             )
             Surface(color = colors.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
                 Text(
-                    text = if (isPublic) stringResource(Res.string.public_ip_details_label) else stringResource(Res.string.dashboard_lan),
+                    text = if (isPublic) stringResource(Res.string.dashboard_public) else stringResource(Res.string.dashboard_lan),
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
@@ -1177,7 +1177,7 @@ private fun ServerMenuDialog(
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
                             Text(
-                                text = stringResource(if (danger) Res.string.delete_server else Res.string.card_menu_details),
+                                text = stringResource(if (danger) Res.string.delete_server else Res.string.server_details_title),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = color,

@@ -11,14 +11,14 @@ import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.R
 
 enum class DependencyStatus(@StringRes private val labelRes: Int) {
-    INSTALLED(R.string.dependency_status_installed),
+    INSTALLED(R.string.installations_detail_installed_at),
     VERIFY_FAILED(R.string.dependency_status_verify_failed),
     PARTIAL(R.string.dependency_status_partial),
-    NOT_INSTALLED(R.string.dependency_status_not_installed),
-    IN_PROGRESS(R.string.dependency_status_in_progress),
+    NOT_INSTALLED(R.string.deps_not_installed),
+    IN_PROGRESS(R.string.create_installing),
     PAUSED(R.string.dependency_status_paused),
-    FAILED(R.string.dependency_status_failed),
-    UNAVAILABLE(R.string.dependency_status_unavailable);
+    FAILED(R.string.line_status_failed),
+    UNAVAILABLE(R.string.linuxsetup_not_available);
 
     val label: String get() = AppStrings.get(labelRes)
 }

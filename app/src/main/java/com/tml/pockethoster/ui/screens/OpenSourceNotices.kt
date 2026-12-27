@@ -122,7 +122,7 @@ object OpenSourceNotices {
         OpenSourceNotice(
             name = "ZstdSharp.Port 0.8.8 (Oleg Stepanischev)",
             license = "MIT",
-            usage = R.string.oss_usage_zstdsharp_port_0,
+            usage = R.string.oss_usage_protobuf_net_3,
             source = "https://github.com/oleg-st/ZstdSharp",
             licenseAsset = "licenses/ZstdSharp-MIT.txt",
             group = NoticeGroup.BUNDLED,

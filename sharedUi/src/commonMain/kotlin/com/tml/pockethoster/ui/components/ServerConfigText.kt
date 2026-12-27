@@ -20,7 +20,7 @@ private val PARAMETER_TEXT: Map<String, Pair<StringResource, StringResource>> = 
     "worldrollbackstokeep" to (Res.string.cfgp_worldrollbackstokeep_label to Res.string.cfgp_worldrollbackstokeep_desc),
     "language" to (Res.string.cfgp_language_label to Res.string.cfgp_language_desc),
     "npcstream" to (Res.string.cfgp_npcstream_label to Res.string.cfgp_npcstream_desc),
-    "secure" to (Res.string.cfgp_secure_label to Res.string.cfgp_secure_desc),
+    "secure" to (Res.string.otab_anti_cheat to Res.string.cfgp_secure_desc),
     "banlist" to (Res.string.cfgp_banlist_label to Res.string.cfgp_banlist_desc),
     "priority" to (Res.string.cfgp_priority_label to Res.string.cfgp_priority_desc),
     "slowliquids" to (Res.string.cfgp_slowliquids_label to Res.string.cfgp_slowliquids_desc),
@@ -45,7 +45,7 @@ private val PRIORITY_OPTIONS: Map<String, StringResource> = mapOf(
     "0" to Res.string.cfgopt_priority_0,
     "1" to Res.string.cfgopt_priority_1,
     "2" to Res.string.cfgopt_priority_2,
-    "3" to Res.string.cfgopt_priority_3,
+    "3" to Res.string.difficulty_normal,
     "4" to Res.string.cfgopt_priority_4,
     "5" to Res.string.cfgopt_priority_5,
 )
@@ -59,11 +59,11 @@ private val JOURNEY_OPTIONS: Map<String, StringResource> = mapOf(
 @Composable
 fun ServerConfigCategory.labelText(): String = stringResource(
     when (this) {
-        ServerConfigCategory.WORLD -> Res.string.cfgcat_world_label
-        ServerConfigCategory.SERVER -> Res.string.cfgcat_server_label
-        ServerConfigCategory.NETWORK -> Res.string.cfgcat_network_label
+        ServerConfigCategory.WORLD -> Res.string.dashboard_world
+        ServerConfigCategory.SERVER -> Res.string.ss_page_server
+        ServerConfigCategory.NETWORK -> Res.string.settings_section_network
         ServerConfigCategory.SECURITY -> Res.string.cfgcat_security_label
-        ServerConfigCategory.PERFORMANCE -> Res.string.cfgcat_performance_label
+        ServerConfigCategory.PERFORMANCE -> Res.string.ss_row_performance
         ServerConfigCategory.JOURNEY -> Res.string.cfgcat_journey_label
     },
 )

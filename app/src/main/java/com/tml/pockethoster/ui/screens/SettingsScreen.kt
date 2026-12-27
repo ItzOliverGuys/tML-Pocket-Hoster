@@ -131,7 +131,7 @@ fun SettingsScreen(
         ) {
             item {
                 WorldBanner(
-                    stringResource(R.string.settings_title),
+                    stringResource(R.string.nav_settings),
                     stringResource(R.string.settings_app_version, stringResource(R.string.app_name), com.tml.pockethoster.BuildConfig.VERSION_NAME),
                     WorldCover.MILL,
                 )
