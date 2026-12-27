@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tml.pockethoster.domain.ServerConfig
@@ -118,6 +117,7 @@ fun IosCloudSyncScreen(
     var session by remember { mutableStateOf(store.loadSession()) }
     var serverUrl by remember { mutableStateOf(store.getServerUrl()) }
     var authConfig by remember { mutableStateOf(SyncAuthConfig()) }
+    var authConfigLoaded by remember { mutableStateOf(false) }
     var authConfigVersion by remember { mutableIntStateOf(0) }
     var groups by remember { mutableStateOf<List<SyncGroup>>(emptyList()) }
     var links by remember { mutableStateOf<List<ServerSyncLink>>(emptyList()) }
@@ -127,12 +127,8 @@ fun IosCloudSyncScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    var authRegisterMode by remember { mutableStateOf(false) }
-    var showPasswordLogin by remember { mutableStateOf(false) }
     var showManualCodeBox by remember { mutableStateOf(false) }
     var manualLoginCode by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
 
     var showCreateGroup by remember { mutableStateOf(false) }
     var showJoinGroup by remember { mutableStateOf(false) }
@@ -142,13 +138,12 @@ fun IosCloudSyncScreen(
 
     LaunchedEffect(session, authConfigVersion) {
         if (session == null) {
+            authConfigLoaded = false
             val loaded = withContext(Dispatchers.Default) {
                 runCatching { api.getAuthConfig() }.getOrNull()
             }
-            if (loaded != null) {
-                authConfig = loaded
-                if (!loaded.passwordRegisterEnabled) authRegisterMode = false
-            }
+            authConfig = loaded ?: SyncAuthConfig()
+            authConfigLoaded = true
         }
     }
 
@@ -329,7 +324,13 @@ fun IosCloudSyncScreen(
                                 }
                             }
 
-                            if (authConfig.discordEnabled) {
+                            if (!authConfigLoaded) {
+                                Text(
+                                    stringResource(Res.string.ios_checking_sign_in_options),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else if (authConfig.discordEnabled) {
                                 Button(
                                     onClick = {
                                         errorMessage = null
@@ -362,14 +363,6 @@ fun IosCloudSyncScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { showManualCodeBox = !showManualCodeBox }) {
                                         Text(if (showManualCodeBox) stringResource(Res.string.ios_hide_sign_in_code) else stringResource(Res.string.ios_paste_sign_in_code))
-                                    }
-                                    if (authConfig.passwordLoginEnabled) {
-                                        TextButton(onClick = {
-                                            showPasswordLogin = !showPasswordLogin
-                                            if (!authConfig.passwordRegisterEnabled) authRegisterMode = false
-                                        }) {
-                                            Text(if (showPasswordLogin) stringResource(Res.string.ios_hide_password) else stringResource(Res.string.ios_existing_password))
-                                        }
                                     }
                                 }
 
@@ -411,65 +404,12 @@ fun IosCloudSyncScreen(
                                         Text(stringResource(Res.string.ios_complete_discord_sign_in))
                                     }
                                 }
-                            }
-
-                            val renderPasswordForm =
-                                (!authConfig.discordEnabled || showPasswordLogin) &&
-                                    (authConfig.passwordLoginEnabled || authConfig.passwordRegisterEnabled)
-
-                            if (renderPasswordForm) {
-                                if (authConfig.discordEnabled) HorizontalDivider()
-                                if (authConfig.passwordRegisterEnabled) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected = !authRegisterMode, onClick = { authRegisterMode = false }, label = { Text(stringResource(Res.string.ios_sign_in)) })
-                                        FilterChip(selected = authRegisterMode, onClick = { authRegisterMode = true }, label = { Text(stringResource(Res.string.ios_create_account)) })
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = username,
-                                    onValueChange = { username = it },
-                                    label = { Text(stringResource(Res.string.ios_username)) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
+                            } else {
+                                Text(
+                                    stringResource(Res.string.ios_sign_in_unavailable),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                OutlinedTextField(
-                                    value = password,
-                                    onValueChange = { password = it },
-                                    label = { Text(stringResource(Res.string.ios_password_min_8_chars)) },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            val register = authRegisterMode && authConfig.passwordRegisterEnabled
-                                            busyMessage = if (register) getString(Res.string.ios_creating_account) else getString(Res.string.ios_signing_in)
-                                            errorMessage = null
-                                            val res = withContext(Dispatchers.Default) {
-                                                runCatching {
-                                                    store.setServerUrl(serverUrl)
-                                                    if (register) api.register(username.trim(), password)
-                                                    else api.login(username.trim(), password)
-                                                }
-                                            }
-                                            busyMessage = null
-                                            res.onSuccess {
-                                                session = it
-                                                password = ""
-                                                statusMessage = getString(Res.string.ios_signed_in_as, it.user.username.toString())
-                                                refreshTick++
-                                                onServersChanged()
-                                            }.onFailure {
-                                                errorMessage = it.message ?: getString(Res.string.ios_authentication_failed)
-                                            }
-                                        }
-                                    },
-                                    enabled = username.trim().length >= 3 && password.length >= 8 && busyMessage == null,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(if (authRegisterMode && authConfig.passwordRegisterEnabled) stringResource(Res.string.ios_create_free_account) else stringResource(Res.string.ios_sign_in))
-                                }
                             }
                         }
                     }

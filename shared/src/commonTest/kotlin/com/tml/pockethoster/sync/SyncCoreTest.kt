@@ -167,7 +167,6 @@ class SyncCoreTest {
 
         val cfg = client.getAuthConfig()
         assertTrue(cfg.discordEnabled)
-        assertFalse(cfg.passwordRegisterEnabled)
         assertFalse(cfg.allowCustomModUploads)
         assertEquals("https://sync.test/auth/discord/start?client=ios", client.discordStartUrl("ios"))
 
