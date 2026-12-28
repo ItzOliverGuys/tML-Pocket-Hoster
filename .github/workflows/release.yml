@@ -25,6 +25,16 @@ on:
         required: false
         default: false
         type: boolean
+      draft:
+        description: "Create the release as an unpublished draft (no tag is created until it is published)"
+        required: false
+        default: false
+        type: boolean
+      commit:
+        description: "Build commit SHA to release (empty = the checked-out commit)"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: release
@@ -52,9 +62,20 @@ jobs:
             echo "::error::Tag must look like v1.0.0 (got '$TAG')"; exit 1
           fi
           if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            echo "::error::Release $TAG already exists"; exit 1
+            # A second draft run may add or replace assets in an existing draft (e.g. the IPA once iOS finishes).
+            if [ "${{ inputs.draft }}" = "true" ] && [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = "true" ]; then
+              echo "::notice::Draft $TAG exists; its assets will be uploaded with --clobber"
+              echo "UPDATE_DRAFT=true" >> "$GITHUB_ENV"
+            else
+              echo "::error::Release $TAG already exists"; exit 1
+            fi
           fi
-          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          SHA="${{ inputs.commit }}"
+          if [ -z "$SHA" ]; then SHA=$(git rev-parse HEAD); fi
+          if ! printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::commit must be a full 40-character SHA (got '$SHA')"; exit 1
+          fi
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
 
       - name: Find the successful builds of this commit
         run: |
@@ -171,6 +192,14 @@ jobs:
         run: |
           FLAGS="--latest"
           if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
+          # A draft creates no tag until it is published; "latest" is decided at publish time.
+          if [ "${{ inputs.draft }}" = "true" ]; then FLAGS="--draft ${FLAGS/--latest/}"; fi
+          if [ "$UPDATE_DRAFT" = "true" ]; then
+            gh release upload "$TAG" assets/* --repo "$REPO" --clobber
+            gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
+            gh release view "$TAG" --repo "$REPO" --json url,assets --jq '.url, (.assets[] | "\(.name)  \(.size)")'
+            exit 0
+          fi
           gh release create "$TAG" assets/* \
             --repo "$REPO" \
             --target "$SHA" \
