@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.readiness.ReadinessStore
+import com.tml.pockethoster.readiness.ServerExecutionRecord
 import com.tml.pockethoster.R
 import com.tml.pockethoster.AppStrings
 import android.content.Context
@@ -56,6 +58,8 @@ data class InstallationsSnapshot(
     val dependencyRecords: List<DependencyRecord> = emptyList(),
     /** Whether apt can run in a distribution in this build on this device. */
     val packageInstall: ProotAvailability = ProotAvailability.Unavailable(AppStrings.get(R.string.check_status_not_checked)),
+    /** Servers that reached the started state on this device (filesDir/readiness/run-*.properties). */
+    val serverExecutions: List<ServerExecutionRecord> = emptyList(),
 )
 
 data class CatalogState(
@@ -158,6 +162,7 @@ object InstallationsController {
                 dependencyRecords = manager.dependencyRecords.loadAll(),
                 packageInstall = appContext?.let { LinuxTools.packageInstallAvailability(it) }
                     ?: ProotAvailability.Unavailable(AppStrings.get(R.string.check_status_not_checked)),
+                serverExecutions = appContext?.let { ctx -> runCatching { ReadinessStore(ctx.filesDir).loadServerExecutions() }.getOrNull() }.orEmpty(),
             )
         }.onSuccess { _state.value = it }
     }

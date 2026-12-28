@@ -141,7 +141,7 @@ fun InstallationsScreen(
     val sections = remember(catalog.entries, catalog.loading, snapshot, device) {
         // No first-launch gate: Debian must be reachable here for repair and self-tests.
         device?.let { d ->
-            InstallationsOverview.build(catalog.entries, snapshot.installed, snapshot.jobs, d)
+            InstallationsOverview.build(catalog.entries, snapshot.installed, snapshot.jobs, d, snapshot.serverExecutions)
         }
     }
 
@@ -573,6 +573,7 @@ private fun DetailsSheet(
         when (val c = line.compatibility) {
             is Compatibility.Incompatible -> DetailText(stringResource(R.string.installations_detail_incompatible, c.reason), error = true)
             is Compatibility.Unverified -> DetailText(c.reason)
+            is Compatibility.VerifiedOnDevice -> DetailText(c.reason)
             Compatibility.Compatible -> DetailText(stringResource(R.string.installations_detail_arm64))
             null -> Unit
         }

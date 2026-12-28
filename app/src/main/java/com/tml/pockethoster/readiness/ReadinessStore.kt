@@ -1,6 +1,7 @@
 package com.tml.pockethoster.readiness
 
 import com.tml.pockethoster.compat.CompatStatus
+import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.install.InstallLayout
 import java.io.File
 import java.io.IOException
@@ -14,6 +15,8 @@ import java.util.Properties
  *
  *  - `runtime-<distro>@<dotnet version>.properties`: the last .NET run inside a distribution.
  *  - `profile-<id>.properties`: the last readiness report of a server profile, with timestamps.
+ *  - `run-<software>@<version>@<runtime>@<runtime version>@<distro>.properties`: a server of that
+ *    combination reached the started state on this device ([ServerExecutionRecord]).
  */
 class ReadinessStore(private val filesDir: File) {
     private val dir: File get() = File(filesDir, "readiness")
@@ -53,6 +56,38 @@ class ReadinessStore(private val filesDir: File) {
         }.getOrNull()
     }
 
+    /** Saves (or replaces) the proof that this combination started a server on this device. */
+    fun saveServerExecution(r: ServerExecutionRecord) = write(
+        File(dir, "$RUN_PREFIX${InstallLayout.safeSegment(r.key)}.properties"),
+        Properties().apply {
+            setProperty("software", r.software.storageKey)
+            setProperty("softwareVersion", r.softwareVersion)
+            setProperty("runtimeType", r.runtimeType.key)
+            setProperty("runtimeVersion", r.runtimeVersion)
+            setProperty("distro", r.distroId)
+            r.architecture?.let { setProperty("architecture", it) }
+            setProperty("startedAt", r.startedAtMillis.toString())
+        },
+    )
+
+    /** Every saved server start on this device; unreadable files are skipped. */
+    fun loadServerExecutions(): List<ServerExecutionRecord> =
+        (dir.listFiles { f -> f.isFile && f.name.startsWith(RUN_PREFIX) && f.name.endsWith(".properties") } ?: emptyArray())
+            .mapNotNull { f -> read(f)?.let(::parseServerExecution) }
+
+    private fun parseServerExecution(p: Properties): ServerExecutionRecord? = runCatching {
+        val softwareKey = p.getProperty("software")!!
+        ServerExecutionRecord(
+            software = ServerSoftware.entries.first { it.storageKey == softwareKey },
+            softwareVersion = p.getProperty("softwareVersion")!!,
+            runtimeType = ServerExecutionRecord.RuntimeKind.parse(p.getProperty("runtimeType"))!!,
+            runtimeVersion = p.getProperty("runtimeVersion")!!,
+            distroId = p.getProperty("distro")!!,
+            architecture = p.getProperty("architecture"),
+            startedAtMillis = p.getProperty("startedAt")!!.toLong(),
+        )
+    }.getOrNull()
+
     fun saveReport(r: ReadinessReport) = write(
         File(dir, "profile-${InstallLayout.safeSegment(r.profileId)}.properties"),
         Properties().apply {
@@ -75,6 +110,10 @@ class ReadinessStore(private val filesDir: File) {
     fun loadReportCompat(profileId: String): CompatStatus? =
         read(File(dir, "profile-${InstallLayout.safeSegment(profileId)}.properties"))?.getProperty("compatStatus")
             ?.let { runCatching { CompatStatus.valueOf(it) }.getOrNull() }
+
+    private companion object {
+        const val RUN_PREFIX = "run-"
+    }
 
     private fun runtimeFile(distroId: String, version: String) =
         File(dir, "runtime-${InstallLayout.safeSegment("$distroId@$version")}.properties")

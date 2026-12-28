@@ -79,6 +79,9 @@ sealed class Compatibility {
     /** Files can be installed, but nobody has verified it runs on Android ARM64. */
     data class Unverified(val reason: String) : Compatibility()
 
+    /** This version reached the started state on this device ([reason] says with what). */
+    data class VerifiedOnDevice(val reason: String) : Compatibility()
+
     /** It must not be offered for install on this device. */
     data class Incompatible(val reason: String) : Compatibility()
 

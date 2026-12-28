@@ -2163,7 +2163,14 @@
     <string name="check_status_unsupported">Unsupported</string>
     <string name="check_status_not_checked">Not checked yet</string>
     <string name="check_status_limited">Passed with limitations</string>
-    <string name="readiness_no_execution_test">Dependencies were checked on this device, but the server itself has never been started here: this app has no server launcher yet. It stays Unverified until a real server run on this device succeeds.</string>
+    <string name="readiness_no_execution_test">Dependencies were checked on this device, but no server with this software version, runtime and Linux environment has started here yet. Start the server once: after one successful start (the console shows the server started) it becomes Ready.</string>
+    <string name="readiness_server_started_here">Server started on this device</string>
+    <string name="readiness_server_started_here_detail">Version %1$s with runtime %2$s reached the started state on this device.</string>
+    <string name="readiness_runtime_proven_by_server_start">A server started here with .NET %1$s, so .NET runs in this Linux environment.</string>
+    <string name="compat_status_verified_on_device">Verified on this device</string>
+    <string name="rec_why_verified_on_device">Verified on this device: %1$s %2$s started here with %3$s %4$s on %5$s.</string>
+    <string name="instov_verified_on_device">Verified on this device: version %1$s started here with %2$s %3$s on %4$s.</string>
+    <string name="hostlog_verified_on_device">Verified on this device: %1$s %2$s with %3$s %4$s on %5$s reached the started state.</string>
     <string name="readiness_this_device_runs_arm64_v8a">This device runs arm64-v8a (%1$s).</string>
     <string name="readiness_this_device_runs_armeabi_v7a">This device runs armeabi-v7a (%1$s).</string>
     <string name="readiness_this_device_reports_only_arm64">This device reports %1$s; only arm64-v8a and armeabi-v7a are supported.</string>

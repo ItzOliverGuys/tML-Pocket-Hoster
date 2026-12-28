@@ -28,10 +28,11 @@ import com.tml.pockethoster.R
  * separate from the researched compatibility status ([CompatStatus], compatibility.json), which
  * is shown alongside it and never changed by a check here.
  *
- *  - READY: every required check passed, including a server execution test on this device. No
- *    such test exists yet, so nothing can be Ready in this version of the app.
+ *  - READY: every required check passed, and a server of this exact combination (software
+ *    version, runtime version, distribution) has started on this device at least once: the host
+ *    service saw it reach the started state and saved a [ServerExecutionRecord].
  *  - UNVERIFIED: every dependency check passed (installed, right architecture, runtime starts),
- *    but the server itself has never been run here, so it is not known to work.
+ *    but no server of this combination has started here yet. One successful start makes it READY.
  *  - NEEDS_INSTALLATION: something required is missing and the app can install it.
  *  - NEEDS_ATTENTION: a check failed (install or verification failure, wrong-architecture or
  *    missing native library, runtime that does not start, PRoot missing from this build).
@@ -104,8 +105,13 @@ data class ReadinessInput(
     val compatReason: String?,
     /** True when the profile enables Public IP hosting (`frpc`). */
     val publicIpEnabled: Boolean = false,
-    /** True only after a real server execution test on this device. None exists yet. */
+    /**
+     * Forces READY's execution condition (tests). Normally false: the engine matches
+     * [serverExecutions] against this profile's software, runtime and distribution instead.
+     */
     val serverExecutionVerified: Boolean = false,
+    /** Every server start saved on this device ([ReadinessStore.loadServerExecutions]). */
+    val serverExecutions: List<ServerExecutionRecord> = emptyList(),
     val nowMillis: Long,
     val targetArch: GuestArch = GuestArch.ARM64,
 )
@@ -126,8 +132,10 @@ data class ReadinessReport(
     val requiredPackages: List<String>,
     val missingPackages: List<String>,
     val nativeSummary: String?,
-    /** When the newest device check (dependency verification or runtime run) happened. */
+    /** When the newest device check (dependency verification, runtime run or server start) happened. */
     val lastVerifiedAtMillis: Long?,
+    /** The server start on this device that proves this combination, when there is one. */
+    val verifiedBy: ServerExecutionRecord? = null,
     val checkedAtMillis: Long,
 )
 
@@ -205,6 +213,8 @@ object ReadinessEngine {
         // Runtime and its packages
         var requiredRuntime: String? = null
         var detectedRuntime: String? = null
+        /** The exact runtime version a server start is matched on (.NET version or mono-runtime package version). */
+        var exactRuntime: String? = null
         var requiredPackages = emptyList<String>()
         var missingPackages = emptyList<String>()
         val setId = if (input.software == ServerSoftware.TERRARIA) DependencySetId.MONO else DependencySetId.DOTNET8
@@ -220,6 +230,7 @@ object ReadinessEngine {
                 .filter { need == null || VersionOrder.compare(it.version, need) >= 0 }
                 .maxWithOrNull { a, b -> VersionOrder.compare(a.version, b.version) }
             detectedRuntime = dotnet?.let { ".NET ${it.version}" }
+            exactRuntime = dotnet?.version
             checks += when {
                 channel != "8.0" -> ReadinessCheck("runtime", ".NET $channel", CheckStatus.UNSUPPORTED, AppStrings.get(R.string.readiness_this_tmodloader_needs_net_the, channel))
                 dotnet == null -> ReadinessCheck("runtime", AppStrings.get(R.string.readiness_net_8_runtime), CheckStatus.MISSING, AppStrings.get(R.string.readiness_no_net_8_runtime_is, need?.let { " ≥ $it" } ?: ""))
@@ -257,8 +268,18 @@ object ReadinessEngine {
             if (input.software == ServerSoftware.TERRARIA) {
                 val mono = db?.get("mono-runtime")?.takeIf { it.installed }
                 detectedRuntime = mono?.let { AppStrings.get(R.string.readiness_mono_runtime, it.version, it.architecture) }
+                exactRuntime = mono?.version
             }
         }
+
+        // A server of this exact combination started on this device.
+        val verifiedBy = ServerExecutions.find(
+            input.serverExecutions,
+            input.software,
+            software?.version ?: input.softwareVersion,
+            exactRuntime,
+            distro?.id,
+        )
 
         // .NET actually starting inside the distribution
         if (input.software == ServerSoftware.TMODLOADER) {
@@ -277,6 +298,24 @@ object ReadinessEngine {
                 checks.removeAt(checks.lastIndex)
                 checks += ReadinessCheck("runtime-run", AppStrings.get(R.string.readiness_net_runs_in, distro?.displayName ?: AppStrings.get(R.string.readiness_linux)), CheckStatus.NOT_CHECKED, AppStrings.get(R.string.readiness_the_last_check_used_another))
             }
+            // A server that started with this .NET proves .NET runs here, even without a separate
+            // check (or after an older failed one).
+            val last = checks.last()
+            if (verifiedBy != null && last.id == "runtime-run" &&
+                (last.status == CheckStatus.NOT_CHECKED || (last.status == CheckStatus.FAILED && (rc?.checkedAtMillis ?: 0L) < verifiedBy.startedAtMillis))
+            ) {
+                checks[checks.lastIndex] = last.copy(status = CheckStatus.PASSED, detail = AppStrings.get(R.string.readiness_runtime_proven_by_server_start, verifiedBy.runtimeVersion))
+            }
+        }
+
+        // The server itself starting here (informational; READY depends on it below).
+        if (verifiedBy != null) {
+            checks += ReadinessCheck(
+                "server-run",
+                AppStrings.get(R.string.readiness_server_started_here),
+                CheckStatus.PASSED,
+                AppStrings.get(R.string.readiness_server_started_here_detail, verifiedBy.softwareVersion, verifiedBy.runtimeVersion),
+            )
         }
 
         // Native libraries
@@ -298,7 +337,7 @@ object ReadinessEngine {
             failed.isNotEmpty() -> ReadinessState.NEEDS_ATTENTION
             missing.isNotEmpty() -> ReadinessState.NEEDS_INSTALLATION
             notChecked.isNotEmpty() -> ReadinessState.NEEDS_ATTENTION
-            input.serverExecutionVerified -> ReadinessState.READY
+            input.serverExecutionVerified || verifiedBy != null -> ReadinessState.READY
             else -> ReadinessState.UNVERIFIED
         }
         unsupported.forEach { blockers += "${it.label}: ${it.detail}" }
@@ -319,6 +358,7 @@ object ReadinessEngine {
             input.runtimeCheck?.checkedAtMillis,
             input.dependencyRecords.filter { it.distro == distro }.maxOfOrNull { it.verifiedAtMillis },
             input.softwareNatives?.checkedAtMillis,
+            verifiedBy?.startedAtMillis,
         ).maxOrNull()
         return ReadinessReport(
             profileId = input.profileId,
@@ -336,6 +376,7 @@ object ReadinessEngine {
             missingPackages = missingPackages,
             nativeSummary = nativeSummary,
             lastVerifiedAtMillis = lastVerified,
+            verifiedBy = verifiedBy,
             checkedAtMillis = input.nowMillis,
         )
     }

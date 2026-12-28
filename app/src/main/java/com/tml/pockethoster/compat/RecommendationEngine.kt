@@ -19,6 +19,8 @@ import com.tml.pockethoster.linux.DependencySetId
 import com.tml.pockethoster.linux.DependencySets
 import com.tml.pockethoster.linux.DpkgDatabase
 import com.tml.pockethoster.linux.GuestArch
+import com.tml.pockethoster.readiness.ServerExecutionRecord
+import com.tml.pockethoster.readiness.ServerExecutions
 
 /** The CPU facts the engine needs, from Build.SUPPORTED_ABIS and ActivityManager.MemoryInfo. */
 data class DeviceProfile(
@@ -64,6 +66,8 @@ data class RecommendationInput(
     val packageInstallAvailable: Boolean = true,
     /** Why [packageInstallAvailable] is false. */
     val packageInstallUnavailableReason: String? = null,
+    /** Servers that reached the started state on this device; a match turns the status Verified. */
+    val serverExecutions: List<ServerExecutionRecord> = emptyList(),
 )
 
 enum class ComponentState(@StringRes private val labelRes: Int) {
@@ -148,6 +152,12 @@ data class Recommendation(
     val researchedOn: String,
     val minMemoryMb: Int?,
     val memoryNote: String?,
+    /**
+     * The server start on this device that proves the effective version with this runtime and
+     * Linux environment. When set, [status] and [selectedStatus] are VERIFIED regardless of the
+     * researched data, and architecture-only native library warnings are left out.
+     */
+    val verifiedOnDevice: ServerExecutionRecord? = null,
 )
 
 /**
@@ -191,6 +201,9 @@ class RecommendationEngine(private val data: CompatibilityData) {
         val why = mutableListOf<String>()
         val sources = linkedSetOf<String>()
 
+        // --- Proof from this device: a server of this version, runtime and Linux started here.
+        val verifiedOnDevice = if (effective == null) null else verifiedOnDevice(input, effective, distro)
+
         // --- Versions
         why += versionWhy
         data.versionMatching[softwareId]?.let { sources += it.sources }
@@ -226,7 +239,8 @@ class RecommendationEngine(private val data: CompatibilityData) {
                 why += AppStrings.get(R.string.rec_why_not_recommended, other.entry.runtimeType.label, other.entry.runtimeVersion, other.status.displayName, other.entry.reason)
                 sources += other.entry.sources
             }
-            option.entry.nativeDependencies
+            // A server that started here proves those libraries are not needed by it on this device.
+            if (verifiedOnDevice == null) option.entry.nativeDependencies
                 .filter { dep -> input.device.primaryArch != null && input.device.primaryArch !in dep.archs }
                 .forEach { dep -> warnings += AppStrings.get(R.string.rec_dep_arch_only, dep.name, dep.archs.joinToString(), dep.note) }
         }
@@ -267,12 +281,23 @@ class RecommendationEngine(private val data: CompatibilityData) {
             null
         }
 
-        val status = if (best == null || effective == null) {
-            CompatStatus.UNKNOWN
-        } else {
-            CompatStatus.worst(listOf(effective.status, arch.status))
+        val status = when {
+            verifiedOnDevice != null -> CompatStatus.VERIFIED
+            best == null || effective == null -> CompatStatus.UNKNOWN
+            else -> CompatStatus.worst(listOf(effective.status, arch.status))
         }
-        why += AppStrings.get(R.string.rec_why_untested, data.researchedOn)
+        why += if (verifiedOnDevice != null) {
+            AppStrings.get(
+                R.string.rec_why_verified_on_device,
+                input.software.displayName,
+                verifiedOnDevice.softwareVersion,
+                if (verifiedOnDevice.runtimeType == ServerExecutionRecord.RuntimeKind.MONO) "Mono" else ".NET",
+                verifiedOnDevice.runtimeVersion,
+                distro.component.displayName,
+            )
+        } else {
+            AppStrings.get(R.string.rec_why_untested, data.researchedOn)
+        }
 
         return Recommendation(
             software = input.software,
@@ -280,7 +305,7 @@ class RecommendationEngine(private val data: CompatibilityData) {
             recommendedVersion = recommended?.version,
             recommendedVersionInstalled = recommended?.installed == true,
             effectiveVersion = effectiveVersion,
-            selectedStatus = effective?.status,
+            selectedStatus = if (verifiedOnDevice != null) CompatStatus.VERIFIED else effective?.status,
             runtimeType = runtimeType,
             runtimeVersion = when (runtimeType) {
                 RuntimeType.DOTNET -> runtimeChannel
@@ -302,7 +327,28 @@ class RecommendationEngine(private val data: CompatibilityData) {
             researchedOn = data.researchedOn,
             minMemoryMb = minMemory,
             memoryNote = memoryNote,
+            verifiedOnDevice = verifiedOnDevice,
         )
+    }
+
+    /**
+     * The newest server start on this device for [effective]'s version on [distro] (or the
+     * selected Linux environment) with its runtime: the same .NET channel for tModLoader, Mono
+     * for Terraria. When that runtime is installed right now, the start must have used the
+     * installed version, so a start with a runtime that has since been replaced does not count.
+     */
+    private fun verifiedOnDevice(input: RecommendationInput, effective: Assessment, distro: LinuxEnvironment): ServerExecutionRecord? {
+        if (input.serverExecutions.isEmpty()) return null
+        val linux = (input.selectedLinux ?: distro).component
+        val dotnet = effective.best?.entry?.runtimeType == RuntimeType.DOTNET
+        val channel = if (dotnet) effective.runtimeChannel else null
+        val exact = when (input.software) {
+            ServerSoftware.TMODLOADER -> input.installed
+                .filter { it.component == ComponentId.DOTNET_RUNTIME && (channel == null || InstallationsOverview.channelOf(it) == channel) }
+                .map { it.version }
+            ServerSoftware.TERRARIA -> listOfNotNull(input.distroPackages[linux]?.get("mono-runtime")?.takeIf { it.installed }?.version)
+        }
+        return ServerExecutions.findForChannel(input.serverExecutions, input.software, effective.version, linux.id, channel, exact)
     }
 
     private fun candidates(component: ComponentId, catalog: CatalogEntry?, installed: List<InstalledComponent>): List<Candidate> {

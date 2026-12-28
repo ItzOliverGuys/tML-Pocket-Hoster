@@ -197,4 +197,15 @@ class InstallationsOverviewTest {
         assertTrue(debian.actions.isEmpty())
         assertEquals(LineStatus.UNKNOWN, lines(cat = null)["debian-13"]!!.status)
     }
+
+    @Test
+    fun aServerStartOnThisDeviceMakesTheLineVerified() {
+        val start = com.tml.pockethoster.readiness.ServerExecutionRecord(
+            com.tml.pockethoster.domain.ServerSoftware.TMODLOADER, "2026.10.3.1",
+            com.tml.pockethoster.readiness.ServerExecutionRecord.RuntimeKind.DOTNET, "8.0.34", "debian-13", "arm64", 1,
+        )
+        val all = InstallationsOverview.build(catalog, emptyList(), emptyList(), ARM64_DEVICE, listOf(start)).flatMap { it.lines }.associateBy { it.key }
+        assertTrue(all["tmodloader"]!!.compatibility is Compatibility.VerifiedOnDevice)
+        assertTrue(all["terraria"]!!.compatibility is Compatibility.Unverified)
+    }
 }
