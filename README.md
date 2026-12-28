@@ -208,7 +208,7 @@ More on the iOS port: [`docs/ios-port.md`](docs/ios-port.md). Developer notes: [
 
 ## 🌐 Translations
 
-The app is available in **English and Russian**; Spanish and Chinese are coming. Pick a language in **Settings → Language**.
+The app is available in **English, Russian, Spanish and Simplified Chinese**. Pick a language in **Settings → Language**.
 
 <details>
 <summary><b>Add a new language</b></summary>
