@@ -337,6 +337,17 @@ class AndroidAwgModInjector(
             activeInjectProcess.set(proc)
 
             val exitSent = AtomicBoolean(false)
+            val listeningFallbackScheduled = AtomicBoolean(false)
+            fun sendCleanExit() {
+                if (!exitSent.compareAndSet(false, true)) return
+                onStatus(AppStrings.get(R.string.awg_worldgen_complete_saving))
+                onLogLine("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_saving))
+                runCatching {
+                    proc.outputStream.write("exit\n".toByteArray(Charsets.UTF_8))
+                    proc.outputStream.flush()
+                }
+            }
+
             val readerThread = Thread({
                 runCatching {
                     BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8)).use { br ->
@@ -346,12 +357,18 @@ class AndroidAwgModInjector(
                             if (trimmed.isNotEmpty()) {
                                 onLogLine(trimmed)
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
-                                    exitSent.set(true)
-                                    onStatus(AppStrings.get(R.string.awg_worldgen_complete_saving))
-                                    onLogLine("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_saving))
-                                    runCatching {
-                                        proc.outputStream.write("exit\n".toByteArray(Charsets.UTF_8))
-                                        proc.outputStream.flush()
+                                    val lower = trimmed.lowercase(Locale.ROOT)
+                                    if ("server started" in lower || "type 'help' for a list of commands" in lower) {
+                                        sendCleanExit()
+                                    } else if (listeningFallbackScheduled.compareAndSet(false, true)) {
+                                        // Give tModLoader a moment to finish printing "Server started" and enter its input loop.
+                                        Thread({
+                                            runCatching { Thread.sleep(2_500L) }
+                                            if (proc.isAlive) sendCleanExit()
+                                        }, "android-awg-exit-fallback").apply {
+                                            isDaemon = true
+                                            start()
+                                        }
                                     }
                                 }
                             }
@@ -375,10 +392,20 @@ class AndroidAwgModInjector(
             activeInjectProcess.compareAndSet(proc, null)
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
-                return AndroidAwgResult.Failed(
-                    AppStrings.get(R.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name),
-                    proc.exitValue(),
-                )
+                val serverLog = File(File(serverDir, "tModLoader-Logs"), "server.log")
+                val excerpt = if (serverLog.isFile) {
+                    runCatching { TmlLinuxLaunch.exceptionExcerpt(serverLog.readLines().takeLast(200), maxLines = 12) }
+                        .getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+                if (excerpt.isNotEmpty()) {
+                    onLogLine("--- server.log exception ---")
+                    excerpt.forEach(onLogLine)
+                }
+                val baseReason = AppStrings.get(R.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name)
+                val fullReason = if (excerpt.isNotEmpty()) "$baseReason\n${excerpt.first()}" else baseReason
+                return AndroidAwgResult.Failed(fullReason, proc.exitValue())
             }
 
             val savedPreview = awgRunner.savePreviewMetadata(server.id, staged)
