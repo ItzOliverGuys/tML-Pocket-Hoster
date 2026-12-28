@@ -54,9 +54,6 @@ import com.tml.pockethoster.service.InstallationsController
 import com.tml.pockethoster.sync.ServerSyncLink
 import com.tml.pockethoster.sync.SyncStore
 import com.tml.pockethoster.ui.components.RamAllocationSetting
-import com.tml.pockethoster.ui.components.CpuLimitSetting
-import com.tml.pockethoster.ui.components.rememberPhoneCoreCount
-import com.tml.pockethoster.domain.CpuLimit
 import com.tml.pockethoster.ui.components.rememberInstallStarter
 import com.tml.pockethoster.ui.components.readPhoneRam
 import com.tml.pockethoster.ui.model.shortLabelRes
@@ -609,17 +606,12 @@ private fun rowSummary(row: SettingsRow, server: ServerConfig, phoneFree: Long?,
             ServerSettingsLayout.dotnetMajor(server.dotnetRuntime),
             server.linuxEnvironment?.let { stringResource(it.labelRes()) } ?: stringResource(R.string.ss_linux_unknown),
         )
-        SettingsRow.PERFORMANCE -> {
-            val ram = server.memoryLimitMb?.let {
-                stringResource(R.string.ss_performance_fixed, MemoryAllocation.label(it))
-            } ?: stringResource(
-                R.string.ss_performance_auto,
-                MemoryAllocation.label(MemoryAllocation.automaticMb(phoneFree)),
-            )
-            val deviceCores = rememberPhoneCoreCount()
-            val cores = CpuLimit.normalizeCores(server.cpuCoreLimit, deviceCores)
-            if (cores == null) ram else stringResource(R.string.ss_performance_cpu_cores_android, ram, cores, deviceCores)
-        }
+        SettingsRow.PERFORMANCE -> server.memoryLimitMb?.let {
+            stringResource(R.string.ss_performance_fixed, MemoryAllocation.label(it))
+        } ?: stringResource(
+            R.string.ss_performance_auto,
+            MemoryAllocation.label(MemoryAllocation.automaticMb(phoneFree)),
+        )
         SettingsRow.NETWORK -> {
             val endpoint = server.publicIp.takeIf { it.enabled }?.publicEndpoint(server.world.port)
             val passwordLabel = stringResource(if (server.password.isEmpty()) R.string.ss_password_off else R.string.ss_password_on)
@@ -1333,7 +1325,6 @@ private fun PerformancePage(
     val saver = rememberPageSaver(onSaved)
     var memoryAutomatic by rememberSaveable(server.id) { mutableStateOf(server.memoryLimitMb == null) }
     var memoryChosenMb by rememberSaveable(server.id) { mutableStateOf(server.memoryLimitMb) }
-    var cpuCores by rememberSaveable(server.id) { mutableStateOf(server.cpuCoreLimit) }
     var autoRestartOnCrash by rememberSaveable(server.id) { mutableStateOf(server.automation.autoRestartOnCrash) }
     var autoSaveMinutes by rememberSaveable(server.id) { mutableStateOf(server.automation.autoSaveIntervalMinutes) }
     var autoSnapshotOnStart by rememberSaveable(server.id) { mutableStateOf(server.automation.autoSnapshotOnStart) }
@@ -1345,7 +1336,6 @@ private fun PerformancePage(
         onBack = onBack,
         saving = saver.saving,
         dirty = (if (memoryAutomatic) null else memoryChosenMb) != server.memoryLimitMb ||
-            cpuCores != server.cpuCoreLimit ||
             autoRestartOnCrash != server.automation.autoRestartOnCrash || autoSaveMinutes != server.automation.autoSaveIntervalMinutes ||
             autoSnapshotOnStart != server.automation.autoSnapshotOnStart || restartAfterWorldGen != server.automation.restartAfterFirstWorldGen ||
             antiCheat != server.automation.antiCheat,
@@ -1353,7 +1343,6 @@ private fun PerformancePage(
         onSave = {
             saver.save {
                 repository.setMemoryLimit(server.id, if (memoryAutomatic) null else memoryChosenMb)
-                repository.setCpuCoreLimit(server.id, cpuCores)
                 repository.setAutomation(
                     server.id,
                     ServerAutomationConfig(
@@ -1379,19 +1368,6 @@ private fun PerformancePage(
             enabled = !saver.saving,
             onAutomaticChange = { memoryAutomatic = it },
             onChosenChange = { memoryChosenMb = it },
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = stringResource(R.string.cpu_limit_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        CpuLimitSetting(
-            cores = cpuCores,
-            enabled = !saver.saving,
-            onCoresChange = { cpuCores = it },
         )
 
         Spacer(modifier = Modifier.height(6.dp))

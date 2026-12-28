@@ -172,6 +172,5 @@ object SharedTextResources {
         SharedText.PUBLIC_IP_PORT_OUTSIDE_RELAY -> Res.string.shared_public_ip_port_outside_relay
         SharedText.ENGINE_FORCE_STOP_UNSUPPORTED -> Res.string.shared_engine_force_stop_unsupported
         SharedText.IOSL_MONO_DID_NOT_START -> Res.string.shared_iosl_mono_did_not_start
-        SharedText.IOSL_CPU_THREADS -> Res.string.shared_iosl_cpu_threads
     }
 }

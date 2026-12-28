@@ -1,6 +1,5 @@
 package com.tml.pockethoster.storage
 
-import com.tml.pockethoster.domain.CpuLimit
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.LinuxEnvironment
 import com.tml.pockethoster.domain.PublicIpConfig
@@ -39,8 +38,6 @@ object ServerProfileCodec {
     const val KEY_LINUX_ENVIRONMENT = "linuxEnvironment"
     const val KEY_DOTNET_RUNTIME = "dotnetRuntime"
     const val KEY_MEMORY_LIMIT_MB = "memoryLimitMb"
-    const val KEY_CPU_LIMIT_PERCENT = "cpuLimitPercent"
-    const val KEY_CPU_CORE_LIMIT = "cpuCoreLimit"
     const val KEY_PASSWORD = "password"
     const val KEY_MOTD = "motd"
     const val KEY_PUBLIC_IP_ENABLED = "publicIpEnabled"
@@ -75,8 +72,6 @@ object ServerProfileCodec {
         server.linuxEnvironment?.let { map[KEY_LINUX_ENVIRONMENT] = it.storageKey }
         server.dotnetRuntime?.let { map[KEY_DOTNET_RUNTIME] = it }
         server.memoryLimitMb?.let { map[KEY_MEMORY_LIMIT_MB] = it.toString() }
-        server.cpuLimitPercent?.let { map[KEY_CPU_LIMIT_PERCENT] = it.toString() }
-        server.cpuCoreLimit?.let { map[KEY_CPU_CORE_LIMIT] = it.toString() }
         server.password.takeIf { it.isNotEmpty() }?.let { map[KEY_PASSWORD] = it }
         server.motd.takeIf { it.isNotEmpty() }?.let { map[KEY_MOTD] = it }
         if (server.publicIp != PublicIpConfig()) {
@@ -144,8 +139,6 @@ object ServerProfileCodec {
             linuxEnvironment = LinuxEnvironment.fromStorageKey(p[KEY_LINUX_ENVIRONMENT]),
             dotnetRuntime = p[KEY_DOTNET_RUNTIME]?.trim()?.takeIf { it.isNotEmpty() },
             memoryLimitMb = p[KEY_MEMORY_LIMIT_MB]?.trim()?.toIntOrNull(),
-            cpuLimitPercent = CpuLimit.normalizePercent(p[KEY_CPU_LIMIT_PERCENT]?.trim()?.toIntOrNull()),
-            cpuCoreLimit = p[KEY_CPU_CORE_LIMIT]?.trim()?.toIntOrNull()?.takeIf { it >= 1 },
             password = p[KEY_PASSWORD].orEmpty().takeIf { ServerConfigValidator.validatePassword(it) == null }.orEmpty(),
             motd = p[KEY_MOTD].orEmpty().takeIf { ServerConfigValidator.validateMotd(it) == null }.orEmpty(),
             publicIp = publicIp,

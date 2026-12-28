@@ -547,23 +547,6 @@ class ServerRepositoryTest {
     }
 
     @Test
-    fun cpuCoreLimitIsSavedKeptByEditsAndCanReturnToNoLimit() {
-        val filesDir = tempFolder.newFolder("files")
-        val repository = ServerRepository(filesDir)
-        val server = repository.createServer(draft().copy(cpuCoreLimit = 2))
-        assertEquals(2, server.cpuCoreLimit)
-        assertEquals(2, ServerRepository(filesDir).loadServer(server.id)?.cpuCoreLimit)
-
-        assertEquals(3, repository.setCpuCoreLimit(server.id, 3).cpuCoreLimit)
-        repository.updateServer(server.id, draft(name = "Renamed"))
-        assertEquals(3, ServerRepository(filesDir).loadServer(server.id)?.cpuCoreLimit)
-
-        assertEquals(1, repository.setCpuCoreLimit(server.id, 0).cpuCoreLimit)
-        assertNull(repository.setCpuCoreLimit(server.id, null).cpuCoreLimit)
-        assertNull(ServerRepository(filesDir).loadServer(server.id)?.cpuCoreLimit)
-    }
-
-    @Test
     fun ramAllocationIsSavedClampedKeptByEditsAndCanReturnToAutomatic() {
         val filesDir = tempFolder.newFolder("files")
         val repository = ServerRepository(filesDir)

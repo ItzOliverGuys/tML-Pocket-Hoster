@@ -21,7 +21,6 @@ compilerOpts = -std=gnu11
 #include <time.h>
 #include <unistd.h>
 #include <mach/mach.h>
-#include <pthread/qos.h>
 #include <sys/resource.h>
 
 #define TPH_PATH_MAX 2048
@@ -397,7 +396,7 @@ static int tph_mono_exec(const char *assembly_path, int argc, const char **argv)
     return code;
 }
 
-/* ---- CPU: core count, this process's CPU time and thread priority (per-server CPU limit on iOS) ---- */
+/* ---- CPU: core count and this process's CPU time (live CPU usage readout on iOS) ---- */
 
 /** Logical CPU cores of the device (at least 1). */
 static int tph_cpu_count(void) {
@@ -433,9 +432,4 @@ static long long tph_process_cpu_ns(void) {
     if (getrusage(RUSAGE_SELF, &usage) != 0) return -1;
     return ((long long)usage.ru_utime.tv_sec + (long long)usage.ru_stime.tv_sec) * 1000000000LL +
         ((long long)usage.ru_utime.tv_usec + (long long)usage.ru_stime.tv_usec) * 1000LL;
-}
-
-/** Lowers the calling thread to utility QoS (threads it starts afterwards normally inherit it). 0 on success. */
-static int tph_set_thread_qos_utility(void) {
-    return pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 }

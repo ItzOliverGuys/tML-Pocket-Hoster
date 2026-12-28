@@ -18,7 +18,6 @@ import com.tml.pockethoster.storage.ServerProfileCodec
 import com.tml.pockethoster.storage.ServerStorageLayout
 import com.tml.pockethoster.ui.app.AUTO_SNAPSHOTS_KEPT
 import com.tml.pockethoster.ui.app.AppPlatform
-import com.tml.pockethoster.ui.app.CpuLimitMode
 import com.tml.pockethoster.ui.app.ServerFileEntry
 import com.tml.pockethoster.ui.app.TextFileResult
 import com.tml.pockethoster.ui.app.WorldSnapshotInfo
@@ -89,31 +88,6 @@ class DesktopAppPlatform(
     override val memoryAllocationSupported: Boolean = true
     override val maxMemoryMb: Int = DesktopLaunchBuilder.computeMaxServerMemoryMb(totalSystemRamBytes, paths.os)
     override val singleSessionTml: Boolean = false
-
-    // CPU limit: a percent of the whole PC, enforced as a hard cap (DesktopCpuLimiter). How it can be
-    // enforced here is probed once, in the background, so opening the settings never waits on it.
-    override val cpuLimitMode: CpuLimitMode = CpuLimitMode.PERCENT
-    override val cpuCoreCount: Int = DesktopCpuLimiter.coreCount
-    override val cpuLimitUnavailableReason: String?
-        get() = if (DesktopCpuLimiter.method(paths.os) != DesktopCpuLimitMethod.UNAVAILABLE) null else when (paths.os) {
-            DesktopOs.WINDOWS -> resString(Res.string.cpu_limit_unavailable_windows)
-            DesktopOs.LINUX -> resString(Res.string.cpu_limit_unavailable_linux)
-            DesktopOs.MACOS -> resString(Res.string.cpu_limit_unavailable_os)
-        }
-    override val cpuLimitMethodNote: String?
-        get() = when (DesktopCpuLimiter.method(paths.os)) {
-            DesktopCpuLimitMethod.WINDOWS_JOB -> resString(Res.string.cpu_limit_method_windows)
-            DesktopCpuLimitMethod.SYSTEMD_SCOPE -> resString(Res.string.cpu_limit_method_systemd)
-            DesktopCpuLimitMethod.TASKSET -> resString(Res.string.cpu_limit_method_taskset)
-            DesktopCpuLimitMethod.UNAVAILABLE -> null
-        }
-
-    init {
-        Thread({ DesktopCpuLimiter.method(paths.os) }, "desktop-cpu-limit-probe").apply {
-            isDaemon = true
-            start()
-        }
-    }
     override val fileOperationsSupported: Boolean = true
     override val profilesPersisted: Boolean = true
     override val publicIpSupported: Boolean = true

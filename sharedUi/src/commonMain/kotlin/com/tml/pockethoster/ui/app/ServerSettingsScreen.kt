@@ -812,7 +812,6 @@ private fun PerformancePage(server: ServerConfig, state: AppState, save: (Server
     val isTml = server.software == ServerSoftware.TMODLOADER
     val singleSession = isTml && state.platform.singleSessionTml
     var memory by remember(server.id) { mutableStateOf((server.memoryLimitMb ?: DEFAULT_MEMORY_MB).toFloat()) }
-    var cpuLimit by remember(server.id) { mutableStateOf(state.platform.cpuSliderInitial(server)) }
     var autoRestart by remember(server.id) { mutableStateOf(server.automation.autoRestartOnCrash) }
     var autoSnapshot by remember(server.id) { mutableStateOf(server.automation.autoSnapshotOnStart) }
     var worldGenRestart by remember(server.id) { mutableStateOf(server.automation.restartAfterFirstWorldGen) }
@@ -830,17 +829,12 @@ private fun PerformancePage(server: ServerConfig, state: AppState, save: (Server
                     restartAfterFirstWorldGen = worldGenRestart,
                     antiCheat = antiCheat,
                 ),
-            ).withCpuSlider(cpuLimit, state.platform),
+            ),
         )
     }, modifier) {
         if (state.platform.memoryAllocationSupported) {
             PageHeading(stringResource(Res.string.ram_allocation_title))
             MemorySlider(value = memory, onChange = { memory = it }, maxMemoryMb = state.platform.maxMemoryMb, singleSessionTml = state.platform.singleSessionTml)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-        }
-        if (state.platform.cpuLimitMode != null) {
-            PageHeading(stringResource(Res.string.cpu_limit_title))
-            CpuLimitSlider(state.platform, value = cpuLimit, onChange = { cpuLimit = it })
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
         PageHeading(stringResource(Res.string.sset_reliability_automation))

@@ -5,7 +5,6 @@ package com.tml.pockethoster.engine
 import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.text.SharedText
 
-import com.tml.pockethoster.domain.CpuLimit
 import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
@@ -245,9 +244,7 @@ class DarwinEngine(
             DarwinFs.mkdirs(ServerStorageLayout.modsDir(paths.serversRoot, server.id))
         }
         val heapMb = (server.memoryLimitMb ?: DEFAULT_HEAP_MB).coerceIn(MIN_HEAP_MB, MAX_HEAP_MB)
-        // CPU limit (approximate on iOS): this many worker threads, at utility priority; null = all cores.
         val cpuCores = DarwinCpu.coreCount
-        val cpuThreads = CpuLimit.normalizeCores(server.cpuCoreLimit, cpuCores)
         _state.value = EngineState(EngineRunState.STARTING, server.id, server.name, SharedStrings.get(SharedText.DENG_STARTING))
         IosBackgroundHosting.serverStarted(server.id, server.name)
 
@@ -256,7 +253,7 @@ class DarwinEngine(
         NativeStderr.setSink { line -> nativeLine(line, scope) }
 
         val exe = if (isTml) paths.tmlDll else "${paths.terrariaDir(version)}/${TerrariaServerPackageSpec.ENTRY_EXE}"
-        val serverArgs = (if (isTml) {
+        val serverArgs = if (isTml) {
             listOf(
                 "-server", "-nosteam", "-config", configPath,
                 // Saves, mods (SaveData/Mods) and tModLoader's own settings in the server's folder.
@@ -271,7 +268,7 @@ class DarwinEngine(
                 // like tModLoader's -tmlsavedirectory on Android; otherwise $HOME/.local/share/Terraria.
                 "-savedirectory", paths.saveDataDir(server.id),
             )
-        }) + (if (cpuThreads != null) listOf(CPU_THREADS_ARG, cpuThreads.toString()) else emptyList())
+        }
         val launcherArgs = if (isTml) listOf("runtml", exe, "${paths.cacheDir}/tml") else listOf("run", exe)
         val software = if (isTml) "tModLoader" else "Terraria $version"
         appLine("──────── ${server.name} · $software · start ${stamp()} ────────", scope = scope)
@@ -301,7 +298,6 @@ class DarwinEngine(
                 scope = scope,
             )
         }
-        if (cpuThreads != null) appLine(SharedStrings.get(SharedText.IOSL_CPU_THREADS, cpuThreads, cpuCores), scope = scope)
         if (isTml) {
             appLine(
                 SharedStrings.get(SharedText.IOSL_TML_PREPARING),
@@ -390,9 +386,7 @@ class DarwinEngine(
             }
 
             val firstStart = !MonoHost.isStarted
-            val startError = MonoHost.ensureStarted(paths, heapMb, cpuThreads)
-            // Threads the server starts from here inherit this thread's lower priority.
-            if (cpuThreads != null) DarwinCpu.lowerCurrentThreadToUtility()
+            val startError = MonoHost.ensureStarted(paths, heapMb)
             val code = if (startError != null) {
                 appLine(SharedStrings.get(SharedText.IOSL_MONO_NOT_STARTED, startError), isError = true, scope = scope)
                 -1
@@ -629,8 +623,6 @@ class DarwinEngine(
         const val DEFAULT_HEAP_MB = 1536
 
         val TML_RESTART_NEEDED: String get() = SharedStrings.get(SharedText.DENG_TML_RESTART_NEEDED)
-        /** Bootstrap argument (Program.cs strips it) with the CPU limit's worker thread count. */
-        private const val CPU_THREADS_ARG = "-tphcputhreads"
         private val ACTIVE = setOf(EngineRunState.STARTING, EngineRunState.RUNNING, EngineRunState.STOPPING)
 
         val NO_AOT_IMAGE: String get() = SharedStrings.get(SharedText.DENG_NO_AOT_IMAGE, "System.Private.CoreLib.dll.dylib")

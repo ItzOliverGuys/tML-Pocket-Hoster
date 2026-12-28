@@ -31,7 +31,6 @@ import com.tml.pockethoster.data.TmlServerCopier
 import com.tml.pockethoster.data.WorldSnapshotStore
 import com.tml.pockethoster.domain.ServerAutomationConfig
 import com.tml.pockethoster.domain.LinuxEnvironment
-import com.tml.pockethoster.domain.CpuLimit
 import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerConfigValidator
@@ -56,8 +55,7 @@ import com.tml.pockethoster.linux.MemoryAllocation
 import com.tml.pockethoster.linux.ProcessTree
 import com.tml.pockethoster.linux.ProotAvailability
 import com.tml.pockethoster.linux.ProotEnvironment
-import com.tml.pockethoster.linux.ProotInvocation
-import com.tml.pockethoster.linux.CpuAffinity
+import com.tml.pockethoster.linux.ServerCpuUsage
 import com.tml.pockethoster.linux.ProotRunner
 import com.tml.pockethoster.linux.RootfsPreparer
 import com.tml.pockethoster.linux.ServerTelemetry
@@ -139,8 +137,6 @@ class ServerHostService : Service() {
     @Volatile private var activeMemoryLimitMb: Int = 0
     /** The server's CPU use as a percent of the phone; negative until measured. */
     @Volatile private var activeCpuPercent: Float = -1f
-    /** The cores the phone's taskset held the server to this run (empty = no limit or not checkable). */
-    @Volatile private var activeCpuCores: List<Int> = emptyList()
     @Volatile private var activeAutomation: ServerAutomationConfig = ServerAutomationConfig()
     @Volatile private var worldExistedBeforeStart: Boolean = true
     private val firstWorldGenRestartTriggered = AtomicBoolean(false)
@@ -502,11 +498,7 @@ class ServerHostService : Service() {
         // Automatic uses the RAM free right now, so the GC limit fits what the phone can give.
         val memoryMb = MemoryAllocation.effectiveMb(server.memoryLimitMb, freeRam, is32Bit = is32Bit)
         activeMemoryLimitMb = memoryMb
-        val invocation = withCpuLimit(
-            TmlLinuxLaunch.build(environment, serverDir, dotnetDir, shim.parentFile!!, totalRam, memoryMb, is32Bit = is32Bit),
-            server,
-            environment,
-        )
+        val invocation = TmlLinuxLaunch.build(environment, serverDir, dotnetDir, shim.parentFile!!, totalRam, memoryMb, is32Bit = is32Bit)
         frpSkipped = false
         val frpSetup = prepareFrpTunnel(server, environment, installed)
         if (server.publicIp.enabled && frpSetup == null && !frpSkipped) return null
@@ -645,7 +637,7 @@ class ServerHostService : Service() {
         }
         val memoryMb = MemoryAllocation.effectiveMb(server.memoryLimitMb, freeRam, is32Bit = is32Bit)
         activeMemoryLimitMb = memoryMb
-        val invocation = withCpuLimit(TerrariaLinuxLaunch.build(environment, serverDir, totalRam, memoryMb, is32Bit = is32Bit), server, environment)
+        val invocation = TerrariaLinuxLaunch.build(environment, serverDir, totalRam, memoryMb, is32Bit = is32Bit)
         val installedAll = ManifestStore(layout).loadAll().filter { File(filesDir, it.relativePath).isDirectory }
         frpSkipped = false
         val frpSetup = prepareFrpTunnel(server, environment, installedAll)
@@ -878,35 +870,6 @@ class ServerHostService : Service() {
         }
     }
 
-    /**
-     * The server's CPU core limit (Server settings → Performance) applied to [invocation] by CPU
-     * affinity on the whole PRoot process tree, and logged. No limit, or no way to set one, leaves
-     * it unchanged (see [CpuAffinity]).
-     */
-    private fun withCpuLimit(invocation: ProotInvocation, server: ServerConfig, environment: ProotEnvironment): ProotInvocation {
-        activeCpuCores = emptyList()
-        val total = CpuAffinity.deviceCoreCount()
-        val limit = CpuLimit.normalizeCores(server.cpuCoreLimit, total) ?: return invocation
-        val cpus = runCatching { CpuAffinity.chooseCores(limit) }.getOrDefault(emptyList())
-        if (cpus.isEmpty()) return invocation
-        val list = CpuLimit.formatCpuList(cpus)
-        return when {
-            CpuAffinity.hostTasksetAvailable() -> {
-                activeCpuCores = cpus
-                appendLine("$APP ${getString(R.string.hostlog_cpu_limit_cores, cpus.size, total, list)}", isError = false)
-                CpuAffinity.wrapHost(invocation, cpus)
-            }
-            CpuAffinity.guestTasksetAvailable(environment.rootfs) -> {
-                appendLine("$APP ${getString(R.string.hostlog_cpu_limit_guest, cpus.size, total, list)}", isError = false)
-                CpuAffinity.wrapGuest(invocation, cpus)
-            }
-            else -> {
-                appendLine("$APP ${getString(R.string.hostlog_cpu_limit_unavailable)}", isError = true)
-                invocation
-            }
-        }
-    }
-
     private fun clockTicksPerSecond(): Long =
         runCatching { Os.sysconf(OsConstants._SC_CLK_TCK) }.getOrDefault(100L).takeIf { it > 0L } ?: 100L
 
@@ -916,13 +879,11 @@ class ServerHostService : Service() {
         val stopFlag = monitorStop
         // Live CPU use of the PRoot tree as a percent of the phone, from /proc/<pid>/stat.
         val nanosPerTick = 1_000_000_000L / clockTicksPerSecond()
-        val cpuMeter = CpuUsageMeter(CpuAffinity.deviceCoreCount())
+        val cpuMeter = CpuUsageMeter(ServerCpuUsage.deviceCoreCount())
         fun treeCpuNanos(pid: Int?): Map<Long, Long> = if (pid == null) emptyMap() else {
-            runCatching { CpuAffinity.readProcessTreeCpuTicks(pid) }.getOrDefault(emptyMap()).mapValues { it.value * nanosPerTick }
+            runCatching { ServerCpuUsage.readProcessTreeCpuTicks(pid) }.getOrDefault(emptyMap()).mapValues { it.value * nanosPerTick }
         }
         cpuMeter.reset(System.nanoTime(), treeCpuNanos(processPid))
-        val expectedCpus = activeCpuCores
-        var cpuLimitChecked = expectedCpus.isEmpty()
         return Thread(
             {
                 var lastBroadcastRss = -1L
@@ -942,15 +903,6 @@ class ServerHostService : Service() {
                     if (pid != null) {
                         val cpuPct = cpuMeter.sample(System.nanoTime(), treeCpuNanos(pid))
                         if (cpuPct != null) activeCpuPercent = cpuPct
-                        if (!cpuLimitChecked) {
-                            cpuLimitChecked = true
-                            CpuAffinity.allowedCpus(pid.toString())?.let { allowed ->
-                                appendLine(
-                                    "$APP ${getString(R.string.hostlog_cpu_limit_check, CpuLimit.formatCpuList(allowed))}",
-                                    isError = allowed.toSet() != expectedCpus.toSet(),
-                                )
-                            }
-                        }
                         var rss = runCatching { ServerTelemetry.readProcessTreeRssBytes(pid) }.getOrDefault(0L)
                         val fPid = frpPid
                         if (fPid != null) {

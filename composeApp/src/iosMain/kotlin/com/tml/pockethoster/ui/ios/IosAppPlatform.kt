@@ -3,7 +3,6 @@
 package com.tml.pockethoster.ui.ios
 
 import com.tml.pockethoster.domain.ServerConfig
-import com.tml.pockethoster.engine.DarwinCpu
 import com.tml.pockethoster.engine.DarwinFs
 import com.tml.pockethoster.engine.DarwinPaths
 import com.tml.pockethoster.engine.DarwinServerStore
@@ -18,7 +17,6 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import com.tml.pockethoster.storage.ServerStorageLayout
 import com.tml.pockethoster.ui.app.AppPlatform
-import com.tml.pockethoster.ui.app.CpuLimitMode
 import com.tml.pockethoster.ui.app.ServerFileEntry
 import com.tml.pockethoster.ui.app.TextFileResult
 import com.tml.pockethoster.ui.app.WorldSnapshotInfo
@@ -60,9 +58,6 @@ class IosAppPlatform(
     override val tModLoaderSupported: Boolean = true
     override val forceStopSupported: Boolean = false
     override val memoryAllocationSupported: Boolean = true
-    /** CPU limit as worker threads; approximate (iOS has no hard cap for part of an app), see DarwinCpu. */
-    override val cpuLimitMode: CpuLimitMode = CpuLimitMode.THREADS
-    override val cpuCoreCount: Int = DarwinCpu.coreCount
     override val fileOperationsSupported: Boolean = true
     override val profilesPersisted: Boolean = true
     override val importExportSupported: Boolean = true

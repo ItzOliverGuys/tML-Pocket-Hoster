@@ -116,9 +116,6 @@ import com.tml.pockethoster.ui.components.rememberInstallStarter
 import com.tml.pockethoster.ui.components.GridBackground
 import com.tml.pockethoster.ui.theme.UiTokens
 import com.tml.pockethoster.ui.components.RamAllocationSetting
-import com.tml.pockethoster.ui.components.CpuLimitSetting
-import com.tml.pockethoster.ui.components.cpuCoresLabel
-import com.tml.pockethoster.ui.components.rememberPhoneCoreCount
 import com.tml.pockethoster.ui.model.descriptionRes
 import com.tml.pockethoster.ui.model.icon
 import com.tml.pockethoster.ui.model.labelRes
@@ -169,7 +166,6 @@ fun CreateServerScreen(
     // RAM allocation: Automatic (nothing saved) until the user turns it off and picks a value.
     var memoryAutomatic by rememberSaveable { mutableStateOf(true) }
     var memoryChosenMb by rememberSaveable { mutableStateOf<Int?>(null) }
-    var cpuCoreLimit by rememberSaveable { mutableStateOf<Int?>(null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
 
     var isSaving by remember { mutableStateOf(false) }
@@ -335,7 +331,6 @@ fun CreateServerScreen(
             linuxEnvironment = linux,
             dotnetRuntime = dotnetRuntime,
             memoryLimitMb = if (memoryAutomatic) null else memoryChosenMb?.let(MemoryAllocation::clamp),
-            cpuCoreLimit = cpuCoreLimit,
             publicIp = currentPublicIpConfig(),
         )
     }
@@ -488,8 +483,6 @@ fun CreateServerScreen(
                         chosenMb = memoryChosenMb,
                         onAutomaticChange = { memoryAutomatic = it },
                         onChosenChange = { memoryChosenMb = it },
-                        cpuCores = cpuCoreLimit,
-                        onCpuCoresChange = { cpuCoreLimit = it },
                     )
                     3 -> WorldStep(
                         worldName = worldName,
@@ -553,7 +546,6 @@ fun CreateServerScreen(
                         linux = linux,
                         dotnetRuntime = dotnetRuntime,
                         memoryLimitMb = if (memoryAutomatic) null else memoryChosenMb?.let(MemoryAllocation::clamp),
-                        cpuCoreLimit = cpuCoreLimit,
                         worldName = worldName.trim(),
                         worldSize = worldSize,
                         difficulty = difficulty,
@@ -1287,8 +1279,6 @@ private fun MemoryStep(
     chosenMb: Int?,
     onAutomaticChange: (Boolean) -> Unit,
     onChosenChange: (Int) -> Unit,
-    cpuCores: Int?,
-    onCpuCoresChange: (Int?) -> Unit,
 ) {
     StepHeading(
         title = stringResource(R.string.step_memory_title),
@@ -1316,29 +1306,6 @@ private fun MemoryStep(
                 onAutomaticChange = onAutomaticChange,
                 onChosenChange = onChosenChange,
                 hideSliderWhenAutomatic = true,
-            )
-        }
-    }
-    Spacer(modifier = Modifier.height(12.dp))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(UiTokens.CardRadius),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.cpu_limit_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            CpuLimitSetting(
-                cores = cpuCores,
-                enabled = true,
-                onCoresChange = onCpuCoresChange,
             )
         }
     }
@@ -1529,7 +1496,6 @@ private fun ReviewStep(
     linux: LinuxEnvironment,
     dotnetRuntime: String?,
     memoryLimitMb: Int?,
-    cpuCoreLimit: Int?,
     worldName: String,
     worldSize: WorldSize,
     difficulty: WorldDifficulty,
@@ -1569,7 +1535,6 @@ private fun ReviewStep(
             memoryLimitMb?.let(MemoryAllocation::label)
                 ?: stringResource(R.string.ss_memory_auto, MemoryAllocation.label(MemoryAllocation.automaticMb(phoneFree))),
         )
-        ReviewRow(stringResource(R.string.cpu_label), cpuCoresLabel(cpuCoreLimit, rememberPhoneCoreCount()))
     }
     ReviewSection(
         title = stringResource(R.string.step_world_title),

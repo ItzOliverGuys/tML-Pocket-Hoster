@@ -668,19 +668,6 @@ internal fun ServerDetailsDialog(server: ServerConfig, state: AppState, runState
                         },
                     )
                 }
-                if (state.platform.cpuLimitMode != null) {
-                    // Saved when the finger lifts; applies the next time the server starts.
-                    var cpuLimit by remember(server.id) { mutableStateOf(state.platform.cpuSliderInitial(server)) }
-                    CpuLimitSlider(
-                        state.platform,
-                        value = cpuLimit,
-                        onChange = { cpuLimit = it },
-                        onChangeFinished = {
-                            val updated = server.withCpuSlider(cpuLimit, state.platform)
-                            if (updated != server) state.updateServer(updated)
-                        },
-                    )
-                }
                 // Terraria's built-in anti-cheat (secure=1); off by default because heavy mods trip
                 // its "Projectile spam" kick. Written to serverconfig.txt on the next start.
                 Row(verticalAlignment = Alignment.CenterVertically) {
