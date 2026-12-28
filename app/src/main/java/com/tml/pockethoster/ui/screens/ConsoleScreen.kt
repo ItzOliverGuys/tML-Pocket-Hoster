@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Public
@@ -122,6 +123,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private val QuickCommands = listOf("playing", "save", "dawn", "dusk", "version")
 private const val LIVE_SESSION_KEY = "__live__"
@@ -534,6 +536,23 @@ fun ConsoleScreen(
                                 )
                                 FitText(
                                     text = ramText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.Speed,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                FitText(
+                                    text = if (runStatus.cpuPercent >= 0f) {
+                                        stringResource(R.string.cpu_usage_device_android, runStatus.cpuPercent.roundToInt())
+                                    } else {
+                                        stringResource(R.string.cpu_usage_measuring)
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,

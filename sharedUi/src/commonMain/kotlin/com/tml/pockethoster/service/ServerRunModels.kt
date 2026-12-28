@@ -43,6 +43,8 @@ data class ServerRunStatus(
     val tunnelDetail: String? = null,
     val rssBytes: Long = 0L,
     val memoryLimitMb: Int = 0,
+    /** The server's CPU use as a percent of the whole device (0-100); negative until measured. */
+    val cpuPercent: Float = -1f,
     val onlinePlayers: Int = 0,
     val onlinePlayerNames: List<String> = emptyList(),
 )
@@ -63,6 +65,8 @@ data class ServerRuntimeSnapshot(
     val tunnelDetail: String? = null,
     val rssBytes: Long = 0L,
     val memoryLimitMb: Int = 0,
+    /** The server's CPU use as a percent of the whole device (0-100); negative until measured. */
+    val cpuPercent: Float = -1f,
     val onlinePlayers: Int = 0,
     val onlinePlayerNames: List<String> = emptyList(),
 )

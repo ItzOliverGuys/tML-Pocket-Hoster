@@ -49,6 +49,8 @@ object ServerProcessProtocol {
     const val KEY_TUNNEL_DETAIL = "tunnelDetail"
     const val KEY_RSS_BYTES = "rssBytes"
     const val KEY_MEMORY_LIMIT_MB = "memoryLimitMb"
+    /** The server's CPU use as a percent of the phone (Float); negative until measured. */
+    const val KEY_CPU_PERCENT = "cpuPercent"
     const val KEY_ONLINE_PLAYERS = "onlinePlayers"
     const val KEY_ONLINE_PLAYER_NAMES = "onlinePlayerNames"
 }

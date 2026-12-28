@@ -3454,4 +3454,9 @@
     <!-- iOS engine console, notification and relay messages -->
     <string name="shared_iosl_mono_did_not_start">The Mono runtime did not start</string>
 
+    <!-- Live CPU usage of the running server (console, next to RAM) -->
+    <string name="cpu_usage_device" formatted="false">CPU %1$s% of device</string>
+    <string name="cpu_usage_device_android">CPU %1$d%% of device</string>
+    <string name="cpu_usage_measuring">CPU …</string>
+
 </resources>

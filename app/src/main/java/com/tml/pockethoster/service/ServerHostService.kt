@@ -11,6 +11,8 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.system.Os
+import android.system.OsConstants
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -29,6 +31,7 @@ import com.tml.pockethoster.data.TmlServerCopier
 import com.tml.pockethoster.data.WorldSnapshotStore
 import com.tml.pockethoster.domain.ServerAutomationConfig
 import com.tml.pockethoster.domain.LinuxEnvironment
+import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerConfigValidator
 import com.tml.pockethoster.domain.ServerSoftware
@@ -52,6 +55,7 @@ import com.tml.pockethoster.linux.MemoryAllocation
 import com.tml.pockethoster.linux.ProcessTree
 import com.tml.pockethoster.linux.ProotAvailability
 import com.tml.pockethoster.linux.ProotEnvironment
+import com.tml.pockethoster.linux.ServerCpuUsage
 import com.tml.pockethoster.linux.ProotRunner
 import com.tml.pockethoster.linux.RootfsPreparer
 import com.tml.pockethoster.linux.ServerTelemetry
@@ -131,6 +135,8 @@ class ServerHostService : Service() {
     @Volatile private var frpSkipped: Boolean = false
     @Volatile private var activeRssBytes: Long = 0L
     @Volatile private var activeMemoryLimitMb: Int = 0
+    /** The server's CPU use as a percent of the phone; negative until measured. */
+    @Volatile private var activeCpuPercent: Float = -1f
     @Volatile private var activeAutomation: ServerAutomationConfig = ServerAutomationConfig()
     @Volatile private var worldExistedBeforeStart: Boolean = true
     private val firstWorldGenRestartTriggered = AtomicBoolean(false)
@@ -234,6 +240,7 @@ class ServerHostService : Service() {
         tunnelState = TunnelState.OFF
         tunnelDetail = null
         activeRssBytes = 0L
+        activeCpuPercent = -1f
         activeMemoryLimitMb = 0
         playerTracker.reset()
         crashGuard.reset()
@@ -283,6 +290,7 @@ class ServerHostService : Service() {
                     tunnelState = TunnelState.OFF
                     tunnelDetail = null
                     activeRssBytes = 0L
+                    activeCpuPercent = -1f
                     playerTracker.reset()
                     firstWorldGenRestartTriggered.set(false)
                     closeSessionWriter(exit, getString(R.string.hostlog_session_restarted))
@@ -316,6 +324,7 @@ class ServerHostService : Service() {
                         tunnelState = TunnelState.OFF
                         tunnelDetail = null
                         activeRssBytes = 0L
+                        activeCpuPercent = -1f
                         playerTracker.reset()
                         firstWorldGenRestartTriggered.set(false)
                         closeSessionWriter(exit, getString(R.string.hostlog_session_watchdog_restart))
@@ -332,6 +341,7 @@ class ServerHostService : Service() {
                 if (exit != null) {
                     lastExitCode = exit
                     activeRssBytes = 0L
+                    activeCpuPercent = -1f
                     playerTracker.reset()
                     if (exit == 0 || currentState == ServerRunState.STOPPING) {
                         updateState(ServerRunState.STOPPED, getString(R.string.host_stopped_exit, exit))
@@ -860,10 +870,20 @@ class ServerHostService : Service() {
         }
     }
 
+    private fun clockTicksPerSecond(): Long =
+        runCatching { Os.sysconf(OsConstants._SC_CLK_TCK) }.getOrDefault(100L).takeIf { it > 0L } ?: 100L
+
     private fun startTelemetryAndAutoSaveThread(): Thread {
         lowMemoryGuard.reset()
         monitorStop = AtomicBoolean(false)
         val stopFlag = monitorStop
+        // Live CPU use of the PRoot tree as a percent of the phone, from /proc/<pid>/stat.
+        val nanosPerTick = 1_000_000_000L / clockTicksPerSecond()
+        val cpuMeter = CpuUsageMeter(ServerCpuUsage.deviceCoreCount())
+        fun treeCpuNanos(pid: Int?): Map<Long, Long> = if (pid == null) emptyMap() else {
+            runCatching { ServerCpuUsage.readProcessTreeCpuTicks(pid) }.getOrDefault(emptyMap()).mapValues { it.value * nanosPerTick }
+        }
+        cpuMeter.reset(System.nanoTime(), treeCpuNanos(processPid))
         return Thread(
             {
                 var lastBroadcastRss = -1L
@@ -881,6 +901,8 @@ class ServerHostService : Service() {
 
                     val pid = processPid
                     if (pid != null) {
+                        val cpuPct = cpuMeter.sample(System.nanoTime(), treeCpuNanos(pid))
+                        if (cpuPct != null) activeCpuPercent = cpuPct
                         var rss = runCatching { ServerTelemetry.readProcessTreeRssBytes(pid) }.getOrDefault(0L)
                         val fPid = frpPid
                         if (fPid != null) {
@@ -890,7 +912,7 @@ class ServerHostService : Service() {
                             activeRssBytes = rss
                             // Broadcast every change, so every RAM stat in the app follows the
                             // process as closely as the sample interval allows.
-                            if (rss != lastBroadcastRss) {
+                            if (rss != lastBroadcastRss || cpuPct != null) {
                                 lastBroadcastRss = rss
                                 updateState(currentState, statusDetail)
                             }
@@ -1377,6 +1399,7 @@ class ServerHostService : Service() {
         putString(ServerProcessProtocol.KEY_TUNNEL_DETAIL, tunnelDetail)
         putLong(ServerProcessProtocol.KEY_RSS_BYTES, activeRssBytes)
         putInt(ServerProcessProtocol.KEY_MEMORY_LIMIT_MB, activeMemoryLimitMb)
+        putFloat(ServerProcessProtocol.KEY_CPU_PERCENT, activeCpuPercent)
         val players = playerTracker.snapshot()
         putInt(ServerProcessProtocol.KEY_ONLINE_PLAYERS, players.size)
         putStringArrayList(ServerProcessProtocol.KEY_ONLINE_PLAYER_NAMES, ArrayList(players))
