@@ -33,7 +33,14 @@ class AppLanguage private constructor(val tag: String) {
 
 /** [tag]'s name in that language itself, first letter capitalised ("English", "Русский"). */
 fun languageNativeName(tag: String): String =
-    platformLanguageNativeName(tag).ifBlank { tag }.replaceFirstChar { it.uppercaseChar() }
+    NATIVE_NAME_OVERRIDES[tag]
+        ?: platformLanguageNativeName(tag).ifBlank { tag }.replaceFirstChar { it.uppercaseChar() }
+
+// Names the platform spells differently from how the language picker should show them
+// (Locale gives "中文 (中国)" for zh-CN; the UI text is Simplified Chinese).
+private val NATIVE_NAME_OVERRIDES: Map<String, String> = mapOf(
+    "zh-CN" to "简体中文",
+)
 
 /**
  * The shared app's language choice (desktop and iOS). Saved with the app's other preferences; with

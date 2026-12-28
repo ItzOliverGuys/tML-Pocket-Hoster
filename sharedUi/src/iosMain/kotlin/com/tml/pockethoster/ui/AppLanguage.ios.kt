@@ -10,7 +10,9 @@ internal actual fun platformSystemLanguage(): String? =
 
 // iOS reads AppleLanguages when the app launches, so the new language shows after a restart.
 internal actual fun platformApplyLanguage(tag: String) {
-    NSUserDefaults.standardUserDefaults.setObject(listOf(tag), forKey = "AppleLanguages")
+    // iOS names Simplified Chinese zh-Hans; keep the region so values-zh-rCN still matches.
+    val appleTag = if (tag == "zh-CN") "zh-Hans-CN" else tag
+    NSUserDefaults.standardUserDefaults.setObject(listOf(appleTag), forKey = "AppleLanguages")
 }
 
 internal actual fun platformLanguageNeedsRestart(): Boolean = true

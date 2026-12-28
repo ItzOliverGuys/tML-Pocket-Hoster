@@ -1306,7 +1306,7 @@ fun AndroidAwgScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = "AWG Log (${fullLogLines.size})",
+                                            text = stringResource(R.string.aawg_log_title, fullLogLines.size),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.weight(1f),
@@ -1361,12 +1361,12 @@ fun AndroidAwgScreen(
                                 MobileAwgCard(
                                     title = stringResource(R.string.aawg_card_map_title),
                                     subtitle = if (hasBaseComparison) {
-                                        "Includes modded biomes, ores & structures (switch between Modded and Base AWG)"
+                                        stringResource(R.string.aawg_card_map_subtitle_modded)
                                     } else {
                                         stringResource(R.string.aawg_card_map_subtitle)
                                     },
                                     trailingBadge = if (hasBaseComparison) {
-                                        if (showModdedPreview) "Modded" else "Base"
+                                        if (showModdedPreview) stringResource(R.string.aawg_map_badge_modded) else stringResource(R.string.aawg_map_badge_base)
                                     } else null,
                                 ) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1379,13 +1379,13 @@ fun AndroidAwgScreen(
                                             OutlinedButton(onClick = { showZoomMapDialog = true }, shape = RoundedCornerShape(12.dp)) {
                                                 Icon(Icons.Outlined.ZoomIn, null, modifier = Modifier.size(16.dp))
                                                 Spacer(Modifier.width(4.dp))
-                                                Text("Zoom")
+                                                Text(stringResource(R.string.aawg_map_zoom))
                                             }
                                         }
                                         OutlinedButton(onClick = ::launchDownloadMapPng, shape = RoundedCornerShape(12.dp)) {
                                             Icon(Icons.Outlined.CloudDownload, null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Save PNG")
+                                            Text(stringResource(R.string.aawg_map_save_png))
                                         }
                                     }
                                     if (revealSpoilers && hasBaseComparison) {
@@ -1393,12 +1393,12 @@ fun AndroidAwgScreen(
                                             FilterChip(
                                                 selected = showModdedPreview,
                                                 onClick = { showModdedPreview = true },
-                                                label = { FitText("Modded Map") },
+                                                label = { FitText(stringResource(R.string.aawg_map_chip_modded)) },
                                             )
                                             FilterChip(
                                                 selected = !showModdedPreview,
                                                 onClick = { showModdedPreview = false },
-                                                label = { FitText("Base AWG") },
+                                                label = { FitText(stringResource(R.string.aawg_map_chip_base)) },
                                             )
                                         }
                                     }
@@ -1418,7 +1418,7 @@ fun AndroidAwgScreen(
                                                     .clickable { showZoomMapDialog = true },
                                             )
                                             Text(
-                                                text = "Tap map to zoom & pan (${bmp.width} × ${bmp.height})",
+                                                text = stringResource(R.string.aawg_map_tap_to_zoom, bmp.width, bmp.height),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -1699,14 +1699,14 @@ private fun ZoomableMapPreviewDialog(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = if (showingModded) "Modded" else "Base",
+                            text = if (showingModded) stringResource(R.string.aawg_map_badge_modded) else stringResource(R.string.aawg_map_badge_base),
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }
                 }
                 IconButton(onClick = onDownloadPng) {
-                    Icon(Icons.Outlined.CloudDownload, contentDescription = "Save PNG", tint = Color.White)
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = stringResource(R.string.aawg_map_save_png), tint = Color.White)
                 }
                 IconButton(
                     onClick = {
@@ -1715,12 +1715,12 @@ private fun ZoomableMapPreviewDialog(
                         if (next <= 1.01f) offset = Offset.Zero
                     },
                 ) {
-                    Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", tint = Color.White)
+                    Icon(Icons.Outlined.ZoomOut, contentDescription = stringResource(R.string.aawg_map_zoom_out), tint = Color.White)
                 }
                 IconButton(
                     onClick = { scale = (scale * 1.5f).coerceAtMost(12f) },
                 ) {
-                    Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", tint = Color.White)
+                    Icon(Icons.Outlined.ZoomIn, contentDescription = stringResource(R.string.aawg_map_zoom_in), tint = Color.White)
                 }
                 OutlinedButton(
                     onClick = {
@@ -1733,7 +1733,7 @@ private fun ZoomableMapPreviewDialog(
                     Text("1x", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.oss_close), tint = Color.White)
                 }
             }
         }

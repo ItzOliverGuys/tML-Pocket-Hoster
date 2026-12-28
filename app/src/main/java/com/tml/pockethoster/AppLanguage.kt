@@ -12,7 +12,7 @@ import java.util.Locale
 
 /**
  * The app's language (Settings → Language): one of [supported], the languages that have a
- * sharedUi composeResources/values[-code]/strings.xml (English and Russian today).
+ * sharedUi composeResources/values[-code]/strings.xml (English, Russian, Spanish and Simplified Chinese today).
  *
  * Android 13+ keeps the choice as the app's per-app locale ([LocaleManager]); the system applies it
  * to every process (the UI, `:server`, `:workshop`) and recreates the screen. Older versions save it

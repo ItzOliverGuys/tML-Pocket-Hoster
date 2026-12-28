@@ -3120,6 +3120,17 @@
     <string name="aawg_reroll">Re-Roll</string>
     <string name="aawg_card_map_title">World Map Preview</string>
     <string name="aawg_card_map_subtitle">Hidden by default to avoid spoilers</string>
+    <string name="aawg_card_map_subtitle_modded">Includes modded biomes, ores &amp; structures (switch between Modded and Base AWG)</string>
+    <string name="aawg_map_badge_modded">Modded</string>
+    <string name="aawg_map_badge_base">Base</string>
+    <string name="aawg_map_chip_modded">Modded Map</string>
+    <string name="aawg_map_chip_base">Base AWG</string>
+    <string name="aawg_map_zoom">Zoom</string>
+    <string name="aawg_map_zoom_in">Zoom in</string>
+    <string name="aawg_map_zoom_out">Zoom out</string>
+    <string name="aawg_map_save_png">Save PNG</string>
+    <string name="aawg_map_tap_to_zoom">Tap map to zoom &amp; pan (%1$d × %2$d)</string>
+    <string name="aawg_log_title">AWG Log (%1$d)</string>
 
     <!-- Terra AWG step-by-step wizard (Android AndroidAwgScreen.kt, PC DesktopAwgTab.kt) -->
     <string name="awg_step_review_title">Review &amp; Generate</string>
@@ -3152,6 +3163,9 @@
     <string name="aawg_log_backed_up">[AWG] Backed up previous world snapshot.</string>
     <string name="aawg_log_imported">[AWG] Imported %1$s (%2$s) in %3$ss.</string>
     <string name="aawg_failed">Terra AWG failed.</string>
+    <string name="aawg_log_stage1_failed">Stage 1 failed: %1$s</string>
+    <string name="aawg_log_injector_terminating">Temporary injector server still open after exit; terminating cleanly…</string>
+    <string name="aawg_log_modded_preview_rendered">Rendered post-mod world map preview (%1$s).</string>
 
     <!-- Android Terra AWG screen (AndroidAwgScreen.kt) -->
     <string name="aawg_settings_subtitle">Fast native alternative worldgen with presets &amp; map previews</string>

@@ -262,7 +262,7 @@ class AndroidAwgModInjector(
         val staged = when (stagedRes) {
             is AndroidAwgStageResult.Ready -> stagedRes.staged
             is AndroidAwgStageResult.Failed -> {
-                emitLog("[AWG] Stage 1 failed: ${stagedRes.reason}")
+                emitLog("[AWG] " + AppStrings.get(R.string.aawg_log_stage1_failed, stagedRes.reason))
                 persistAwgLog()
                 return AndroidAwgResult.Failed(stagedRes.reason, stagedRes.exitCode)
             }
@@ -376,7 +376,7 @@ class AndroidAwgModInjector(
                         if (proc.isAlive) {
                             val savingTmp = worldsDir.listFiles()?.any { it.name.endsWith(".tmp", ignoreCase = true) } == true
                             if (!savingTmp) {
-                                emitLog("[AWG Bridge] Temporary injector server still open after exit; terminating cleanly...")
+                                emitLog("[AWG Bridge] " + AppStrings.get(R.string.aawg_log_injector_terminating))
                                 proc.destroy()
                                 if (!proc.waitFor(4, TimeUnit.SECONDS)) proc.destroyForcibly()
                             }
@@ -472,7 +472,7 @@ class AndroidAwgModInjector(
             val moddedPreview = File(staged.stageDir, MODDED_PREVIEW_NAME)
                 .takeIf { it.isFile && it.length() > 0L }
             if (moddedPreview != null) {
-                emitLog("[AWG Bridge] Rendered post-mod world map preview (${AndroidAwgRunner.formatMb(moddedPreview.length())}).")
+                emitLog("[AWG Bridge] " + AppStrings.get(R.string.aawg_log_modded_preview_rendered, AndroidAwgRunner.formatMb(moddedPreview.length())))
             }
             val savedPreview = awgRunner.savePreviewMetadata(server.id, staged, moddedPreviewFile = moddedPreview)
             // Mod world generation ran on top of the Terra AWG base, so this world is no longer vanilla-only.
