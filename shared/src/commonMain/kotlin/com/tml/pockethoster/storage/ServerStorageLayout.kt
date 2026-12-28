@@ -1,5 +1,8 @@
 package com.tml.pockethoster.storage
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
+
 /**
  * The on-disk layout of servers, shared by Android and iOS. Paths are plain strings joined with
  * '/', so both platforms build the same tree from their own root:
@@ -65,14 +68,14 @@ object ServerStorageLayout {
 
     /** The same user-facing filename rules as Android's Files screen, or null when [name] is fine. */
     fun fileNameProblem(name: String): String? = when {
-        name.isBlank() -> "Enter a name"
-        name == "." || name == ".." -> "That name is reserved"
-        name.contains('/') || name.contains('\\') -> "Names cannot contain / or \\"
-        name.any { it.isISOControl() } -> "Names cannot contain control characters"
-        name.any { it in ":*?\"<>|" } -> "Names cannot contain : * ? \" < > |"
-        name.endsWith('.') || name.endsWith(' ') -> "Names cannot end with a dot or space"
-        name.startsWith(' ') -> "Names cannot start with a space"
-        name.encodeToByteArray().size > 255 -> "That name is too long"
+        name.isBlank() -> SharedStrings.get(SharedText.STORAGE_NAME_ENTER)
+        name == "." || name == ".." -> SharedStrings.get(SharedText.STORAGE_NAME_RESERVED)
+        name.contains('/') || name.contains('\\') -> SharedStrings.get(SharedText.STORAGE_NAME_SLASH)
+        name.any { it.isISOControl() } -> SharedStrings.get(SharedText.STORAGE_NAME_CONTROL)
+        name.any { it in ":*?\"<>|" } -> SharedStrings.get(SharedText.STORAGE_NAME_INVALID_CHARS)
+        name.endsWith('.') || name.endsWith(' ') -> SharedStrings.get(SharedText.STORAGE_NAME_TRAILING)
+        name.startsWith(' ') -> SharedStrings.get(SharedText.STORAGE_NAME_LEADING_SPACE)
+        name.encodeToByteArray().size > 255 -> SharedStrings.get(SharedText.STORAGE_NAME_TOO_LONG)
         else -> null
     }
 

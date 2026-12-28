@@ -1,5 +1,7 @@
 package com.tml.pockethoster.awg
 
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 import android.content.Context
 import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.data.WorldSnapshotStore
@@ -63,7 +65,7 @@ class AndroidAwgRunner(private val context: Context) {
         val bin = binaryFile(track)
         if (!bin.isFile) {
             return AndroidAwgResult.Failed(
-                "Native Terra AWG binary (${track.libName}) is not packaged in this APK. Install a CI release APK built with NDK support.",
+                AppStrings.get(R.string.aawg_binary_not_packaged, track.libName),
             )
         }
 
@@ -74,8 +76,8 @@ class AndroidAwgRunner(private val context: Context) {
 
         return try {
             File(stageDir, "terra-awg.ini").writeText(iniText, Charsets.UTF_8)
-            onStatus("Generating ${config.dimensionLabel} world (${track.tag})…")
-            onLogLine("[AWG] Running ${bin.name} (${config.effectiveWidth}x${config.effectiveHeight})…")
+            onStatus(AppStrings.get(R.string.aawg_generating_world, config.dimensionLabel, track.tag))
+            onLogLine(AppStrings.get(R.string.aawg_log_running, bin.name, config.effectiveWidth, config.effectiveHeight))
 
             val proc = ProcessBuilder(bin.absolutePath)
                 .directory(stageDir)
@@ -102,26 +104,26 @@ class AndroidAwgRunner(private val context: Context) {
             if (!finished) {
                 proc.destroyForcibly()
                 activeProcess.compareAndSet(proc, null)
-                return AndroidAwgResult.Failed("Terra AWG timed out after 5 minutes.")
+                return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_timed_out))
             }
             reader.join(3_000)
             activeProcess.compareAndSet(proc, null)
 
             val exitCode = proc.exitValue()
             if (exitCode != 0) {
-                return AndroidAwgResult.Failed("Terra AWG exited with code $exitCode.", exitCode)
+                return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_exited_with_code, exitCode), exitCode)
             }
 
             val generatedWld = stageDir.walkTopDown()
                 .filter { it.isFile && it.extension.equals("wld", ignoreCase = true) }
                 .maxByOrNull { it.lastModified() }
-                ?: return AndroidAwgResult.Failed("Terra AWG finished, but no .wld file was produced.")
+                ?: return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_no_wld))
 
             val generatedPng = stageDir.walkTopDown()
                 .filter { it.isFile && it.extension.equals("png", ignoreCase = true) }
                 .maxByOrNull { it.lastModified() }
 
-            onStatus("Importing ${generatedWld.name} into ${server.name}…")
+            onStatus(AppStrings.get(R.string.awg_importing_world, generatedWld.name, server.name))
             val worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id).apply { mkdirs() }
             val baseName = TerrariaServerConfigGenerator.worldFileName(server)
             val targetWld = File(worldsDir, "$baseName.wld")
@@ -132,9 +134,9 @@ class AndroidAwgRunner(private val context: Context) {
             if (autoBackupExisting && targetWld.isFile && targetWld.length() > 0L) {
                 val store = WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(context.filesDir, server.id))
                 backupCreated = runCatching {
-                    store.takeSnapshot(worldsDir, baseName, reason = "Before Terra AWG") != null
+                    store.takeSnapshot(worldsDir, baseName, reason = AppStrings.get(R.string.aawg_snapshot_reason)) != null
                 }.getOrDefault(false)
-                if (backupCreated) onLogLine("[AWG] Backed up previous world snapshot.")
+                if (backupCreated) onLogLine(AppStrings.get(R.string.aawg_log_backed_up))
             }
 
             val tmpWld = File(worldsDir, "$baseName.wld.awg.tmp")
@@ -162,7 +164,7 @@ class AndroidAwgRunner(private val context: Context) {
             AndroidAwgWorldMarker.record(context, server.id, targetWld)
 
             val elapsed = System.currentTimeMillis() - startMs
-            onLogLine("[AWG] Imported ${targetWld.name} (${formatMb(targetWld.length())}) in ${String.format(Locale.US, "%.1fs", elapsed / 1000.0)}.")
+            onLogLine(AppStrings.get(R.string.aawg_log_imported, targetWld.name, formatMb(targetWld.length()), String.format(Locale.US, "%.1f", elapsed / 1000.0)))
             AndroidAwgResult.Success(
                 worldFile = targetWld,
                 previewPngFile = savedPreview,
@@ -171,7 +173,7 @@ class AndroidAwgRunner(private val context: Context) {
                 backupCreated = backupCreated,
             )
         } catch (t: Throwable) {
-            AndroidAwgResult.Failed(t.message ?: "Terra AWG failed.")
+            AndroidAwgResult.Failed(t.message ?: AppStrings.get(R.string.aawg_failed))
         } finally {
             runCatching { stageDir.deleteRecursively() }
         }

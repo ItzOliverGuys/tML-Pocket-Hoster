@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -159,7 +161,7 @@ class ProotDependencyExecutor(private val context: Context) : DependencyExecutor
     ): DependencyInstallResult {
         val app = context.applicationContext
         val setId = DependencySetId.fromId(job.dependencySet) ?: throw DependencyInstallException("Unknown dependency set ${job.dependencySet}")
-        val set = DependencySets.get(job.component, setId) ?: throw DependencyInstallException("${setId.title} are not defined for ${job.component.displayName}")
+        val set = DependencySets.get(job.component, setId) ?: throw DependencyInstallException(AppStrings.get(R.string.instmgr_are_not_defined_for, setId.title, job.component.displayName))
         val runner = LinuxTools.runner(app, LinuxTools.environment(app, job.component))
         (runner.availability() as? ProotAvailability.Unavailable)?.let { throw DependencyInstallException(it.reason) }
         val logging = object : GuestRunner by runner {

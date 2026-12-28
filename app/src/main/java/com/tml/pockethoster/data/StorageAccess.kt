@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.IOException
 
 /**
@@ -78,16 +80,16 @@ internal object StorageAccess {
         } catch (error: SecurityException) {
             throw error
         } catch (error: IOException) {
-            throw IOException("Could not rename “$oldName”: ${failureMessage(error)}", error)
+            throw IOException(AppStrings.get(R.string.storage_rename_failed_reason, oldName, failureMessage(error)), error)
         } catch (error: Exception) {
-            throw IOException("This storage location cannot rename “$oldName”", error)
+            throw IOException(AppStrings.get(R.string.storage_rename_unsupported, oldName), error)
         }
 
         val renamed = runCatching { readDocument(returnedId ?: documentId) }.getOrNull()
         val inFolder = findInParent(newName)
         if (renamed != null && renamed.name == newName) {
             if (inFolder == null) {
-                throw IOException("“$newName” could not be found in its folder after renaming")
+                throw IOException(AppStrings.get(R.string.storage_rename_not_found_after, newName))
             }
             return renamed
         }
@@ -97,8 +99,8 @@ internal object StorageAccess {
             return inFolder
         }
         if (renamed != null && renamed.name != oldName) {
-            throw IOException("The storage provider named the item “${renamed.name}” instead of “$newName”")
+            throw IOException(AppStrings.get(R.string.storage_rename_wrong_name, renamed.name, newName))
         }
-        throw IOException("The storage provider did not rename “$oldName”. Its name is unchanged.")
+        throw IOException(AppStrings.get(R.string.storage_rename_unchanged, oldName))
     }
 }

@@ -2,6 +2,8 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
@@ -38,14 +40,14 @@ import platform.posix.strerror
 internal object TcpProbe {
     fun connect(ipv4: String, port: Int, timeoutMs: Int): String? = memScoped {
         val fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
-        if (fd < 0) return "Could not open a socket"
+        if (fd < 0) return SharedStrings.get(SharedText.IOSL_PROBE_NO_SOCKET)
         try {
             val addr = alloc<sockaddr_in>()
             addr.sin_len = sizeOf<sockaddr_in>().convert()
             addr.sin_family = AF_INET.convert()
             addr.sin_port = (((port and 0xFF) shl 8) or ((port shr 8) and 0xFF)).convert()
             val octets = ipv4.trim().split('.').map { it.toIntOrNull() ?: -1 }
-            if (octets.size != 4 || octets.any { it !in 0..255 }) return "Bad address $ipv4"
+            if (octets.size != 4 || octets.any { it !in 0..255 }) return SharedStrings.get(SharedText.IOSL_PROBE_BAD_ADDRESS, ipv4)
             // s_addr is in network byte order; Apple CPUs are little-endian.
             addr.sin_addr.s_addr = (octets[0].toUInt() or (octets[1].toUInt() shl 8) or
                 (octets[2].toUInt() shl 16) or (octets[3].toUInt() shl 24)).convert()
@@ -55,13 +57,13 @@ internal object TcpProbe {
             p.fd = fd
             p.events = POLLOUT.convert()
             val ready = poll(p.ptr, 1u, timeoutMs)
-            if (ready == 0) return "No answer from $ipv4:$port within ${timeoutMs / 1000} s"
-            if (ready < 0) return "Could not wait for the connection: ${strerror(errno)?.toKString()}"
+            if (ready == 0) return SharedStrings.get(SharedText.IOSL_PROBE_NO_ANSWER, ipv4, port, timeoutMs / 1000)
+            if (ready < 0) return SharedStrings.get(SharedText.IOSL_PROBE_WAIT_FAILED, strerror(errno)?.toKString())
             val err = alloc<IntVar>()
             val len = alloc<socklen_tVar>()
             len.value = sizeOf<IntVar>().convert()
             getsockopt(fd, SOL_SOCKET, SO_ERROR, err.ptr, len.ptr)
-            if (err.value != 0) "Could not connect to $ipv4:$port: ${strerror(err.value)?.toKString()}" else null
+            if (err.value != 0) SharedStrings.get(SharedText.IOSL_PROBE_CONNECT_FAILED, ipv4, port, strerror(err.value)?.toKString()) else null
         } finally {
             close(fd)
         }

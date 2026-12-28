@@ -382,7 +382,7 @@ private fun ServerHeaderCard(server: ServerConfig, onClick: () -> Unit) {
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 HeaderStat(stringResource(Res.string.ss_stat_version), if (server.software == ServerSoftware.TMODLOADER) stringResource(Res.string.platform_latest_version) else server.version ?: "—", Modifier.weight(1f))
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                HeaderStat("RAM", ramLabel(server), Modifier.weight(1f))
+                HeaderStat(stringResource(Res.string.dashboard_memory), ramLabel(server), Modifier.weight(1f))
                 VerticalDivider(modifier = Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 HeaderStat(stringResource(Res.string.ss_stat_max_players), server.world.maxPlayers.toString(), Modifier.weight(1f))
             }

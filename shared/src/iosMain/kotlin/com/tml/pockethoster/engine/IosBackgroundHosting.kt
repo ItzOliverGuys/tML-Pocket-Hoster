@@ -2,6 +2,8 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -144,7 +146,7 @@ internal object IosBackgroundHosting {
             player = null
             val fresh = makePlayer() ?: return
             player = fresh
-            if (!fresh.play()) line("Background audio did not start; the server may pause when the app is in the background.", true)
+            if (!fresh.play()) line(SharedStrings.get(SharedText.IOSL_AUDIO_NOT_STARTED), true)
         }
     }
 
@@ -171,7 +173,7 @@ internal object IosBackgroundHosting {
         )
         val activeOk = session.setActive(true, error = null)
         if (!categoryOk || !activeOk) {
-            line("Could not start background audio (iOS refused the audio session); the server may pause in the background.", true)
+            line(SharedStrings.get(SharedText.IOSL_AUDIO_REFUSED), true)
         }
         sessionActive = activeOk
         activeOk
@@ -223,13 +225,13 @@ internal object IosBackgroundHosting {
             player = null
             sessionActive = false
             if (isHosting) {
-                line("iOS restarted its audio services; restarting background audio.")
+                line(SharedStrings.get(SharedText.IOSL_AUDIO_RESET))
                 startKeepAlive()
             }
         }
         center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = main) { _: NSNotification? ->
             if (isHosting) {
-                line("Backgrounded: server keeps running (background audio)")
+                line(SharedStrings.get(SharedText.IOSL_BACKGROUNDED))
                 startKeepAlive()
                 postNotification()
                 // A short UIKit grace period on top, in case the audio session was lost.
@@ -241,7 +243,7 @@ internal object IosBackgroundHosting {
         center.addObserverForName(UIApplicationWillEnterForegroundNotification, `object` = null, queue = main) { _: NSNotification? ->
             endTask(graceTask).also { graceTask = UIBackgroundTaskInvalid }
             if (isHosting) {
-                line("Back in foreground")
+                line(SharedStrings.get(SharedText.IOSL_FOREGROUND))
                 setIdleTimerDisabled(true)
                 startKeepAlive()
             }
@@ -254,10 +256,10 @@ internal object IosBackgroundHosting {
         if (!isHosting) return
         if (type == 1uL) {
             sessionActive = false
-            line("Audio interrupted (a call or another app); the server keeps going and background audio restarts when it ends.")
+            line(SharedStrings.get(SharedText.IOSL_AUDIO_INTERRUPTED))
         } else {
             startKeepAlive()
-            line("Audio interruption ended; background audio restarted.")
+            line(SharedStrings.get(SharedText.IOSL_AUDIO_RESUMED))
         }
     }
 
@@ -285,11 +287,11 @@ internal object IosBackgroundHosting {
             val names = active.values.toList()
             val content = UNMutableNotificationContent()
             if (names.isNotEmpty()) {
-                content.setTitle("Server running — ${names.joinToString(", ")}")
-                content.setBody("Pocket Hoster keeps hosting in the background and with the screen locked. Open the app to see the console or stop the server.")
+                content.setTitle(SharedStrings.get(SharedText.IOS_NOTIF_RUNNING_TITLE, names.joinToString(", ")))
+                content.setBody(SharedStrings.get(SharedText.IOS_NOTIF_RUNNING_BODY))
             } else {
-                content.setTitle("Setting up — ${setups.values.joinToString(", ")}")
-                content.setBody("Setup keeps going in the background and with the screen locked. You'll be able to start the server when it's done.")
+                content.setTitle(SharedStrings.get(SharedText.IOS_NOTIF_SETUP_TITLE, setups.values.joinToString(", ")))
+                content.setBody(SharedStrings.get(SharedText.IOS_NOTIF_SETUP_BODY))
             }
             val request = UNNotificationRequest.requestWithIdentifier(NOTIFICATION_ID, content, null)
             UNUserNotificationCenter.currentNotificationCenter().addNotificationRequest(request, withCompletionHandler = null)

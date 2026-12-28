@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.OutputStream
 
 /** How the Files screen orders a folder's items. Folders are always listed before files. */
@@ -106,7 +108,7 @@ class ServerFiles(
         requireModifiable(path)
         val bytes = TextFiles.encode(text, format)
         if (bytes.size > TextFiles.MAX_EDITABLE_BYTES) {
-            throw java.io.IOException("The file is larger than the editor allows")
+            throw java.io.IOException(AppStrings.get(R.string.files_too_large_for_editor))
         }
         return repository.replaceFileContents(resolve(path), bytes)
     }
@@ -118,7 +120,7 @@ class ServerFiles(
             .map { it.copy(path = it.path.drop(base.size)) }
 
     private fun requireItem(path: List<String>) {
-        require(path.isNotEmpty()) { "Select an item inside the server" }
+        require(path.isNotEmpty()) { AppStrings.get(R.string.files_select_item_inside_server) }
     }
 
     private fun requireModifiable(path: List<String>) {

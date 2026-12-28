@@ -1,5 +1,8 @@
 package com.tml.pockethoster.awg
 
+import androidx.annotation.StringRes
+import com.tml.pockethoster.AppStrings
+import com.tml.pockethoster.R
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.WorldDifficulty
@@ -37,11 +40,11 @@ enum class AndroidAwgTrack(
     }
 }
 
-enum class AndroidAwgWorldSize(val label: String, val width: Int, val height: Int) {
-    SMALL("Small (4200 × 1200)", 4200, 1200),
-    MEDIUM("Medium (6400 × 1800)", 6400, 1800),
-    LARGE("Large (8400 × 2400)", 8400, 2400),
-    CUSTOM("Custom (W × H)", 6400, 1800);
+enum class AndroidAwgWorldSize(@param:StringRes val label: Int, val width: Int, val height: Int) {
+    SMALL(R.string.awg_size_small, 4200, 1200),
+    MEDIUM(R.string.awg_size_medium, 6400, 1800),
+    LARGE(R.string.awg_size_large, 8400, 2400),
+    CUSTOM(R.string.awg_size_custom, 6400, 1800);
 
     companion object {
         const val MIN_CUSTOM_WIDTH = 1200
@@ -57,11 +60,11 @@ enum class AndroidAwgWorldSize(val label: String, val width: Int, val height: In
     }
 }
 
-enum class AndroidAwgDifficulty(val label: String, val iniValue: String) {
-    JOURNEY("Journey", "journey"),
-    CLASSIC("Classic", "classic"),
-    EXPERT("Expert", "expert"),
-    MASTER("Master", "master");
+enum class AndroidAwgDifficulty(@param:StringRes val label: Int, val iniValue: String) {
+    JOURNEY(R.string.difficulty_journey, "journey"),
+    CLASSIC(R.string.awg_difficulty_classic, "classic"),
+    EXPERT(R.string.difficulty_expert, "expert"),
+    MASTER(R.string.difficulty_master, "master");
 
     companion object {
         fun fromServerDifficulty(difficulty: WorldDifficulty): AndroidAwgDifficulty =
@@ -74,68 +77,68 @@ enum class AndroidAwgDifficulty(val label: String, val iniValue: String) {
     }
 }
 
-enum class AndroidAwgEvil(val label: String, val iniValue: String) {
-    RANDOM("Random", "RANDOM"),
-    CORRUPTION("Corruption", "corruption"),
-    CRIMSON("Crimson", "crimson"),
+enum class AndroidAwgEvil(@param:StringRes val label: Int, val iniValue: String) {
+    RANDOM(R.string.review_random_seed, "RANDOM"),
+    CORRUPTION(R.string.awg_evil_corruption, "corruption"),
+    CRIMSON(R.string.awg_evil_crimson, "crimson"),
 }
 
-enum class AndroidAwgEquipment(val label: String, val iniValue: String) {
-    NONE("None", "none"),
-    IRON("Iron", "iron"),
-    PLATINUM("Platinum", "platinum"),
-    HELLSTONE("Hellstone", "hellstone"),
-    MYTHRIL("Mythril", "mythril"),
+enum class AndroidAwgEquipment(@param:StringRes val label: Int, val iniValue: String) {
+    NONE(R.string.readiness_none, "none"),
+    IRON(R.string.awg_equipment_iron, "iron"),
+    PLATINUM(R.string.awg_equipment_platinum, "platinum"),
+    HELLSTONE(R.string.awg_equipment_hellstone, "hellstone"),
+    MYTHRIL(R.string.awg_equipment_mythril, "mythril"),
 }
 
-enum class AndroidAwgSpawn(val label: String, val iniValue: String) {
-    NORMAL("Normal", "normal"),
-    SURFACE("Surface", "surface"),
-    ASHEN("Ashen Fields", "ashen"),
-    CLOUD("Sky Cloud", "cloud"),
-    OCEAN("Ocean", "ocean"),
-    CAVERN("Cavern", "cavern"),
-    UNDERWORLD("Underworld", "underworld"),
+enum class AndroidAwgSpawn(@param:StringRes val label: Int, val iniValue: String) {
+    NORMAL(R.string.difficulty_normal, "normal"),
+    SURFACE(R.string.awg_spawn_surface, "surface"),
+    ASHEN(R.string.awg_spawn_ashen, "ashen"),
+    CLOUD(R.string.awg_spawn_cloud, "cloud"),
+    OCEAN(R.string.awg_spawn_ocean, "ocean"),
+    CAVERN(R.string.awg_spawn_cavern, "cavern"),
+    UNDERWORLD(R.string.awg_spawn_underworld, "underworld"),
 }
 
-enum class AndroidAwgBiomeLayout(val label: String, val iniValue: String) {
-    COLUMNS("Columns", "columns"),
-    LAYERS("Layers", "layers"),
-    PATCHES("Patches", "patches"),
+enum class AndroidAwgBiomeLayout(@param:StringRes val label: Int, val iniValue: String) {
+    COLUMNS(R.string.awg_biomes_columns, "columns"),
+    LAYERS(R.string.awg_biomes_layers, "layers"),
+    PATCHES(R.string.awg_biomes_patches, "patches"),
 }
 
-enum class AndroidAwgAetherStyle(val label: String, val iniValue: String) {
-    RANDOM("Random", "RANDOM"),
-    RIFT("Rift", "rift"),
-    CRYSTALLINE("Crystalline", "crystalline"),
-    GROVE("Grove", "grove"),
+enum class AndroidAwgAetherStyle(@param:StringRes val label: Int, val iniValue: String) {
+    RANDOM(R.string.review_random_seed, "RANDOM"),
+    RIFT(R.string.awg_aether_rift, "rift"),
+    CRYSTALLINE(R.string.awg_aether_crystalline, "crystalline"),
+    GROVE(R.string.awg_aether_grove, "grove"),
 }
 
 enum class AndroidAwgPreset(
-    val label: String,
-    val summary: String,
+    @param:StringRes val label: Int,
+    @param:StringRes val summary: Int,
     val v2Highlight: Boolean = false,
 ) {
-    BALANCED("Balanced AWG", "Fresh networked caves, colliding biomes, and reworked structures."),
-    SHATTERED_ISLES("Shattered Isles", "Floating island archipelago with extra sky clouds and asteroids."),
-    SUNKEN_WORLD("Sunken World", "Flooded surface oceans with a starter home at spawn."),
-    HARDMODE_START("Hardmode Start", "Begin in Hardmode with rebalanced chests and Hellstone starter gear."),
-    DOUBLE_TROUBLE("Double Trouble", "Both evil biomes and all ore tiers (Drunk World), with tidy evil boundaries."),
-    PURE_SANCTUARY("Pure Sanctuary", "Non-spreading biomes only with a starter home and generous crystals."),
-    BIOME_PATCHES("Biome Patches", "Organic patch-based biome mosaic instead of vertical columns."),
-    ASCENT_UNDERWORLD("Ascent", "Underworld spawn progression without full Remix rules."),
-    BRIDGES("Bridges", "Shattered floating islands stitched together by short minecart bridge spans."),
-    BURIED("Buried", "Cavern spawn beneath a flooded surface, rich in glowing moss, mushrooms, pots, and rails."),
-    DOWNFALL("Downfall", "Sky-cloud spawn above a shattered, double-evil, meteor-scarred world."),
-    MICROCOSM("Microcosm", "Compact 1270 × 580 mini-world packed with boosted ore, chests, crystals, and trees."),
-    MOUNTAINEER("Mountaineer", "Ocean spawn facing towering jagged peaks across sweeping biome patches.", v2Highlight = true),
-    WEBBED("Webbed", "Dense oversized spider nests and heavy cobwebs throughout the underground.", v2Highlight = true),
-    FROZEN_TUNDRA("Frozen Tundra", "Frozen themed world (v2.2.0 Tundra mode; expanded Snow on v1.6.1).", v2Highlight = true),
-    CHAOS_RANDOMIZER("Chaos Error", "Jagged chasms, Glitched seed, scrambled loot, and teleporter network (v2.2.0).", v2Highlight = true),
+    BALANCED(R.string.awg_preset_balanced, R.string.awg_preset_balanced_summary),
+    SHATTERED_ISLES(R.string.awg_preset_shattered_isles, R.string.awg_preset_shattered_isles_summary),
+    SUNKEN_WORLD(R.string.awg_preset_sunken_world, R.string.awg_preset_sunken_world_summary),
+    HARDMODE_START(R.string.awg_preset_hardmode_start, R.string.awg_preset_hardmode_start_summary),
+    DOUBLE_TROUBLE(R.string.awg_preset_double_trouble, R.string.awg_preset_double_trouble_summary),
+    PURE_SANCTUARY(R.string.awg_preset_pure_sanctuary, R.string.awg_preset_pure_sanctuary_summary),
+    BIOME_PATCHES(R.string.awg_preset_biome_patches, R.string.awg_preset_biome_patches_summary),
+    ASCENT_UNDERWORLD(R.string.awg_preset_ascent_underworld, R.string.awg_preset_ascent_underworld_summary),
+    BRIDGES(R.string.awg_preset_bridges, R.string.awg_preset_bridges_summary),
+    BURIED(R.string.awg_preset_buried, R.string.awg_preset_buried_summary),
+    DOWNFALL(R.string.awg_preset_downfall, R.string.awg_preset_downfall_summary),
+    MICROCOSM(R.string.awg_preset_microcosm, R.string.awg_preset_microcosm_summary),
+    MOUNTAINEER(R.string.awg_preset_mountaineer, R.string.awg_preset_mountaineer_summary, v2Highlight = true),
+    WEBBED(R.string.awg_preset_webbed, R.string.awg_preset_webbed_summary, v2Highlight = true),
+    FROZEN_TUNDRA(R.string.awg_preset_frozen_tundra, R.string.awg_preset_frozen_tundra_summary, v2Highlight = true),
+    CHAOS_RANDOMIZER(R.string.awg_preset_chaos_randomizer, R.string.awg_preset_chaos_randomizer_summary, v2Highlight = true),
 }
 
 data class AndroidAwgConfig(
-    val worldName: String = "Terra AWG World",
+    val worldName: String = AppStrings.get(R.string.aawg_default_world_name),
     val seed: String = "",
     val size: AndroidAwgWorldSize = AndroidAwgWorldSize.MEDIUM,
     val customWidth: Int = 6400,
@@ -220,7 +223,7 @@ data class AndroidAwgConfig(
         }
 
     val dimensionLabel: String
-        get() = if (size == AndroidAwgWorldSize.CUSTOM) "Custom ($effectiveWidth × $effectiveHeight)" else size.label
+        get() = if (size == AndroidAwgWorldSize.CUSTOM) AppStrings.get(R.string.awg_size_custom_dims, effectiveWidth, effectiveHeight) else AppStrings.get(size.label)
 
     fun withPreset(preset: AndroidAwgPreset, track: AndroidAwgTrack): AndroidAwgConfig {
         val clean = AndroidAwgConfig(
@@ -315,7 +318,7 @@ data class AndroidAwgConfig(
     }
 
     fun renderIni(track: AndroidAwgTrack): String = buildString {
-        val safeName = worldName.trim().ifBlank { "Terra AWG World" }.replace("\r", "").replace("\n", "")
+        val safeName = worldName.trim().ifBlank { AppStrings.get(R.string.aawg_default_world_name) }.replace("\r", "").replace("\n", "")
         val safeSeed = seed.trim().ifBlank { "RANDOM" }.replace("\r", "").replace("\n", "")
 
         appendLine("# Generated by tML Pocket Hoster Android AWG (${track.tag})")

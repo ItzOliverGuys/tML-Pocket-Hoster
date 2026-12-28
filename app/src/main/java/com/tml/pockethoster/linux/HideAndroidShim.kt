@@ -1,5 +1,7 @@
 package com.tml.pockethoster.linux
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -44,7 +46,7 @@ object HideAndroidShim {
     fun ensure(targetDir: File, arch: GuestArch = GuestArch.ARM64, openAsset: () -> InputStream?): File {
         val asset = assetPath(arch)
         val bytes = openAsset()?.use { it.readBytes() }
-            ?: throw IOException("This app build has no $asset (it is built by CI). tModLoader cannot start without it.")
+            ?: throw IOException(AppStrings.get(R.string.shim_missing_asset, asset))
         if (!isSharedObjectFor(bytes, arch)) throw IOException("$asset in this build is not a ${arch.archLabel} shared library")
         if (!targetDir.isDirectory && !targetDir.mkdirs()) throw IOException("Could not create ${targetDir.name}")
         val target = File(targetDir, TmlLinuxLaunch.SHIM_FILE)

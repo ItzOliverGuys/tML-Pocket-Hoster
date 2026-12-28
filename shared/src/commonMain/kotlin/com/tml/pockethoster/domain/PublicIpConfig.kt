@@ -1,5 +1,7 @@
 package com.tml.pockethoster.domain
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import kotlin.random.Random
 
 /**
@@ -174,14 +176,14 @@ object UnifiedPort {
 /** Plain-English reasons for Public IP issues, for console lines outside the UI. Pure; unit-tested. */
 object PublicIpIssueText {
     fun describe(issues: List<ValidationIssue>, publicIp: PublicIpConfig, port: Int): String {
-        if (issues.isEmpty()) return "relay port missing"
+        if (issues.isEmpty()) return SharedStrings.get(SharedText.PUBLIC_IP_PORT_MISSING)
         return issues.distinct().joinToString("; ") { issue ->
             when (issue) {
                 ValidationIssue.FRP_REMOTE_PORT_OUT_OF_RANGE, ValidationIssue.PORT_OUT_OF_RANGE ->
-                    "port must be 1–65535"
+                    SharedStrings.get(SharedText.PUBLIC_IP_PORT_RANGE)
                 ValidationIssue.FRP_PORT_OUTSIDE_RELAY_RANGE -> {
                     val range = UnifiedPort.allowedRange(publicIp)
-                    "port $port is outside ${FreeFrpRelay.LABEL}'s open ports ${range.first}–${range.last}"
+                    SharedStrings.get(SharedText.PUBLIC_IP_PORT_OUTSIDE_RELAY, port, FreeFrpRelay.LABEL, "${range.first}–${range.last}")
                 }
                 else -> issue.name
             }

@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import com.tml.pockethoster.data.ModRepository
 import com.tml.pockethoster.data.ServerModMemoryStore
@@ -35,7 +37,7 @@ object WorkshopContentInstaller {
     ): WorkshopInstallOutcome {
         val payload = download.payloadFile
         if (!payload.isFile || payload.length() == 0L) {
-            throw IOException("Downloaded Workshop file is empty or missing")
+            throw IOException(AppStrings.get(R.string.workshop_file_empty))
         }
 
         try {
@@ -49,7 +51,7 @@ object WorkshopContentInstaller {
                 )
                 WorkshopBridgeClient.APP_TERRARIA -> {
                     val targetId = serverId
-                        ?: throw IOException("Create a server first (+) to install Workshop worlds or resource packs")
+                        ?: throw IOException(AppStrings.get(R.string.workshop_create_server_first))
                     ServerRuntimePaths.ensureSubdirectories(filesDir, targetId)
                     installTerrariaPayload(
                         filesDir = filesDir,
@@ -57,7 +59,7 @@ object WorkshopContentInstaller {
                         download = download,
                     )
                 }
-                else -> throw IOException("Unsupported Workshop AppId: ${download.appId}")
+                else -> throw IOException(AppStrings.get(R.string.workshop_unsupported_appid, download.appId))
             }
             runCatching { ServerDocumentsProvider.notifyAll(context) }
             return outcome
@@ -106,12 +108,11 @@ object WorkshopContentInstaller {
                 modRepo.setModEnabled(meta.name, enable = true)
             }
 
-            val kindLabel = if (isPlugin) "plugin" else "mod"
             return WorkshopInstallOutcome(
                 summaryMessage = if (autoEnable && serverId != null && meta.side.isServerRelevant) {
-                    "Installed & enabled $kindLabel ${meta.cleanTitle} v${meta.version}"
+                    AppStrings.get(if (isPlugin) R.string.workshop_installed_enabled_plugin else R.string.workshop_installed_enabled_mod, meta.cleanTitle, meta.version)
                 } else {
-                    "Added $kindLabel ${meta.cleanTitle} v${meta.version} to Shared Library"
+                    AppStrings.get(if (isPlugin) R.string.workshop_added_plugin else R.string.workshop_added_mod, meta.cleanTitle, meta.version)
                 },
                 installedModId = meta.name,
             )
@@ -156,7 +157,7 @@ object WorkshopContentInstaller {
                     copied++
                 }
                 modRepo.memoryStore.recordWorkshopWorldInstalled(download.id)
-                return WorkshopInstallOutcome("Installed $copied Workshop world(s) to Worlds/")
+                return WorkshopInstallOutcome(AppStrings.get(R.string.workshop_installed_worlds, copied))
             }
 
             val safeName = (download.title.ifBlank { "pack" })
@@ -168,7 +169,7 @@ object WorkshopContentInstaller {
             }
             staging.copyRecursively(packTarget, overwrite = true)
             modRepo.memoryStore.recordWorkshopPackInstalled(download.id)
-            return WorkshopInstallOutcome("Installed Resource Pack '${download.title.ifBlank { download.id }}' to ResourcePacks/")
+            return WorkshopInstallOutcome(AppStrings.get(R.string.workshop_installed_pack, download.title.ifBlank { download.id }))
         } finally {
             staging.deleteRecursively()
         }
@@ -181,7 +182,7 @@ object WorkshopContentInstaller {
             .toList()
 
         if (candidates.isEmpty()) {
-            throw IOException("Workshop archive does not contain any readable .tmod file")
+            throw IOException(AppStrings.get(R.string.workshop_no_tmod))
         }
 
         return candidates

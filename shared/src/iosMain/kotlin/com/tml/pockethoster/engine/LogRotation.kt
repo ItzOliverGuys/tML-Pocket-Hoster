@@ -1,5 +1,7 @@
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
@@ -29,6 +31,6 @@ object LogRotation {
         val moved = DarwinFs.move(latestLog, target)
         val names = DarwinFs.list(oldDir).filter { it.endsWith(".log") }.sorted()
         if (names.size > KEEP) names.take(names.size - KEEP).forEach { DarwinFs.remove("$oldDir/$it") }
-        return if (moved) "Previous log kept as logs/$OLD_DIR/${target.substringAfterLast('/')} (newest $KEEP kept)" else null
+        return if (moved) SharedStrings.get(SharedText.IOSL_PREVIOUS_LOG_KEPT, OLD_DIR, target.substringAfterLast('/'), KEEP) else null
     }
 }

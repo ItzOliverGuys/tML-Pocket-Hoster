@@ -197,7 +197,7 @@ fun ModsScreen(
             }
             feedbackBanner = when {
                 failed.isEmpty() -> context.getString(R.string.mods_added_mod_s_to_shared_library, imported.size, imported.take(3).joinToString()) to false
-                imported.isEmpty() -> "Import failed: ${failed.first()}" to true
+                imported.isEmpty() -> context.getString(R.string.mods_import_failed, failed.first()) to true
                 else -> context.getString(R.string.mods_added_mod_s_failed, imported.size, failed.size, failed.first()) to true
             }
             runCatching { ServerDocumentsProvider.notifyAll(context) }

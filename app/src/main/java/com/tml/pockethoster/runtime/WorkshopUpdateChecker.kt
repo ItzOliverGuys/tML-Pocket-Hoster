@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import com.tml.pockethoster.data.InstalledModItem
 import com.tml.pockethoster.data.ModRepository
@@ -52,7 +54,7 @@ object WorkshopUpdateChecker {
                         displayName = mod.displayName,
                         workshopId = wid,
                         installedVersion = installedVer.ifBlank { "?" },
-                        latestVersion = remoteVer.ifBlank { "Updated" },
+                        latestVersion = remoteVer.ifBlank { AppStrings.get(R.string.workshop_sort_updated) },
                         isPlugin = mod.isPlugin,
                     ),
                 )
@@ -87,7 +89,7 @@ object WorkshopUpdateChecker {
         updates.forEachIndexed { idx, candidate ->
             val prefix = "[${idx + 1}/${updates.size}] "
             try {
-                onProgress("${prefix}Downloading ${candidate.displayName}…")
+                onProgress(AppStrings.get(R.string.dws_downloading_label, prefix, candidate.displayName))
                 val dl = WorkshopBridgeClient.download(
                     context = context,
                     appId = WorkshopBridgeClient.APP_TMODLOADER,

@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import android.os.Build
 import android.system.Os
@@ -53,7 +55,7 @@ data class InstallationsSnapshot(
     val distroPackages: Map<ComponentId, DpkgDatabase> = emptyMap(),
     val dependencyRecords: List<DependencyRecord> = emptyList(),
     /** Whether apt can run in a distribution in this build on this device. */
-    val packageInstall: ProotAvailability = ProotAvailability.Unavailable("Not checked yet"),
+    val packageInstall: ProotAvailability = ProotAvailability.Unavailable(AppStrings.get(R.string.check_status_not_checked)),
 )
 
 data class CatalogState(
@@ -155,7 +157,7 @@ object InstallationsController {
                 distroPackages = packages,
                 dependencyRecords = manager.dependencyRecords.loadAll(),
                 packageInstall = appContext?.let { LinuxTools.packageInstallAvailability(it) }
-                    ?: ProotAvailability.Unavailable("Not checked yet"),
+                    ?: ProotAvailability.Unavailable(AppStrings.get(R.string.check_status_not_checked)),
             )
         }.onSuccess { _state.value = it }
     }
@@ -192,7 +194,7 @@ object InstallationsController {
         io.execute {
             val set = DependencySets.get(distro, setId)
             val result = if (set == null) {
-                EnqueueResult.NotInstallable("${setId.title} are not defined for ${distro.displayName}")
+                EnqueueResult.NotInstallable(AppStrings.get(R.string.instmgr_are_not_defined_for, setId.title, distro.displayName))
             } else {
                 val db = DpkgDatabase.read(manager.layout.installDir(distro, ""))
                 val availability = LinuxTools.availability(context, distro)

@@ -1,5 +1,8 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
+
 /** What the Console does with a line typed into its input. */
 sealed class ConsoleCommandAction {
     /** Send the line to the server's stdin unchanged. */
@@ -30,10 +33,10 @@ sealed class ConsoleCommandAction {
 object ConsoleCommands {
     const val APP_PREFIX = "[Pocket Hoster]"
 
-    const val HINT_RESTART_STOPPED = "$APP_PREFIX The server is not running. Type start (or press Start) to start it."
-    const val HINT_NOT_RUNNING = "$APP_PREFIX The server is not running, so commands cannot be sent. Type start to start it."
-    const val HINT_OTHER_RUNNING = "$APP_PREFIX Another server is running. Stop it first; one server runs at a time."
-    const val HINT_BUSY = "$APP_PREFIX The server is changing state. Wait for it to finish, or use Force stop."
+    val HINT_RESTART_STOPPED: String get() = "$APP_PREFIX " + AppStrings.get(R.string.console_hint_restart_stopped)
+    val HINT_NOT_RUNNING: String get() = "$APP_PREFIX " + AppStrings.get(R.string.console_hint_not_running)
+    val HINT_OTHER_RUNNING: String get() = "$APP_PREFIX " + AppStrings.get(R.string.console_hint_other_running)
+    val HINT_BUSY: String get() = "$APP_PREFIX " + AppStrings.get(R.string.console_hint_busy)
 
     fun interpret(
         input: String,

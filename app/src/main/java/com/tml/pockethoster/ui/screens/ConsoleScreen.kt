@@ -321,7 +321,7 @@ fun ConsoleScreen(
                                         .takeSnapshot(
                                             worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id),
                                             worldFileName = TerrariaServerConfigGenerator.worldFileName(server),
-                                            reason = "Console",
+                                            reason = context.getString(R.string.nav_console),
                                         )
                                 }
                             }

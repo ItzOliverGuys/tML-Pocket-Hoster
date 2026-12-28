@@ -1,5 +1,7 @@
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.domain.ServerConfig
 import kotlinx.coroutines.flow.Flow
 
@@ -128,7 +130,7 @@ interface Engine {
     fun stop(): EngineResult
 
     /** Immediately terminates the server process tree where the platform runs a child process. */
-    fun forceStop(): EngineResult = EngineResult.NotAvailable("Force stop is not supported by $displayName.")
+    fun forceStop(): EngineResult = EngineResult.NotAvailable(SharedStrings.get(SharedText.ENGINE_FORCE_STOP_UNSUPPORTED, displayName))
 
     fun sendCommand(command: String): EngineResult
 }

@@ -1,5 +1,8 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
+
 /** One item that a multi-item operation could not complete, with a readable reason. */
 data class BatchFailure(
     val name: String,
@@ -38,8 +41,8 @@ data class ZipResult(
 
 /** A readable reason for [error], used in batch results and snackbars. */
 fun failureMessage(error: Throwable): String = when (error) {
-    is SecurityException -> "storage permission was denied or revoked"
-    else -> error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: "unknown error")
+    is SecurityException -> AppStrings.get(R.string.storage_permission_denied)
+    else -> error.message?.takeIf { it.isNotBlank() } ?: (error::class.simpleName ?: AppStrings.get(R.string.storage_unknown_error))
 }
 
 /**
@@ -50,5 +53,5 @@ fun describeFailures(failed: List<BatchFailure>, limit: Int = 2): String {
     if (failed.isEmpty()) return ""
     val named = failed.take(limit).joinToString(", ") { "${it.name} (${it.message})" }
     val rest = failed.size - limit
-    return if (rest > 0) "$named and $rest more" else named
+    return if (rest > 0) AppStrings.get(R.string.storage_failures_and_more, named, rest) else named
 }

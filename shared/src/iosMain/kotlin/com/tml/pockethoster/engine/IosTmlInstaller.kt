@@ -2,6 +2,8 @@
 
 package com.tml.pockethoster.engine
 
+import com.tml.pockethoster.text.SharedText
+import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.install.ZipCentralEntry
 import com.tml.pockethoster.install.ZipStructure
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -51,7 +53,7 @@ class IosTmlInstaller(private val paths: DarwinPaths) {
         val zip = local ?: download(onProgress)
         try {
             val count = unpack(zip, onProgress)
-            return if (local != null) "Unpacked $count files from the tModLoader.zip you added" else "Downloaded the official tModLoader release from GitHub and unpacked $count files"
+            return if (local != null) SharedStrings.get(SharedText.IOSL_TML_UNPACKED_LOCAL, count) else SharedStrings.get(SharedText.IOSL_TML_UNPACKED_DOWNLOAD, count)
         } finally {
             if (local == null) NSFileManager.defaultManager.removeItemAtPath(zip, null)
         }
@@ -70,15 +72,15 @@ class IosTmlInstaller(private val paths: DarwinPaths) {
             val path = location?.path
             failure = when {
                 error != null -> error.localizedDescription
-                status != 200 -> "GitHub answered HTTP $status"
-                path == null -> "No file was downloaded"
-                !NSFileManager.defaultManager.moveItemAtPath(path, target, null) -> "Could not keep the downloaded file"
+                status != 200 -> SharedStrings.get(SharedText.IOSL_TML_GITHUB_HTTP, status)
+                path == null -> SharedStrings.get(SharedText.IOSL_TML_NO_FILE)
+                !NSFileManager.defaultManager.moveItemAtPath(path, target, null) -> SharedStrings.get(SharedText.IOSL_TML_KEEP_FAILED)
                 else -> null
             }
             dispatch_semaphore_signal(done)
         }.resume()
         dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER)
-        failure?.let { throw InstallException("Downloading tModLoader failed: $it") }
+        failure?.let { throw InstallException(SharedStrings.get(SharedText.IOSL_TML_DOWNLOAD_FAILED, it)) }
         return target
     }
 
@@ -101,7 +103,7 @@ class IosTmlInstaller(private val paths: DarwinPaths) {
             val entries = ZipStructure.parseDirectory(read(location.offset, location.size), location.count)
             // A release zip has tModLoader.dll at its root or inside one folder.
             val dllEntry = entries.firstOrNull { it.name.substringAfterLast('/') == "tModLoader.dll" && it.name.count { c -> c == '/' } <= 1 }
-                ?: throw InstallException("This zip has no tModLoader.dll; use the official tModLoader.zip release")
+                ?: throw InstallException(SharedStrings.get(SharedText.IOSL_TML_NO_DLL))
             val prefix = dllEntry.name.removeSuffix("tModLoader.dll")
             val wanted = entries.filter { e -> !e.name.endsWith("/") && e.name.startsWith(prefix) && keep(e.name.removePrefix(prefix)) }
             val staging = "${paths.serversRoot}/.tModLoader-unpacking"
@@ -121,7 +123,7 @@ class IosTmlInstaller(private val paths: DarwinPaths) {
                 onProgress(InstallProgress(done, total, null))
             }
             NSFileManager.defaultManager.removeItemAtPath(paths.tmlDir, null)
-            if (!NSFileManager.defaultManager.moveItemAtPath(staging, paths.tmlDir, null)) throw InstallException("Could not move tModLoader into place")
+            if (!NSFileManager.defaultManager.moveItemAtPath(staging, paths.tmlDir, null)) throw InstallException(SharedStrings.get(SharedText.IOSL_TML_MOVE_FAILED))
             return written
         } finally {
             fclose(file)

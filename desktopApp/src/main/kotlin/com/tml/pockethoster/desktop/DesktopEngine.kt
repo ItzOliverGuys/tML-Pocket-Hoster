@@ -95,11 +95,11 @@ class DesktopEngine(
             try {
                 val summary = when (request.componentId) {
                     RuntimeComponents.TERRARIA_SERVER -> {
-                        appendLine("[Pocket Hoster] Installing Terraria ${request.version}…", scope = EngineConsoleLine.ALL_SERVERS)
+                        appendLine("[Pocket Hoster] ${resString(Res.string.dengl_installing_terraria, request.version)}", scope = EngineConsoleLine.ALL_SERVERS)
                         installers.installTerraria(request.version, onProgress)
                     }
                     RuntimeComponents.TMODLOADER_SERVER -> {
-                        appendLine("[Pocket Hoster] Installing tModLoader…", scope = EngineConsoleLine.ALL_SERVERS)
+                        appendLine("[Pocket Hoster] ${resString(Res.string.dengl_installing_tml)}", scope = EngineConsoleLine.ALL_SERVERS)
                         installers.installTml(onProgress)
                     }
                     else -> {
@@ -111,7 +111,7 @@ class DesktopEngine(
                 onResult(EngineResult.Accepted(summary))
             } catch (err: Throwable) {
                 val msg = err.message?.takeIf { it.isNotBlank() } ?: err.javaClass.simpleName
-                appendLine("[Pocket Hoster] Install failed: $msg", isError = true, scope = EngineConsoleLine.ALL_SERVERS)
+                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_install_failed, msg)}", isError = true, scope = EngineConsoleLine.ALL_SERVERS)
                 onResult(EngineResult.Failed(msg))
             }
         }, "desktop-install-${request.componentId}").apply {
@@ -157,7 +157,7 @@ class DesktopEngine(
         stopRequested.set(true)
         val cur = _state.value
         _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = resString(Res.string.engine_saving_and_stopping))
-        appendLine("[Pocket Hoster] Sending 'exit' to save and stop the server…", scope = activeServerId)
+        appendLine("[Pocket Hoster] ${resString(Res.string.dengl_sending_exit)}", scope = activeServerId)
 
         val sent = writeStdin(TerrariaConsoleText.EXIT_COMMAND)
         if (!sent) {
@@ -168,7 +168,7 @@ class DesktopEngine(
         val proc = gameProcess
         Thread({
             if (proc != null && !proc.waitFor(30, TimeUnit.SECONDS)) {
-                appendLine("[Pocket Hoster] Server did not exit within 30s; terminating.", isError = true, scope = activeServerId)
+                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_stop_timeout)}", isError = true, scope = activeServerId)
                 killProcessTree(proc)
             }
         }, "desktop-stop-timeout").apply {
@@ -186,7 +186,7 @@ class DesktopEngine(
         stopRequested.set(true)
         val cur = _state.value
         _state.value = cur.copy(runState = EngineRunState.STOPPING, detail = resString(Res.string.engine_force_stopping))
-        appendLine("[Pocket Hoster] Force stop: terminating server process tree immediately.", isError = true, scope = activeServerId)
+        appendLine("[Pocket Hoster] ${resString(Res.string.dengl_force_stop)}", isError = true, scope = activeServerId)
         stopFrpTunnel()
         killProcessTree(gameProcess)
         return EngineResult.Accepted(resString(Res.string.engine_force_stopping))
@@ -272,20 +272,20 @@ class DesktopEngine(
                         failStart(server, resString(Res.string.engine_tml_not_installed))
                         return
                     }
-                    appendLine("[Pocket Hoster] Checking .NET 8 runtime…", scope = scope)
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_checking_dotnet)}", scope = scope)
                     val dotnetBin = installers.ensureDotnet8 { p ->
                         if (p.bytesTotal > 0L) {
                             val pct = ((p.bytesDone * 100L) / p.bytesTotal).toInt().coerceIn(0, 100)
-                            appendLine("[Pocket Hoster] Downloading .NET 8 runtime $pct%", scope = scope)
+                            appendLine("[Pocket Hoster] ${resString(Res.string.dengl_downloading_dotnet, pct)}", scope = scope)
                         }
                     }
                     val systemRamBytes = DesktopLaunchBuilder.detectSystemRamBytes()
                     val gcProfile = if (DesktopLaunchBuilder.isLowRamHost(systemRamBytes)) {
-                        "Workstation GC + ConserveMemory 9 (low-RAM mode)"
+                        resString(Res.string.dengl_gc_low_ram)
                     } else {
-                        "Server GC + DATAS"
+                        resString(Res.string.dengl_gc_server)
                     }
-                    appendLine("[Pocket Hoster] Launching native tModLoader [$gcProfile] (${dotnetBin.absolutePath})…", scope = scope)
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_launching_tml, gcProfile, dotnetBin.absolutePath)}", scope = scope)
                     DesktopLaunchBuilder.buildTmlLaunch(
                         server = server,
                         dotnetBinary = dotnetBin,
@@ -304,7 +304,7 @@ class DesktopEngine(
                         failStart(server, resString(Res.string.engine_terraria_not_installed, ver))
                         return
                     }
-                    appendLine("[Pocket Hoster] Launching native Terraria $ver (${entry.name})…", scope = scope)
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_launching_terraria, ver, entry.name)}", scope = scope)
                     DesktopLaunchBuilder.buildTerrariaLaunch(entry, configFile, paths.os)
                 }
             }
@@ -342,7 +342,7 @@ class DesktopEngine(
                             resString(Res.string.engine_running_port, server.world.port)
                         }
                         _state.value = cur.copy(runState = EngineRunState.RUNNING, detail = detail)
-                        appendLine("[Pocket Hoster] Server ready on port ${server.world.port}.", scope = scope)
+                        appendLine("[Pocket Hoster] ${resString(Res.string.dengl_ready_port, server.world.port)}", scope = scope)
                     }
 
                     if (playerTracker.onLine(cleaned)) {
@@ -366,7 +366,7 @@ class DesktopEngine(
                 },
                 lastExitCode = exitCode,
             )
-            appendLine("[Pocket Hoster] Server process exited with code $exitCode.", isError = !expectedStop, scope = scope)
+            appendLine("[Pocket Hoster] ${resString(Res.string.dengl_process_exited, exitCode)}", isError = !expectedStop, scope = scope)
         } catch (err: Throwable) {
             val msg = err.message?.takeIf { it.isNotBlank() } ?: err.javaClass.simpleName
             failStart(server, msg)
@@ -417,7 +417,7 @@ class DesktopEngine(
                         lowMemoryGuard.evaluate(rss, limitMb, System.currentTimeMillis())
                     ) {
                         appendLine(
-                            "[Pocket Hoster] High RAM usage (${rss / (1024L * 1024L)} MB / $limitMb MB) — sending protective world save.",
+                            "[Pocket Hoster] ${resString(Res.string.dengl_high_ram, rss / (1024L * 1024L), limitMb)}",
                             isError = true,
                             scope = scope,
                         )
@@ -458,12 +458,12 @@ class DesktopEngine(
         Thread({
             try {
                 if (!installers.isFrpcInstalled()) {
-                    appendLine("[frpc] Downloading native frpc for ${paths.os.displayName}…", scope = scope)
+                    appendLine("[frpc] ${resString(Res.string.dengl_downloading_frpc, paths.os.displayName)}", scope = scope)
                 }
                 val frpcBin = installers.ensureFrpc { p ->
                     if (p.bytesTotal > 0L) {
                         val pct = ((p.bytesDone * 100L) / p.bytesTotal).toInt().coerceIn(0, 100)
-                        appendLine("[frpc] Downloading frpc $pct%", scope = scope)
+                        appendLine("[frpc] ${resString(Res.string.dengl_downloading_frpc_pct, pct)}", scope = scope)
                     }
                 }
                 if (!running.get() || stopRequested.get()) return@Thread
@@ -484,7 +484,7 @@ class DesktopEngine(
                 )
 
                 val spec = DesktopLaunchBuilder.buildFrpcLaunch(frpcBin, cfgFile)
-                appendLine("[Pocket Hoster] Public IP tunnel (frpc): connecting to $endpoint…", scope = scope)
+                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_tunnel_connecting, endpoint)}", scope = scope)
                 val proc = ProcessBuilder(spec.command)
                     .directory(spec.workingDir)
                     .redirectErrorStream(true)
@@ -508,7 +508,7 @@ class DesktopEngine(
                                     tunnelDetail = resString(Res.string.engine_public_ip_active, endpoint),
                                     detail = if (cur.runState == EngineRunState.RUNNING) resString(Res.string.engine_running_public_ip, endpoint) else cur.detail,
                                 )
-                                appendLine("[Pocket Hoster] Public IP active! Friends can join via: $endpoint", scope = scope)
+                                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_public_ip_active, endpoint)}", scope = scope)
                             }
                             event.isSessionLost(loggedIn) -> {
                                 _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = frpRelayDroppedDetail())
@@ -520,7 +520,7 @@ class DesktopEngine(
                                 if (event.portInUse && attempt < MAX_FRP_REROLLS && running.get() && !stopRequested.get()) {
                                     val nextPort = PublicIpPorts.pickNonRoundPort(FreeFrpRelay.PORT_RANGE)
                                     appendLine(
-                                        "[Pocket Hoster] Relay port $portOverride is already in use — retrying on ${FreeFrpRelay.HOST}:$nextPort…",
+                                        "[Pocket Hoster] ${resString(Res.string.dengl_relay_port_retry, portOverride, FreeFrpRelay.HOST, nextPort)}",
                                         scope = scope,
                                     )
                                     killProcessTree(proc)
@@ -528,7 +528,7 @@ class DesktopEngine(
                                     break
                                 }
                                 _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = event.detail)
-                                appendLine("[Pocket Hoster] Tunnel error: ${event.detail}", isError = true, scope = scope)
+                                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_tunnel_error, event.detail)}", isError = true, scope = scope)
                             }
                         }
                     }
@@ -536,7 +536,7 @@ class DesktopEngine(
             } catch (err: Throwable) {
                 val msg = err.message ?: err.javaClass.simpleName
                 _state.value = _state.value.copy(tunnelState = "ERROR", tunnelDetail = msg)
-                appendLine("[Pocket Hoster] Public IP tunnel unavailable (LAN still works): $msg", isError = true, scope = scope)
+                appendLine("[Pocket Hoster] ${resString(Res.string.dengl_tunnel_unavailable, msg)}", isError = true, scope = scope)
             }
         }, "desktop-frpc-${server.id.take(8)}").apply {
             isDaemon = true

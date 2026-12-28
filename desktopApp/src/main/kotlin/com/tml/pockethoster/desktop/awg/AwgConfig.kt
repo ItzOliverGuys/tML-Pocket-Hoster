@@ -163,7 +163,7 @@ enum class AwgPreset(
  */
 data class AwgGenerationConfig(
     // [world]
-    val worldName: String = "Terra AWG World",
+    val worldName: String = "",
     val seed: String = "",
     val size: AwgWorldSize = AwgWorldSize.MEDIUM,
     val customWidth: Int = 6400,
@@ -419,8 +419,9 @@ data class AwgGenerationConfig(
     }
 
     /** Renders a valid, LF-normalized `terra-awg.ini` tailored strictly to [track]. */
-    fun renderIni(track: AwgReleaseTrack): String = buildString {
-        val safeName = worldName.trim().ifBlank { "Terra AWG World" }
+    /** [fallbackName] is the in-game name used when [worldName] is blank (the localized default from the UI). */
+    fun renderIni(track: AwgReleaseTrack, fallbackName: String = ""): String = buildString {
+        val safeName = worldName.trim().ifBlank { fallbackName }
             .replace("\r", "")
             .replace("\n", "")
         val safeSeed = seed.trim().ifBlank { "RANDOM" }

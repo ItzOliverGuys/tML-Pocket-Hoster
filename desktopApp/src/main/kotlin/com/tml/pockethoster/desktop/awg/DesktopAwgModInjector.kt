@@ -196,7 +196,7 @@ class DesktopAwgModInjector(
             applySelectedModsToServer(server, cleanSelected, catalog)
             extractBundledBridge(bridgeFile)
             writeEnabledJson(enabledFile, cleanSelected + BRIDGE_MOD_NAME)
-            onLogLine("[AWG Bridge] Enabled ${cleanSelected.size} selected mod(s) + temporary $BRIDGE_MOD_NAME.")
+            onLogLine("[AWG Bridge] ${resString(Res.string.dawgl_bridge_enabled, cleanSelected.size, BRIDGE_MOD_NAME)}")
 
             // Write an isolated headless injection serverconfig.txt using an ephemeral localhost port.
             val injectPort = pickFreePort()
@@ -227,7 +227,7 @@ class DesktopAwgModInjector(
             }
 
             onStatus(resString(Res.string.awg_injecting_mods, cleanSelected.size))
-            onLogLine("[AWG Bridge] Launching headless tModLoader for Mod WorldGen injection (port $injectPort)…")
+            onLogLine("[AWG Bridge] ${resString(Res.string.dawgl_bridge_launching, injectPort)}")
 
             val pb = ProcessBuilder(command)
                 .directory(paths.tmlDir)
@@ -260,7 +260,7 @@ class DesktopAwgModInjector(
                                     serverReady.set(true)
                                     exitSent.set(true)
                                     onStatus(resString(Res.string.awg_worldgen_complete_saving))
-                                    onLogLine("[AWG Bridge] Server started after Mod WorldGen; sending 'exit' to save cleanly…")
+                                    onLogLine("[AWG Bridge] ${resString(Res.string.dawgl_bridge_saving)}")
                                     runCatching {
                                         proc.outputStream.write("exit\n".toByteArray(stdinCharset))
                                         proc.outputStream.flush()
@@ -298,8 +298,7 @@ class DesktopAwgModInjector(
             val totalElapsed = System.currentTimeMillis() - startMs
             val twldNote = if (targetTwld.isFile) " + ${targetTwld.name} (${DesktopAwgService.formatMb(targetTwld.length())})" else ""
             onLogLine(
-                "[AWG Bridge] Done! Wrote ${targetWld.name} (${DesktopAwgService.formatMb(targetWld.length())})$twldNote " +
-                    "in ${String.format(Locale.US, "%.1fs", totalElapsed / 1000.0)}.",
+                resString(Res.string.dawgl_bridge_done, targetWld.name, DesktopAwgService.formatMb(targetWld.length()), twldNote, String.format(Locale.US, "%.1f", totalElapsed / 1000.0)),
             )
 
             AwgRunResult.Success(
@@ -354,7 +353,7 @@ class DesktopAwgModInjector(
             config: AwgGenerationConfig,
             port: Int,
         ): String = buildString {
-            val safeName = config.worldName.trim().ifBlank { "Terra AWG World" }
+            val safeName = config.worldName.trim().ifBlank { resString(Res.string.aawg_default_world_name) }
                 .replace("\r", "")
                 .replace("\n", "")
             appendLine("world=${targetWld.absolutePath}")

@@ -542,7 +542,7 @@ fun DesktopModsTab(
                                 Icon(Icons.Outlined.SystemUpdateAlt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "${availableUpdates.size} update(s): " + availableUpdates.take(3).joinToString { "${it.displayName} (${it.installedVersion} → ${it.latestVersion})" },
+                                    stringResource(Res.string.dmods_updates_available, availableUpdates.size, availableUpdates.take(3).joinToString { "${it.displayName} (${it.installedVersion} → ${it.latestVersion})" }),
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f),
                                 )

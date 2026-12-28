@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -107,7 +109,7 @@ class LegacyStorageMigration(context: Context) {
         val store = SafDocumentStore(resolver, treeUri)
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val serversId = StorageAccess.findLegacyServersFolder(store, rootId, store.displayName(rootId))
-            ?: throw IOException("No “servers” folder from tML Pocket Hoster was found in that folder")
+            ?: throw IOException(AppStrings.get(R.string.saf_no_servers_folder))
         val key = treeUri.toString()
         val report = migrator.migrate(store, serversId, knownServerIds, key)
         remember(key)
@@ -190,35 +192,35 @@ internal class SafDocumentStore(
 
     override fun createDirectory(parentId: String, name: String): SharedDocument {
         if (findChild(parentId, name) != null) throw NameConflictException(name)
-        val created = safCall("Unable to create folder: $name") {
+        val created = safCall(AppStrings.get(R.string.saf_create_folder_failed, name)) {
             DocumentsContract.createDocument(
                 resolver,
                 documentUri(parentId),
                 DocumentsContract.Document.MIME_TYPE_DIR,
                 name,
             )
-        } ?: throw IOException("Unable to create folder: $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_create_folder_failed, name))
         return readDocument(created, name, isDirectoryFallback = true)
     }
 
     override fun createFile(parentId: String, name: String): SharedDocument {
         if (findChild(parentId, name) != null) throw NameConflictException(name)
-        val created = safCall("Unable to create file: $name") {
+        val created = safCall(AppStrings.get(R.string.saf_create_file_failed, name)) {
             DocumentsContract.createDocument(
                 resolver,
                 documentUri(parentId),
                 GENERIC_MIME_TYPE,
                 name,
             )
-        } ?: throw IOException("Unable to create file: $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_create_file_failed, name))
         return readDocument(created, name, isDirectoryFallback = false)
     }
 
     override fun listChildren(parentId: String): List<SharedDocument> {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-        val cursor = safCall("Unable to list folder") {
+        val cursor = safCall(AppStrings.get(R.string.saf_list_folder_failed)) {
             resolver.query(childrenUri, DOCUMENT_PROJECTION, null, null, null)
-        } ?: throw IOException("Unable to list folder")
+        } ?: throw IOException(AppStrings.get(R.string.saf_list_folder_failed))
         cursor.use {
             val result = ArrayList<SharedDocument>(it.count)
             while (it.moveToNext()) {
@@ -229,14 +231,14 @@ internal class SafDocumentStore(
     }
 
     override fun openInputStream(documentId: String): InputStream {
-        return safCall("Unable to read file") { resolver.openInputStream(documentUri(documentId)) }
-            ?: throw IOException("Unable to read file")
+        return safCall(AppStrings.get(R.string.saf_read_file_failed)) { resolver.openInputStream(documentUri(documentId)) }
+            ?: throw IOException(AppStrings.get(R.string.saf_read_file_failed))
     }
 
     override fun openOutputStream(documentId: String): OutputStream {
-        return safCall("Unable to write file") {
+        return safCall(AppStrings.get(R.string.saf_write_file_failed)) {
             resolver.openOutputStream(documentUri(documentId), "wt")
-        } ?: throw IOException("Unable to write file")
+        } ?: throw IOException(AppStrings.get(R.string.saf_write_file_failed))
     }
 
     override fun renameDocument(documentId: String, parentId: String, newName: String): SharedDocument {
@@ -275,7 +277,7 @@ internal class SafDocumentStore(
         } catch (error: SecurityException) {
             throw error
         } catch (error: Exception) {
-            throw IOException("Unable to move item", error)
+            throw IOException(AppStrings.get(R.string.saf_move_failed), error)
         } ?: return null
         return readDocument(moved, displayName(DocumentsContract.getDocumentId(moved)), false)
     }
@@ -322,7 +324,7 @@ internal class SafDocumentStore(
 
     fun displayName(documentId: String): String {
         val uri = documentUri(documentId)
-        val cursor = safCall("Unable to read selected folder") {
+        val cursor = safCall(AppStrings.get(R.string.saf_read_selected_folder_failed)) {
             resolver.query(
                 uri,
                 arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
@@ -330,10 +332,10 @@ internal class SafDocumentStore(
                 null,
                 null,
             )
-        } ?: throw IOException("Unable to read selected folder")
+        } ?: throw IOException(AppStrings.get(R.string.saf_read_selected_folder_failed))
         cursor.use {
-            if (!it.moveToFirst()) throw IOException("Unable to read selected folder")
-            return it.getString(0) ?: throw IOException("Unable to read selected folder")
+            if (!it.moveToFirst()) throw IOException(AppStrings.get(R.string.saf_read_selected_folder_failed))
+            return it.getString(0) ?: throw IOException(AppStrings.get(R.string.saf_read_selected_folder_failed))
         }
     }
 
@@ -404,8 +406,8 @@ class UriImportSource(
     override val isDirectory: Boolean = false
     override fun children(): List<ImportSource> = emptyList()
     override fun openInputStream(): InputStream =
-        safCall("Unable to read $name") { resolver.openInputStream(uri) }
-            ?: throw IOException("Unable to read $name")
+        safCall(AppStrings.get(R.string.saf_read_named_failed, name)) { resolver.openInputStream(uri) }
+            ?: throw IOException(AppStrings.get(R.string.saf_read_named_failed, name))
 }
 
 /** A folder (or a file inside it) picked with the system folder picker (ACTION_OPEN_DOCUMENT_TREE). */
@@ -419,9 +421,9 @@ class TreeImportSource private constructor(
     override fun children(): List<ImportSource> {
         if (!isDirectory) return emptyList()
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
-        val cursor = safCall("Unable to read folder $name") {
+        val cursor = safCall(AppStrings.get(R.string.saf_read_folder_named_failed, name)) {
             resolver.query(childrenUri, DOCUMENT_PROJECTION, null, null, null)
-        } ?: throw IOException("Unable to read folder $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_read_folder_named_failed, name))
         return cursor.use {
             val result = ArrayList<ImportSource>()
             while (it.moveToNext()) {
@@ -439,18 +441,18 @@ class TreeImportSource private constructor(
     }
 
     override fun openInputStream(): InputStream =
-        safCall("Unable to read $name") {
+        safCall(AppStrings.get(R.string.saf_read_named_failed, name)) {
             resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId))
-        } ?: throw IOException("Unable to read $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_read_named_failed, name))
 
     companion object {
         fun fromTree(resolver: ContentResolver, treeUri: Uri): TreeImportSource {
             val rootId = DocumentsContract.getTreeDocumentId(treeUri)
             val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
-            val name = safCall("Unable to read the selected folder") {
+            val name = safCall(AppStrings.get(R.string.saf_read_the_selected_folder_failed)) {
                 resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
                     ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            } ?: throw IOException("Unable to read the selected folder")
+            } ?: throw IOException(AppStrings.get(R.string.saf_read_the_selected_folder_failed))
             return TreeImportSource(resolver, treeUri, rootId, sanitizeImportedName(name), true)
         }
     }
@@ -466,7 +468,7 @@ class TreeExportFolder private constructor(
 
     private fun loadNames(): MutableSet<String> {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
-        val cursor = safCall("Unable to read the export folder") {
+        val cursor = safCall(AppStrings.get(R.string.saf_read_export_folder_failed)) {
             resolver.query(
                 childrenUri,
                 arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
@@ -474,7 +476,7 @@ class TreeExportFolder private constructor(
                 null,
                 null,
             )
-        } ?: throw IOException("Unable to read the export folder")
+        } ?: throw IOException(AppStrings.get(R.string.saf_read_export_folder_failed))
         return cursor.use {
             val result = HashSet<String>()
             while (it.moveToNext()) it.getString(0)?.let { name -> result += name }
@@ -486,31 +488,31 @@ class TreeExportFolder private constructor(
 
     override fun createFolder(name: String): ExportFolder {
         if (exists(name)) throw NameConflictException(name)
-        val created = safCall("Unable to create folder $name") {
+        val created = safCall(AppStrings.get(R.string.saf_create_folder_named_failed, name)) {
             DocumentsContract.createDocument(
                 resolver,
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
                 DocumentsContract.Document.MIME_TYPE_DIR,
                 name,
             )
-        } ?: throw IOException("Unable to create folder $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_create_folder_named_failed, name))
         names += name
         return TreeExportFolder(resolver, treeUri, DocumentsContract.getDocumentId(created))
     }
 
     override fun createFile(name: String): OutputStream {
         if (exists(name)) throw NameConflictException(name)
-        val created = safCall("Unable to create file $name") {
+        val created = safCall(AppStrings.get(R.string.saf_create_file_named_failed, name)) {
             DocumentsContract.createDocument(
                 resolver,
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
                 GENERIC_MIME_TYPE,
                 name,
             )
-        } ?: throw IOException("Unable to create file $name")
+        } ?: throw IOException(AppStrings.get(R.string.saf_create_file_named_failed, name))
         names += name
-        return safCall("Unable to write $name") { resolver.openOutputStream(created, "w") }
-            ?: throw IOException("Unable to write $name")
+        return safCall(AppStrings.get(R.string.saf_write_named_failed, name)) { resolver.openOutputStream(created, "w") }
+            ?: throw IOException(AppStrings.get(R.string.saf_write_named_failed, name))
     }
 
     companion object {

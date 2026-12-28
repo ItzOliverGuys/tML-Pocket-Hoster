@@ -303,7 +303,7 @@
     <string name="files_details_location">Место</string>
     <plurals name="files_item_count">
         <item quantity="one">%1$d файл</item>
-        <item quantity="others">%1$d файлы</item>
+        <item quantity="other">%1$d файлы</item>
     </plurals>
     <string name="settings_title">Настройки</string>
     <string name="settings_subtitle">Рантаймы, внешний вид и комьюнити</string>
@@ -351,23 +351,23 @@
     <string name="files_migration_originals_kept">Оригиналы остались в старой папке; её можно удалить после проверки своих серверов</string>
     <plurals name="files_migration_done">
         <item quantity="one">%1$d файл из старой общей папки теперь хранится в приложении</item>
-        <item quantity="others">%1$d файлы из старой общей папки теперь хранится в приложении</item>
+        <item quantity="other">%1$d файлы из старой общей папки теперь хранится в приложении</item>
     </plurals>
     <plurals name="files_migration_partial">
         <item quantity="one">Подвинут %1$d файл в приложение, но файл %2$d не может быть подвинут: %3$s</item>
-        <item quantity="others">Подвинуто %1$d файлов в приложение, но %2$d файлы не могут быть подвинуты, например %3$s</item>
+        <item quantity="other">Подвинуто %1$d файлов в приложение, но %2$d файлы не могут быть подвинуты, например %3$s</item>
     </plurals>
     <plurals name="files_migration_conflicts">
         <item quantity="one">%1$d файл уже существовал в приложении с другим содержанием и остался нетронутым; старая копия не была подвинута</item>
-        <item quantity="others">%1$d файлы уже существовали в приложении с другим содержанием и остались нетронуты; старые копии не были подвинуты</item>
+        <item quantity="other">%1$d файлы уже существовали в приложении с другим содержанием и остались нетронуты; старые копии не были подвинуты</item>
     </plurals>
     <plurals name="files_migration_skipped">
         <item quantity="one">%1$d папка не принадлежит никакому серверу и осталась нетронутой</item>
-        <item quantity="others">%1$d папки не принадлежат никаким серверам и остались нетронуты</item>
+        <item quantity="other">%1$d папки не принадлежат никаким серверам и остались нетронуты</item>
     </plurals>
     <plurals name="provider_root_summary">
         <item quantity="one">%1$d сервер</item>
-        <item quantity="others">%1$d сервера</item>
+        <item quantity="other">%1$d сервера</item>
     </plurals>
     <string name="runtime_ready_to_start">Готов (Линукс)</string>
     <string name="runtime_ready_copy_on_start">Готов · тмодлоадер скопирован на первом запуске</string>

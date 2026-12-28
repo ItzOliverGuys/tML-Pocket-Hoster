@@ -1,5 +1,7 @@
 package com.tml.pockethoster.data
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -45,7 +47,7 @@ internal class DirectFileDocumentStore(
         val target = File(parent, name)
         requireAllowed(target)
         if (target.exists()) throw NameConflictException(name)
-        if (!target.mkdir()) throw IOException("Unable to create directory: $name")
+        if (!target.mkdir()) throw IOException(AppStrings.get(R.string.dfs_create_dir_failed, name))
         return target.toDocument()
     }
 
@@ -55,13 +57,13 @@ internal class DirectFileDocumentStore(
         val target = File(parent, name)
         requireAllowed(target)
         if (target.exists()) throw NameConflictException(name)
-        if (!target.createNewFile()) throw IOException("Unable to create file: $name")
+        if (!target.createNewFile()) throw IOException(AppStrings.get(R.string.saf_create_file_failed, name))
         return target.toDocument()
     }
 
     override fun listChildren(parentId: String): List<SharedDocument> {
         val parent = resolveDirectory(parentId)
-        val children = parent.listFiles() ?: throw IOException("Unable to list directory")
+        val children = parent.listFiles() ?: throw IOException(AppStrings.get(R.string.dfs_list_dir_failed))
         return children.mapNotNull { child ->
             val canonical = runCatching { child.canonicalFile }.getOrNull() ?: return@mapNotNull null
             if (!canonical.isInsideRoot() || !canonical.exists()) return@mapNotNull null
@@ -71,13 +73,13 @@ internal class DirectFileDocumentStore(
 
     override fun openInputStream(documentId: String): InputStream {
         val file = resolveExisting(documentId)
-        if (!file.isFile) throw IOException("Not a file")
+        if (!file.isFile) throw IOException(AppStrings.get(R.string.ios_not_a_file))
         return FileInputStream(file)
     }
 
     override fun openOutputStream(documentId: String): OutputStream {
         val file = resolveExisting(documentId)
-        if (!file.isFile) throw IOException("Not a file")
+        if (!file.isFile) throw IOException(AppStrings.get(R.string.ios_not_a_file))
         return FileOutputStream(file)
     }
 
@@ -87,11 +89,11 @@ internal class DirectFileDocumentStore(
         val source = resolveExisting(documentId)
         val target = File(parent, newName)
         val canonical = runCatching { target.canonicalFile }.getOrNull()
-            ?: throw IOException("Unable to resolve destination")
-        if (!canonical.isInsideRoot()) throw IOException("Storage path outside managed directory")
+            ?: throw IOException(AppStrings.get(R.string.dfs_resolve_destination_failed))
+        if (!canonical.isInsideRoot()) throw IOException(AppStrings.get(R.string.dfs_outside_managed))
         if (canonical.exists()) throw NameConflictException(newName)
-        if (source == root) throw IOException("Cannot rename the managed directory")
-        if (!source.renameTo(target)) throw IOException("Unable to rename item: $newName")
+        if (source == root) throw IOException(AppStrings.get(R.string.dfs_cannot_rename_root))
+        if (!source.renameTo(target)) throw IOException(AppStrings.get(R.string.dfs_rename_failed, newName))
         return canonical.toDocument()
     }
 
@@ -102,14 +104,14 @@ internal class DirectFileDocumentStore(
     ): SharedDocument? {
         val parent = resolveDirectory(targetParentId)
         val source = resolveExisting(documentId)
-        if (source == root) throw IOException("Cannot move the managed directory")
+        if (source == root) throw IOException(AppStrings.get(R.string.dfs_cannot_move_root))
         val target = File(parent, source.name)
         val canonical = runCatching { target.canonicalFile }.getOrNull()
-            ?: throw IOException("Unable to resolve destination")
-        if (!canonical.isInsideRoot()) throw IOException("Storage path outside managed directory")
+            ?: throw IOException(AppStrings.get(R.string.dfs_resolve_destination_failed))
+        if (!canonical.isInsideRoot()) throw IOException(AppStrings.get(R.string.dfs_outside_managed))
         if (canonical.exists()) throw NameConflictException(source.name)
         if (source.isDirectory && canonical.toPath().startsWith(source.toPath())) {
-            throw InvalidDestinationException("Cannot move a folder into itself")
+            throw InvalidDestinationException(AppStrings.get(R.string.dfs_move_into_itself))
         }
         // A failed rename (e.g. across mount points) lets the caller fall back to copy+delete.
         if (!source.renameTo(canonical)) return null
@@ -121,11 +123,11 @@ internal class DirectFileDocumentStore(
         val parent = resolveDirectory(parentId)
         val replacement = resolveExisting(replacementId)
         val target = resolveExisting(targetId)
-        if (!replacement.isFile || !target.isFile) throw IOException("Not a file")
+        if (!replacement.isFile || !target.isFile) throw IOException(AppStrings.get(R.string.ios_not_a_file))
         if (replacement.parentFile != parent || target.parentFile != parent) {
-            throw IOException("Replacement must be in the same folder")
+            throw IOException(AppStrings.get(R.string.dfs_replacement_same_folder))
         }
-        if (target == root) throw IOException("Cannot replace the managed directory")
+        if (target == root) throw IOException(AppStrings.get(R.string.dfs_cannot_replace_root))
         try {
             Files.move(
                 replacement.toPath(),
@@ -146,26 +148,26 @@ internal class DirectFileDocumentStore(
 
     private fun requireAllowed(target: File) {
         val canonical = runCatching { target.canonicalFile }.getOrNull()
-            ?: throw IOException("Unable to resolve destination")
+            ?: throw IOException(AppStrings.get(R.string.dfs_resolve_destination_failed))
         if (!canonical.isInsideRoot() || canonical == root) {
-            throw IOException("Storage path outside managed directory")
+            throw IOException(AppStrings.get(R.string.dfs_outside_managed))
         }
     }
 
     private fun resolveDirectory(id: String): File {
         val file = resolveExisting(id)
-        if (!file.isDirectory) throw IOException("Directory not found")
+        if (!file.isDirectory) throw IOException(AppStrings.get(R.string.dfs_dir_not_found))
         return file
     }
 
     private fun resolveExisting(id: String): File {
         val file = File(id)
         val canonical = runCatching { file.canonicalFile }.getOrNull()
-            ?: throw IOException("Storage entry not found")
+            ?: throw IOException(AppStrings.get(R.string.dfs_entry_not_found))
         if (!canonical.isInsideRoot()) {
-            throw IOException("Storage path outside managed directory")
+            throw IOException(AppStrings.get(R.string.dfs_outside_managed))
         }
-        if (!canonical.exists()) throw IOException("Storage entry not found")
+        if (!canonical.exists()) throw IOException(AppStrings.get(R.string.dfs_entry_not_found))
         return canonical
     }
 

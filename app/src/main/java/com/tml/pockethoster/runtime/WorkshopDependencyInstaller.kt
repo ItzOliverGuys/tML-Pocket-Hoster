@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import com.tml.pockethoster.data.ModRepository
 import com.tml.pockethoster.data.ServerModMemoryStore
@@ -15,13 +17,12 @@ data class DependencyDownloadSummary(
 
     fun summaryMessage(): String = when {
         installedModIds.isNotEmpty() && failedDependencies.isEmpty() ->
-            "Downloaded ${installedModIds.size} dependency(s): ${installedModIds.joinToString(", ")}"
+            AppStrings.get(R.string.workshop_deps_downloaded, installedModIds.size, installedModIds.joinToString(", "))
         installedModIds.isNotEmpty() ->
-            "Downloaded ${installedModIds.size} (${installedModIds.joinToString(", ")}); " +
-                "failed: ${failedDependencies.entries.joinToString { "${it.key} (${it.value})" }}"
+            AppStrings.get(R.string.workshop_deps_partial, installedModIds.size, installedModIds.joinToString(", "), failedDependencies.entries.joinToString { "${it.key} (${it.value})" })
         failedDependencies.isNotEmpty() ->
-            "Could not download: ${failedDependencies.entries.joinToString { "${it.key} (${it.value})" }}"
-        else -> "All dependencies are already installed."
+            AppStrings.get(R.string.workshop_deps_failed, failedDependencies.entries.joinToString { "${it.key} (${it.value})" })
+        else -> AppStrings.get(R.string.workshop_deps_all_installed)
     }
 }
 
@@ -53,9 +54,9 @@ object WorkshopDependencyInstaller {
         distinctDeps.forEachIndexed { idx, depName ->
             val prefix = if (distinctDeps.size > 1) "[${idx + 1}/${distinctDeps.size}] " else ""
             try {
-                onProgress("${prefix}Looking up $depName on Steam Workshop…")
+                onProgress(AppStrings.get(R.string.workshop_looking_up, prefix, depName))
                 val match = resolveWorkshopMod(context, depName)
-                    ?: throw IllegalStateException("Not found on Steam Workshop")
+                    ?: throw IllegalStateException(AppStrings.get(R.string.dmods_not_found_on_steam_workshop))
 
                 // Download transitive Workshop dependencies first
                 for (childId in match.dependencyIds.distinct()) {
@@ -64,7 +65,7 @@ object WorkshopDependencyInstaller {
                     ) {
                         continue
                     }
-                    onProgress("${prefix}Downloading sub-dependency #$childId…")
+                    onProgress(AppStrings.get(R.string.workshop_downloading_subdep, prefix, childId))
                     val childDl = WorkshopBridgeClient.download(
                         context = context,
                         appId = WorkshopBridgeClient.APP_TMODLOADER,

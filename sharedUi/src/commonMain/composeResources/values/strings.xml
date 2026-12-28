@@ -3059,4 +3059,399 @@
 
     <!-- CloudSyncScreen.kt -->
     <string name="cloud_label_copied">%1$s copied</string>
+
+    <!-- ===================== Text moved out of Kotlin code (was hardcoded) ===================== -->
+
+    <!-- Android Terra AWG screen (AndroidAwgScreen.kt) -->
+    <string name="aawg_running_track">Running Terra AWG %1$s…</string>
+    <string name="aawg_ready">Ready: %1$s (%2$s) in %3$ss%4$s</string>
+    <string name="aawg_title">Terra AWG World Studio</string>
+    <string name="aawg_subtitle">Native Android alternative worldgen</string>
+    <string name="aawg_card_engine_title">Engine Version</string>
+    <string name="aawg_card_engine_subtitle">Match v1.6.1 for 1.4.4.9 / tModLoader, or v2.2.0 for Terraria 1.4.5</string>
+    <string name="aawg_binary_bundled">Native binary bundled (%1$s)</string>
+    <string name="aawg_binary_missing">%1$s is missing in this APK. Install a CI-built release APK to run Terra AWG natively on Android.</string>
+    <string name="aawg_card_target_title">Target Server</string>
+    <string name="aawg_card_target_subtitle">Choose which server receives the generated .wld</string>
+    <string name="aawg_no_servers">Create a server on the Home tab first so Terra AWG has a Worlds folder to import into.</string>
+    <string name="aawg_version_mismatch">Version mismatch: recommended track for %1$s is %2$s.</string>
+    <string name="aawg_server_running">%1$s is currently running. Stop it before replacing its world.</string>
+    <string name="aawg_card_presets_title">Presets</string>
+    <string name="aawg_card_presets_subtitle">16 curated styles including Bridges, Buried, Downfall, Microcosm, Mountaineer &amp; Webbed</string>
+    <string name="aawg_card_world_title">World Setup</string>
+    <string name="aawg_card_world_subtitle">Name, seed, size, difficulty, evil &amp; starter home</string>
+    <string name="aawg_world_name">World Name</string>
+    <string name="aawg_world_size">World Size</string>
+    <string name="aawg_width">Width</string>
+    <string name="aawg_height">Height</string>
+    <string name="aawg_starter_home_subtitle">Build a starter base at spawn</string>
+    <string name="aawg_card_variations_title">Variations &amp; Secret Seeds</string>
+    <string name="aawg_card_variations_subtitle">Mix biome layouts, spawn rules, modifiers &amp; secret seeds</string>
+    <string name="aawg_starter_equipment">Starter Equipment</string>
+    <string name="aawg_modifiers">Modifiers &amp; Secret Seeds</string>
+    <string name="aawg_chip_shattered">Shattered</string>
+    <string name="aawg_chip_sunken">Sunken</string>
+    <string name="aawg_chip_hardmode">Hardmode</string>
+    <string name="aawg_chip_hive_queen">Hive Queen</string>
+    <string name="aawg_chip_glitched">Glitched</string>
+    <string name="aawg_chip_skyblock">Skyblock</string>
+    <string name="aawg_teleporters">Teleporters</string>
+    <string name="aawg_multipliers_title">Multipliers &amp; Raw INI</string>
+    <string name="aawg_multipliers_subtitle">Ore, crystals, chests, traps, surface height &amp; custom keys</string>
+    <string name="aawg_ore">Ore</string>
+    <string name="aawg_traps">Traps (&gt;15 = No Traps)</string>
+    <string name="aawg_surface_hills">Surface Hills</string>
+    <string name="aawg_extra_lines">Extra [variation] key = value lines</string>
+    <string name="aawg_hide_ini_preview">Hide INI Preview</string>
+    <string name="aawg_inspect_ini">Inspect terra-awg.ini</string>
+    <string name="aawg_card_generate_title">Generate &amp; Import</string>
+    <string name="aawg_card_generate_subtitle">Runs Terra AWG natively on your phone and imports directly into SaveData/Worlds/</string>
+    <string name="aawg_auto_backup">Auto-backup existing world</string>
+    <string name="aawg_auto_backup_subtitle">Saves a snapshot ZIP before overwriting</string>
+    <string name="aawg_map_preview_subtitle">Hidden behind spoiler guard until revealed</string>
+    <string name="aawg_generate_world">Generate World</string>
+    <string name="aawg_reroll">Re-Roll</string>
+    <string name="aawg_card_map_title">World Map Preview</string>
+    <string name="aawg_card_map_subtitle">Hidden by default to avoid spoilers</string>
+
+    <!-- Android Terra AWG engine (AndroidAwgConfig.kt, AndroidAwgRunner.kt) -->
+    <string name="aawg_default_world_name">Terra AWG World</string>
+    <string name="aawg_binary_not_packaged">Native Terra AWG binary (%1$s) is not packaged in this APK. Install a CI release APK built with NDK support.</string>
+    <string name="aawg_generating_world">Generating %1$s world (%2$s)…</string>
+    <string name="aawg_log_running">[AWG] Running %1$s (%2$sx%3$s)…</string>
+    <string name="aawg_timed_out">Terra AWG timed out after 5 minutes.</string>
+    <string name="aawg_exited_with_code">Terra AWG exited with code %1$s.</string>
+    <string name="aawg_no_wld">Terra AWG finished, but no .wld file was produced.</string>
+    <string name="aawg_snapshot_reason">Before Terra AWG</string>
+    <string name="aawg_log_backed_up">[AWG] Backed up previous world snapshot.</string>
+    <string name="aawg_log_imported">[AWG] Imported %1$s (%2$s) in %3$ss.</string>
+    <string name="aawg_failed">Terra AWG failed.</string>
+
+    <!-- Android Terra AWG screen (AndroidAwgScreen.kt) -->
+    <string name="aawg_settings_subtitle">Fast native alternative worldgen with presets &amp; map previews</string>
+
+    <!-- Remaining screen text (Android, shared UI, desktop) -->
+    <string name="mods_import_failed">Import failed: %1$s</string>
+    <string name="otab_custom_tml_zip_imported">Custom tModLoader.zip imported! Click Install / Reinstall on tModLoader below to apply it.</string>
+    <string name="wizard_default_world_name">Pocket World</string>
+    <string name="dmods_updates_available">%1$s update(s): %2$s</string>
+    <string name="awg_quick_default_world_name">AWG World</string>
+
+    <!-- Android server console notices (ServerHostService.kt) -->
+    <string name="hostlog_low_memory">Android reported low system memory (level %1$s) — sending protective world save.</string>
+    <string name="hostlog_already_active">A server is already active.</string>
+    <string name="hostlog_stopped_restarting">Server stopped (exit %1$s). Starting it again…</string>
+    <string name="hostlog_session_restarted">Restarted</string>
+    <string name="hostlog_watchdog_restarting">Crash watchdog: server exited with code %1$s. Restarting in 5s (attempt %2$s/%3$s)…</string>
+    <string name="hostlog_session_watchdog_restart">Crash watchdog restart</string>
+    <string name="hostlog_watchdog_paused">Crash watchdog paused (%1$s crashes in 10 min) to avoid a restart loop.</string>
+    <string name="hostlog_fatal_error">Fatal error: %1$s: %2$s</string>
+    <string name="hostlog_copying_tml_start">This server has no tModLoader copy yet. Copying tModLoader %1$s into its folder…</string>
+    <string name="hostlog_copying_tml_progress">Copying tModLoader: %1$s%% (%2$s/%3$s files, %4$s/%5$s MB)</string>
+    <string name="hostlog_copied_files">Copied %1$s files (%2$s MB).</string>
+    <string name="hostlog_using_own_tml">Using this server's own tModLoader %1$s copy.</string>
+    <string name="hostlog_pre_start_snapshot">Pre-start world snapshot saved (%1$s).</string>
+    <string name="hostlog_ram_automatic">automatic</string>
+    <string name="hostlog_ram_set_in_settings">set in Server settings</string>
+    <string name="hostlog_phone_ram">\u0020· phone RAM %1$s</string>
+    <string name="hostlog_ram_allocation_tml">RAM allocation: %1$s (%2$s; GC heap limit %3$s, conserve=%4$s, highMem=75%%, PGO=off, glibcArenas=2)%5$s</string>
+    <string name="hostlog_ram_allocation_mono">RAM allocation: %1$s (%2$s; Mono max-heap-size %3$sm)%4$s</string>
+    <string name="hostlog_world_port">World: %1$s (%2$s, %3$s) on port %4$s</string>
+    <string name="hostlog_world_not_created">\u0020· not created yet, Terraria generates it now (this takes a while)</string>
+    <string name="hostlog_none">none</string>
+    <string name="hostlog_mods_enabled">Mods enabled (%1$s): %2$s</string>
+    <string name="hostlog_config_gc">Config: %1$s · GC heap limit %2$s</string>
+    <string name="hostlog_guest_command">Guest command: %1$s</string>
+    <string name="hostlog_process_exited">Server process exited with code %1$s.</string>
+    <string name="hostlog_terraria_fallback">Terraria %1$s is not installed; using the installed %2$s.</string>
+    <string name="hostlog_copying_terraria">Copying the Terraria %1$s server files into this server's folder…</string>
+    <string name="hostlog_copied_terraria">Copied %1$s files (%2$s MB): %3$s.</string>
+    <string name="hostlog_using_own_terraria">Using this server's own Terraria %1$s files.</string>
+    <string name="hostlog_config">Config: %1$s</string>
+    <string name="hostlog_startup_checks">Startup checks…</string>
+    <string name="hostlog_startup_checks_failed">Startup checks could not run: %1$s</string>
+    <string name="hostlog_startup_checks_result">Startup checks: %1$s</string>
+    <string name="hostlog_shim_preload_failed">Shim preload FAILED: %1$s</string>
+    <string name="hostlog_from_server_log">From tModLoader-Logs/server.log:</string>
+    <string name="hostlog_shim_not_loaded">The hide_android shim did NOT load (see the line above), so MonoMod may treat this as Android.</string>
+    <string name="hostlog_worldgen_restart">First-time world generation complete. Saving and restarting cleanly to free WorldGen RAM…</string>
+    <string name="hostlog_high_ram">High RAM usage (%1$s / %2$s) — sending protective world save.</string>
+    <string name="hostlog_auto_save">Auto-save triggered (every %1$sm).</string>
+    <string name="hostlog_cloud_sync_saving">Cloud Sync: saving world before upload…</string>
+    <string name="hostlog_restarting_exit">Restarting… sending 'exit' so the world is saved first.</string>
+    <string name="hostlog_stopping_exit">Stopping… sending 'exit' so the world is saved first.</string>
+    <string name="hostlog_not_started_cancel">The server process has not started yet; cancelling.</string>
+    <string name="hostlog_could_not_send_exit">Could not send 'exit'; the server will be stopped.</string>
+    <string name="hostlog_stop_timeout">The server did not exit within %1$s s; stopping its processes.</string>
+    <string name="hostlog_force_stop">Force stop: killing the server processes now (no save).</string>
+    <string name="hostlog_no_password_notice">Security notice: Public IP is enabled with no join password. Anyone who finds this port can join — set a unique password in Server settings → Gameplay.</string>
+    <string name="hostlog_tunnel_connecting">Public IP tunnel (frpc): connecting to %1$s:%2$s → %3$s</string>
+    <string name="hostlog_public_ip_active">Public IP active! Players can join via IP: %1$s</string>
+    <string name="hostlog_relay_detail">Relay: %1$s</string>
+    <string name="hostlog_tunnel_error">Tunnel error: %1$s</string>
+    <string name="hostlog_relay_dropped">Relay: the connection to %1$s dropped. Players on the Public IP were cut off; restart the server to reconnect (same Wi-Fi joins still work).</string>
+    <string name="hostlog_ready_lan">Server ready. Players on the same Wi-Fi can join via IP: %1$s</string>
+    <string name="hostlog_ready_public">Server ready. Players can join via Public IP: %1$s (same Wi-Fi: %2$s)</string>
+    <string name="hostlog_join_stall_tip">If a join through the Public IP stalls (for example on "Receiving tile data"), try a join on the same Wi-Fi at %1$s. If that works, the server is fine and the relay path is the problem; the [frpc] and Relay lines here say why.</string>
+    <string name="hostlog_ready_connecting">Server ready. Same Wi-Fi: %1$s. Public IP %2$s works once the tunnel connects.</string>
+    <string name="hostlog_see_frpc_lines">see [frpc] lines above</string>
+    <string name="hostlog_ready_tunnel_failed">Server ready. Same Wi-Fi: %1$s. The Public IP tunnel failed: %2$s</string>
+    <string name="hostlog_ending_leftover">Ending a leftover process from an earlier session (pid %1$s).</string>
+
+    <!-- Android app engine, console and service messages -->
+    <string name="console_hint_restart_stopped">The server is not running. Type start (or press Start) to start it.</string>
+    <string name="console_hint_not_running">The server is not running, so commands cannot be sent. Type start to start it.</string>
+    <string name="console_hint_other_running">Another server is running. Stop it first; one server runs at a time.</string>
+    <string name="console_hint_busy">The server is changing state. Wait for it to finish, or use Force stop.</string>
+    <string name="runtime_process_ended">Server process ended</string>
+    <string name="console_session_live">%1$s · Live</string>
+    <string name="console_session_exit">%1$s · exit %2$s</string>
+    <string name="console_session_previous_log">Previous log</string>
+    <string name="console_session_ended">Ended</string>
+    <string name="fgs_refused">Android refused to start the server service: %1$s</string>
+    <string name="proot_engine_name">Linux engine</string>
+    <string name="proot_engine_catalog_not_loaded">The component catalog is not loaded yet</string>
+    <string name="proot_engine_not_in_catalog">%1$s %2$s is not in the catalog</string>
+    <string name="proot_engine_install_queued">Install queued</string>
+    <string name="proot_engine_already_installing">Already installing</string>
+    <string name="proot_engine_already_installed">Already installed</string>
+
+    <!-- Android Workshop, mods and install messages -->
+    <string name="workshop_needs_linux">Steam Workshop runs in the Linux environment: %1$s</string>
+    <string name="workshop_needs_dotnet">Steam Workshop needs .NET 8 (%1$s). Install the Linux components first.</string>
+    <string name="workshop_bridge_not_bundled_debug">Steam Workshop bridge is not bundled in this debug build.</string>
+    <string name="workshop_bridge_failed_start">Workshop bridge failed to start</string>
+    <string name="workshop_bridge_log_header">\n\nBridge log:\n%1$s</string>
+    <string name="workshop_bridge_timed_out">Timed out starting the Steam Workshop bridge.%1$s</string>
+    <string name="workshop_bridge_closed">Steam Workshop bridge closed the connection unexpectedly</string>
+    <string name="workshop_distro_not_ready">%1$s is not ready: %2$s</string>
+    <string name="workshop_dotnet_missing">.NET 8 (%1$s) is not installed. Install the Linux components to use Steam Workshop.</string>
+    <string name="workshop_dll_not_bundled">PocketHoster.Workshop.dll is not bundled in this build.</string>
+    <string name="workshop_asset_missing">Steam Workshop bridge asset is missing in this APK: %1$s</string>
+    <string name="workshop_file_empty">Downloaded Workshop file is empty or missing</string>
+    <string name="workshop_create_server_first">Create a server first (+) to install Workshop worlds or resource packs</string>
+    <string name="workshop_unsupported_appid">Unsupported Workshop AppId: %1$s</string>
+    <string name="workshop_installed_enabled_mod">Installed &amp; enabled mod %1$s v%2$s</string>
+    <string name="workshop_installed_enabled_plugin">Installed &amp; enabled plugin %1$s v%2$s</string>
+    <string name="workshop_added_mod">Added mod %1$s v%2$s to Shared Library</string>
+    <string name="workshop_added_plugin">Added plugin %1$s v%2$s to Shared Library</string>
+    <string name="workshop_installed_worlds">Installed %1$s Workshop world(s) to Worlds/</string>
+    <string name="workshop_installed_pack">Installed Resource Pack '%1$s' to ResourcePacks/</string>
+    <string name="workshop_no_tmod">Workshop archive does not contain any readable .tmod file</string>
+    <string name="workshop_deps_downloaded">Downloaded %1$s dependency(s): %2$s</string>
+    <string name="workshop_deps_partial">Downloaded %1$s (%2$s); failed: %3$s</string>
+    <string name="workshop_deps_failed">Could not download: %1$s</string>
+    <string name="workshop_deps_all_installed">All dependencies are already installed.</string>
+    <string name="workshop_looking_up">%1$sLooking up %2$s on Steam Workshop…</string>
+    <string name="workshop_downloading_subdep">%1$sDownloading sub-dependency #%2$s…</string>
+    <string name="workshop_collection_enter_id">Enter a valid Steam Workshop Collection ID or link.</string>
+    <string name="workshop_collection_empty">No items found in collection #%1$s. Make sure it is a public Steam Collection.</string>
+    <string name="workshop_collection_no_details">Could not load item details for collection #%1$s.</string>
+    <string name="tmlpkg_connecting">Connecting to GitHub...</string>
+    <string name="tmlpkg_download_failed_http">Download failed with HTTP %1$s</string>
+    <string name="tmlpkg_downloading">Downloading %1$s (%2$s%%)</string>
+    <string name="tmlpkg_extracting">Extracting %1$s...</string>
+    <string name="tmlpkg_installed">Installed %1$s</string>
+    <string name="tmlpkg_no_dll">Archive does not contain tModLoader.dll</string>
+    <string name="tmlpkg_dll_missing_after">tModLoader.dll missing after installation</string>
+    <string name="tmlpkg_install_failed">Failed to install tModLoader archive</string>
+
+    <!-- Android storage and file messages -->
+    <string name="storage_permission_denied">storage permission was denied or revoked</string>
+    <string name="storage_unknown_error">unknown error</string>
+    <string name="storage_failures_and_more">%1$s and %2$s more</string>
+    <string name="storage_rename_failed_reason">Could not rename “%1$s”: %2$s</string>
+    <string name="storage_rename_unsupported">This storage location cannot rename “%1$s”</string>
+    <string name="storage_rename_not_found_after">“%1$s” could not be found in its folder after renaming</string>
+    <string name="storage_rename_wrong_name">The storage provider named the item “%1$s” instead of “%2$s”</string>
+    <string name="storage_rename_unchanged">The storage provider did not rename “%1$s”. Its name is unchanged.</string>
+    <string name="storage_protected_item">%1$s is part of the managed storage structure and cannot be changed</string>
+    <string name="storage_same_name_in_selection">%1$s (another selected item has the same name)</string>
+    <string name="storage_copy_wrong_type">%1$s was copied as the wrong type</string>
+    <string name="storage_copy_incomplete">%1$s is incomplete (%2$s of %3$s bytes)</string>
+    <string name="storage_copy_items_mismatch">%1$s has %2$s of %3$s items</string>
+    <string name="saf_no_servers_folder">No “servers” folder from tML Pocket Hoster was found in that folder</string>
+    <string name="saf_create_folder_failed">Unable to create folder: %1$s</string>
+    <string name="saf_create_file_failed">Unable to create file: %1$s</string>
+    <string name="saf_list_folder_failed">Unable to list folder</string>
+    <string name="saf_read_file_failed">Unable to read file</string>
+    <string name="saf_write_file_failed">Unable to write file</string>
+    <string name="saf_move_failed">Unable to move item</string>
+    <string name="saf_read_selected_folder_failed">Unable to read selected folder</string>
+    <string name="saf_read_named_failed">Unable to read %1$s</string>
+    <string name="saf_read_folder_named_failed">Unable to read folder %1$s</string>
+    <string name="saf_read_the_selected_folder_failed">Unable to read the selected folder</string>
+    <string name="saf_read_export_folder_failed">Unable to read the export folder</string>
+    <string name="saf_create_folder_named_failed">Unable to create folder %1$s</string>
+    <string name="saf_create_file_named_failed">Unable to create file %1$s</string>
+    <string name="saf_write_named_failed">Unable to write %1$s</string>
+    <string name="dfs_create_dir_failed">Unable to create directory: %1$s</string>
+    <string name="dfs_list_dir_failed">Unable to list directory</string>
+    <string name="dfs_resolve_destination_failed">Unable to resolve destination</string>
+    <string name="dfs_outside_managed">Storage path outside managed directory</string>
+    <string name="dfs_cannot_rename_root">Cannot rename the managed directory</string>
+    <string name="dfs_rename_failed">Unable to rename item: %1$s</string>
+    <string name="dfs_cannot_move_root">Cannot move the managed directory</string>
+    <string name="dfs_move_into_itself">Cannot move a folder into itself</string>
+    <string name="dfs_replacement_same_folder">Replacement must be in the same folder</string>
+    <string name="dfs_cannot_replace_root">Cannot replace the managed directory</string>
+    <string name="dfs_dir_not_found">Directory not found</string>
+    <string name="dfs_entry_not_found">Storage entry not found</string>
+    <string name="migrate_link_in_way">a link with that name is in the way</string>
+    <string name="migrate_copy_incomplete">copy is incomplete (%1$s of %2$s bytes)</string>
+    <string name="migrate_copy_mismatch">copy does not match the original</string>
+    <string name="migrate_file_in_way">a file with that name is in the way</string>
+    <string name="migrate_could_not_create_folder">could not create folder</string>
+    <string name="migrate_prepare_failed">Unable to prepare migration</string>
+    <string name="migrate_save_progress_failed">Unable to save migration progress</string>
+    <string name="snapshot_archive_not_found">Snapshot archive not found (%1$s)</string>
+    <string name="snapshot_unsafe_path">Blocked unsafe path in snapshot: %1$s</string>
+    <string name="snapshot_unexpected_file">Unexpected file in world snapshot: %1$s</string>
+    <string name="snapshot_path_escapes">Blocked snapshot path escaping Worlds/: %1$s</string>
+    <string name="snapshot_too_large">World snapshot exceeds restore size limit</string>
+    <string name="snapshot_no_world_files">Snapshot archive contained no world files</string>
+    <string name="files_too_large_for_editor">The file is larger than the editor allows</string>
+
+    <!-- Android relay and install labels -->
+    <string name="frp_proxy_started">Relay: frp proxy %1$s started on %2$s:%3$s -&gt; %4$s:%5$s</string>
+    <string name="frpc_version_newer">frpc %1$s is newer than %2$s's frps %3$s.</string>
+    <string name="frpc_version_older">frpc %1$s is older than %2$s's frps %3$s.</string>
+    <string name="frpc_write_deadline_note">\u0020frpc 0.72+ ends the whole relay session when one upload to the relay stalls for 10 s, which can leave a joining player waiting on tile data.</string>
+    <string name="frpc_install_match_note">\u0020Install frpc %1$s in Settings → Installations for the best match.</string>
+    <string name="relay_probe_invalid">Invalid relay host or port</string>
+    <string name="relay_probe_timeout">Timed out after %1$ss (relay offline or blocked by Wi-Fi/ISP)</string>
+    <string name="relay_probe_dns">DNS lookup failed (unknown host)</string>
+    <string name="relay_probe_refused">Connection refused by relay</string>
+
+    <!-- Desktop console and Terra AWG log lines -->
+    <string name="dengl_installing_terraria">Installing Terraria %1$s…</string>
+    <string name="dengl_installing_tml">Installing tModLoader…</string>
+    <string name="dengl_install_failed">Install failed: %1$s</string>
+    <string name="dengl_sending_exit">Sending 'exit' to save and stop the server…</string>
+    <string name="dengl_stop_timeout">Server did not exit within 30s; terminating.</string>
+    <string name="dengl_force_stop">Force stop: terminating server process tree immediately.</string>
+    <string name="dengl_checking_dotnet">Checking .NET 8 runtime…</string>
+    <string name="dengl_downloading_dotnet">Downloading .NET 8 runtime %1$s%</string>
+    <string name="dengl_launching_tml">Launching native tModLoader [%1$s] (%2$s)…</string>
+    <string name="dengl_launching_terraria">Launching native Terraria %1$s (%2$s)…</string>
+    <string name="dengl_ready_port">Server ready on port %1$s.</string>
+    <string name="dengl_process_exited">Server process exited with code %1$s.</string>
+    <string name="dengl_high_ram">High RAM usage (%1$s MB / %2$s MB) — sending protective world save.</string>
+    <string name="dengl_tunnel_connecting">Public IP tunnel (frpc): connecting to %1$s…</string>
+    <string name="dengl_public_ip_active">Public IP active! Friends can join via: %1$s</string>
+    <string name="dengl_relay_port_retry">Relay port %1$s is already in use — retrying on %2$s:%3$s…</string>
+    <string name="dengl_tunnel_error">Tunnel error: %1$s</string>
+    <string name="dengl_tunnel_unavailable">Public IP tunnel unavailable (LAN still works): %1$s</string>
+    <string name="dengl_downloading_frpc">Downloading native frpc for %1$s…</string>
+    <string name="dengl_downloading_frpc_pct">Downloading frpc %1$s%</string>
+    <string name="dengl_gc_low_ram">Workstation GC + ConserveMemory 9 (low-RAM mode)</string>
+    <string name="dengl_gc_server">Server GC + DATAS</string>
+    <string name="dawgl_downloading_binary">Binary not installed yet — downloading %1$s…</string>
+    <string name="dawgl_installed_binary">Installed %1$s (%2$s).</string>
+    <string name="dawgl_running">Running %1$s (%2$sx%3$s) in %4$s…</string>
+    <string name="dawgl_base_world_built">Base world built: %1$s (%2$s) in %3$s.</string>
+    <string name="dawgl_backed_up">Backed up previous world into snapshots/%1$s/</string>
+    <string name="dawgl_imported">Imported %1$s (%2$s) into %3$s.</string>
+    <string name="dawgl_bridge_enabled">Enabled %1$s selected mod(s) + temporary %2$s.</string>
+    <string name="dawgl_bridge_launching">Launching headless tModLoader for Mod WorldGen injection (port %1$s)…</string>
+    <string name="dawgl_bridge_saving">Server started after Mod WorldGen; sending 'exit' to save cleanly…</string>
+    <string name="dawgl_bridge_done">[AWG Bridge] Done! Wrote %1$s (%2$s)%3$s in %4$ss.</string>
+
+    <!-- iOS engine console, notification and relay messages -->
+    <string name="shared_iosl_tml_install_imported">Installing tModLoader from the tModLoader.zip you added to the app's folder…</string>
+    <string name="shared_iosl_tml_install_downloading">Installing tModLoader: downloading the official release (github.com/tModLoader/tModLoader, tModLoader.zip)…</string>
+    <string name="shared_iosl_tml_installed">%1$s in %2$s. It is in tML Pocket Hoster/tModLoader (Files app).</string>
+    <string name="shared_iosl_tml_install_failed">Installing tModLoader failed: %1$s</string>
+    <string name="shared_iosl_terraria_installing">Installing Terraria %1$s: downloading the dedicated server files from terraria.org…</string>
+    <string name="shared_iosl_terraria_file_checked">Downloaded and checked %1$s (%2$s of %3$s MB compressed)</string>
+    <string name="shared_iosl_terraria_installed">Installed Terraria %1$s in %2$s (%3$s) in %4$s</string>
+    <string name="shared_iosl_terraria_install_failed">Installing Terraria %1$s failed: %2$s</string>
+    <string name="shared_iosl_download_failed">download failed</string>
+    <string name="shared_iosl_server_folder">Server folder: %1$s (Files app: On My iPhone › Pocket Hoster)</string>
+    <string name="shared_iosl_world_exists">World: %1$s (loads the saved world)</string>
+    <string name="shared_iosl_world_new">World: %1$s (not created yet: Terraria generates it first, which takes a while in interpreter mode)</string>
+    <string name="shared_iosl_wrote_config">Wrote serverconfig.txt; console log: %1$s</string>
+    <string name="shared_iosl_background_note">The server keeps running in the background and when the screen locks (background audio; a notification shows while it runs), unless iOS stops the app (low memory, or swiping it away in the app switcher). Auto-lock is off while the app is open.</string>
+    <string name="shared_iosl_output_not_captured">Native runtime output is not captured: %1$s</string>
+    <string name="shared_iosl_mono_already_running">Mono runtime already running in this app session (server start #%1$s, runtime kept alive between runs)</string>
+    <string name="shared_iosl_mono_starting">Starting the embedded Mono runtime (interpreter, AOT-compiled CoreLib)%1$s…</string>
+    <string name="shared_iosl_on_simulator">\u0020on the iOS simulator</string>
+    <string name="shared_iosl_memory_heap">Memory: the .NET heap may use up to %1$s MB (set by the first server started in this app session).</string>
+    <string name="shared_iosl_memory_mismatch">Memory: this server is set to %1$s MB, but the runtime already runs with %2$s MB from the first server of this app session. Close the app fully and reopen it to apply %1$s MB.</string>
+    <string name="shared_iosl_tml_preparing">Preparing tModLoader for iPhone: the first start rewrites tModLoader to run without JIT, which takes a few minutes. Later starts reuse it.</string>
+    <string name="shared_iosl_tml_once_per_session">tModLoader runs once per app session: after it stops, close the app fully (swipe it away) and reopen it to start a tModLoader server again. Mods that need IL edits or native detours are listed below as skipped.</string>
+    <string name="shared_iosl_public_ip_error">Public IP: %1$s Players on the same Wi-Fi can still join.</string>
+    <string name="shared_iosl_launch">Launch: %1$s %2$s</string>
+    <string name="shared_iosl_periodic_backup">[Cloud Sync] Periodic save &amp; cloud backup…</string>
+    <string name="shared_iosl_mono_not_started">The Mono runtime did not start: %1$s</string>
+    <string name="shared_iosl_mono_started">Mono runtime started in %1$s%2$s</string>
+    <string name="shared_iosl_aot_image">\u0020(CoreLib AOT image %1$s)</string>
+    <string name="shared_iosl_relay_stopped">Public IP relay stopped.</string>
+    <string name="shared_iosl_tml_thread_ended">tModLoader's last thread ended (exit code %1$s).</string>
+    <string name="shared_iosl_server_ended">Server ended with exit code %1$s after %2$s%3$s</string>
+    <string name="shared_iosl_ended_tml">. Close the app fully and reopen it to start tModLoader again.</string>
+    <string name="shared_iosl_ended_vanilla">. The app and its runtime keep running; Start runs it again.</string>
+    <string name="shared_iosl_ended_error">. See the lines above for why.</string>
+    <string name="shared_iosl_world_saved">World saved: %1$s (%2$s MB)</string>
+    <string name="shared_iosl_sent_exit">Sent '%1$s': Terraria saves the world, then stops.</string>
+    <string name="shared_iosl_still_stopping">Still stopping after %1$s s: saving a big world is slow in interpreter mode. It keeps saving in the background; wait until it says the server ended.</string>
+    <string name="shared_iosl_tml_quiet_stop">tModLoader saved the world and has been quiet for %1$s s: the server counts as stopped. tModLoader stays loaded until the app restarts; close the app fully and reopen it to start it again.</string>
+    <string name="shared_iosl_server_ready">Server ready. Players on the same Wi-Fi can join this iPhone's IP address.</string>
+    <string name="shared_iosl_audio_not_started">Background audio did not start; the server may pause when the app is in the background.</string>
+    <string name="shared_iosl_audio_refused">Could not start background audio (iOS refused the audio session); the server may pause in the background.</string>
+    <string name="shared_iosl_audio_reset">iOS restarted its audio services; restarting background audio.</string>
+    <string name="shared_iosl_backgrounded">Backgrounded: server keeps running (background audio)</string>
+    <string name="shared_iosl_foreground">Back in foreground</string>
+    <string name="shared_iosl_audio_interrupted">Audio interrupted (a call or another app); the server keeps going and background audio restarts when it ends.</string>
+    <string name="shared_iosl_audio_resumed">Audio interruption ended; background audio restarted.</string>
+    <string name="shared_ios_notif_running_title">Server running — %1$s</string>
+    <string name="shared_ios_notif_running_body">Pocket Hoster keeps hosting in the background and with the screen locked. Open the app to see the console or stop the server.</string>
+    <string name="shared_ios_notif_setup_title">Setting up — %1$s</string>
+    <string name="shared_ios_notif_setup_body">Setup keeps going in the background and with the screen locked. You'll be able to start the server when it's done.</string>
+    <string name="shared_iosl_frp_not_built">The frp tunnel library is not part of this build (CI builds it into the IPA).</string>
+    <string name="shared_iosl_frp_write_failed">Could not write frpc.toml</string>
+    <string name="shared_iosl_frp_not_started">frpc did not start: %1$s</string>
+    <string name="shared_iosl_unknown_error">unknown error</string>
+    <string name="shared_iosl_frp_connecting">Relay: frpc %1$s connecting to %2$s for public port %3$s…</string>
+    <string name="shared_iosl_frp_live">Relay: public address %1$s is live (frp proxy %2$s → 127.0.0.1:%3$s)</string>
+    <string name="shared_iosl_frp_stopped">Relay: frpc stopped: %1$s</string>
+    <string name="shared_iosl_probe_no_socket">Could not open a socket</string>
+    <string name="shared_iosl_probe_bad_address">Bad address %1$s</string>
+    <string name="shared_iosl_probe_no_answer">No answer from %1$s:%2$s within %3$s s</string>
+    <string name="shared_iosl_probe_wait_failed">Could not wait for the connection: %1$s</string>
+    <string name="shared_iosl_probe_connect_failed">Could not connect to %1$s:%2$s: %3$s</string>
+    <string name="shared_iosl_tml_unpacked_local">Unpacked %1$s files from the tModLoader.zip you added</string>
+    <string name="shared_iosl_tml_unpacked_download">Downloaded the official tModLoader release from GitHub and unpacked %1$s files</string>
+    <string name="shared_iosl_tml_github_http">GitHub answered HTTP %1$s</string>
+    <string name="shared_iosl_tml_no_file">No file was downloaded</string>
+    <string name="shared_iosl_tml_keep_failed">Could not keep the downloaded file</string>
+    <string name="shared_iosl_tml_download_failed">Downloading tModLoader failed: %1$s</string>
+    <string name="shared_iosl_tml_no_dll">This zip has no tModLoader.dll; use the official tModLoader.zip release</string>
+    <string name="shared_iosl_tml_move_failed">Could not move tModLoader into place</string>
+    <string name="shared_iosl_previous_log_kept">Previous log kept as logs/%1$s/%2$s (newest %3$s kept)</string>
+    <string name="shared_ioss_profile_folder_failed">Could not create the server's profile folder.</string>
+    <string name="shared_ioss_profile_save_failed">Could not save the server profile.</string>
+    <string name="shared_ioss_profile_readback_failed">The saved server profile did not read back.</string>
+    <string name="shared_ioss_folder_failed">Could not create the server's folder.</string>
+    <string name="shared_ioss_delete_files_failed">Could not delete the server's files.</string>
+    <string name="shared_ioss_delete_profile_failed">Could not delete the server profile.</string>
+
+    <!-- Shared module messages (file names, Public IP, engine) -->
+    <string name="shared_public_ip_port_missing">relay port missing</string>
+    <string name="shared_public_ip_port_range">port must be 1–65535</string>
+    <string name="shared_public_ip_port_outside_relay">port %1$s is outside %2$s's open ports %3$s</string>
+    <string name="shared_engine_force_stop_unsupported">Force stop is not supported by %1$s.</string>
+
+    <!-- Android storage and file messages -->
+    <string name="files_select_item_inside_server">Select an item inside the server</string>
+
+    <!-- Android Workshop, mods and install messages -->
+    <string name="workshop_collection_invalid_id">Invalid Steam Workshop Collection ID</string>
+    <string name="compat_status_verified">Verified</string>
+    <string name="compat_status_supported">Supported</string>
+    <string name="shim_missing_asset">This app build has no %1$s (it is built by CI). tModLoader cannot start without it.</string>
+
+    <!-- iOS engine console, notification and relay messages -->
+    <string name="shared_iosl_mono_did_not_start">The Mono runtime did not start</string>
+
 </resources>

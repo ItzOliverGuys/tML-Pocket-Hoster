@@ -1,5 +1,7 @@
 package com.tml.pockethoster.runtime
 
+import com.tml.pockethoster.R
+import com.tml.pockethoster.AppStrings
 import android.content.Context
 import java.io.BufferedInputStream
 import java.io.File
@@ -158,10 +160,10 @@ class TmlPackageManager(private val context: Context) {
         }
 
         try {
-            onProgress(0.02f, "Connecting to GitHub...")
+            onProgress(0.02f, AppStrings.get(R.string.tmlpkg_connecting))
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw IOException("Download failed with HTTP $code")
+                throw IOException(AppStrings.get(R.string.tmlpkg_download_failed_http, code))
             }
             val total = conn.contentLengthLong.takeIf { it > 0L } ?: release.sizeBytes
             var downloaded = 0L
@@ -176,17 +178,17 @@ class TmlPackageManager(private val context: Context) {
                         downloaded += read
                         if (total > 0L) {
                             val ratio = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            onProgress(ratio * 0.75f, "Downloading ${release.tagName} (${(ratio * 100).toInt()}%)")
+                            onProgress(ratio * 0.75f, AppStrings.get(R.string.tmlpkg_downloading, release.tagName, (ratio * 100).toInt()))
                         }
                     }
                 }
             }
 
-            onProgress(0.80f, "Extracting ${release.tagName}...")
+            onProgress(0.80f, AppStrings.get(R.string.tmlpkg_extracting, release.tagName))
             return tempZip.inputStream().use { stream ->
                 installTmlFromZipStream(release.tagName, stream)
             }.also {
-                onProgress(1f, "Installed ${it.versionTag}")
+                onProgress(1f, AppStrings.get(R.string.tmlpkg_installed, it.versionTag))
             }
         } finally {
             conn.disconnect()
@@ -214,7 +216,7 @@ class TmlPackageManager(private val context: Context) {
                     .maxDepth(3)
                     .firstOrNull { it.isFile && it.name == "tModLoader.dll" }
                     ?.parentFile
-                    ?: throw IOException("Archive does not contain tModLoader.dll")
+                    ?: throw IOException(AppStrings.get(R.string.tmlpkg_no_dll))
             }
 
             finalDir.deleteRecursively()
@@ -230,7 +232,7 @@ class TmlPackageManager(private val context: Context) {
 
             val entryDll = File(finalDir, "tModLoader.dll")
             if (!entryDll.isFile) {
-                throw IOException("tModLoader.dll missing after installation")
+                throw IOException(AppStrings.get(R.string.tmlpkg_dll_missing_after))
             }
 
             val props = Properties().apply {
@@ -242,7 +244,7 @@ class TmlPackageManager(private val context: Context) {
             return InstalledTmlVersion(cleanTag, finalDir, entryDll, fromInstallationsManager = false)
         } catch (error: Exception) {
             stagingDir.deleteRecursively()
-            throw if (error is IOException) error else IOException("Failed to install tModLoader archive", error)
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.tmlpkg_install_failed), error)
         }
     }
 
