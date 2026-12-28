@@ -86,7 +86,11 @@ No root, nothing to set up by hand, Steam Workshop mods built in.</p>
 
 ## 🚀 Getting started
 
-> **Releases coming soon.** Until then you can [build the app yourself](#-building-from-source).
+<p align="center">
+  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/latest"><img alt="Download latest release" src="https://img.shields.io/github/v/release/ItzOliverGuys/tML-Pocket-Hoster?label=Download&style=for-the-badge&color=84cc16"></a>
+</p>
+
+**[⬇️ Download the latest release](https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/latest)**: Android APK (ARM64 / ARMv7), Windows `.exe`, Linux `.deb` and the unsigned iOS `.ipa`. You can also [build the app yourself](#-building-from-source).
 
 <details>
 <summary><b>🤖 Android</b></summary>
