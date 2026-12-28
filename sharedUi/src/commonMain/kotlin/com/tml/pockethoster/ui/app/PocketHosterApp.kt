@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.domain.DependencyReport
 import com.tml.pockethoster.domain.ServerConfig
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.engine.AppErrors
 import com.tml.pockethoster.engine.Engine
@@ -942,7 +943,19 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
         return true
     }
 
-    fun isInstalled(version: String?): Boolean {
+    /**
+     * [server] with its chosen world file checked against the world folder: a choice whose file is
+     * gone is cleared and saved, so the server loads the world named after its world name.
+     */
+    fun validWorldSelection(server: ServerConfig): ServerConfig {
+        if (server.world.selectedWorldFile == null) return server
+        val names = platform.listWorldFiles(server).map { it.baseName }
+        val checked = WorldFileChoice.validated(server, names)
+        if (checked != server) updateServer(checked)
+        return checked
+    }
+
+        fun isInstalled(version: String?): Boolean {
         @Suppress("UNUSED_VARIABLE")
         val revision = installRevision
         return version != null && engine.isRuntimeInstalled(request(version))
@@ -975,7 +988,8 @@ internal class AppState(val engine: Engine, val platform: AppPlatform) {
         install(version)
     }
 
-    fun start(server: ServerConfig, skipDependencyCheck: Boolean = false) {
+    fun start(requested: ServerConfig, skipDependencyCheck: Boolean = false) {
+        val server = validWorldSelection(requested)
         if (createdNotice?.first == server.id) createdNotice = null
         if (!skipDependencyCheck && server.software == ServerSoftware.TMODLOADER) {
             val report = platform.checkModDependencies(server)

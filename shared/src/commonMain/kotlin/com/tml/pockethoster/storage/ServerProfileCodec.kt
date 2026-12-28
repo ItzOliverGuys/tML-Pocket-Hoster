@@ -10,6 +10,7 @@ import com.tml.pockethoster.domain.ServerConfigValidator
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.UnifiedPort
 import com.tml.pockethoster.domain.WorldDifficulty
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.domain.WorldSettings
 import com.tml.pockethoster.domain.WorldSize
 import kotlin.random.Random
@@ -35,6 +36,8 @@ object ServerProfileCodec {
     const val KEY_SEED = "seed"
     const val KEY_MAX_PLAYERS = "maxPlayers"
     const val KEY_PORT = "port"
+    /** The world file chosen to load (file name without ".wld"); written only when one is chosen. */
+    const val KEY_SELECTED_WORLD = "selectedWorldFile"
     const val KEY_LINUX_ENVIRONMENT = "linuxEnvironment"
     const val KEY_DOTNET_RUNTIME = "dotnetRuntime"
     const val KEY_MEMORY_LIMIT_MB = "memoryLimitMb"
@@ -69,6 +72,7 @@ object ServerProfileCodec {
         map[KEY_SEED] = server.world.seed
         map[KEY_MAX_PLAYERS] = server.world.maxPlayers.toString()
         map[KEY_PORT] = server.world.port.toString()
+        server.world.selectedWorldFile?.takeIf { WorldFileChoice.isValidBaseName(it) }?.let { map[KEY_SELECTED_WORLD] = it }
         server.linuxEnvironment?.let { map[KEY_LINUX_ENVIRONMENT] = it.storageKey }
         server.dotnetRuntime?.let { map[KEY_DOTNET_RUNTIME] = it }
         server.memoryLimitMb?.let { map[KEY_MEMORY_LIMIT_MB] = it.toString() }
@@ -134,7 +138,10 @@ object ServerProfileCodec {
             name = name,
             software = software,
             version = version,
-            world = WorldSettings(worldName, worldSize, difficulty, seed, maxPlayers, unifiedPort),
+            world = WorldSettings(
+                worldName, worldSize, difficulty, seed, maxPlayers, unifiedPort,
+                selectedWorldFile = readSelectedWorld(p),
+            ),
             createdAt = createdAt,
             linuxEnvironment = LinuxEnvironment.fromStorageKey(p[KEY_LINUX_ENVIRONMENT]),
             dotnetRuntime = p[KEY_DOTNET_RUNTIME]?.trim()?.takeIf { it.isNotEmpty() },
@@ -146,6 +153,10 @@ object ServerProfileCodec {
             customConfig = readCustomConfig(p),
         )
     }
+
+    /** The chosen world file, or null when none is saved or the saved value cannot name a file. */
+    fun readSelectedWorld(p: Map<String, String>): String? =
+        p[KEY_SELECTED_WORLD]?.takeIf { WorldFileChoice.isValidBaseName(it) }
 
     /** The `cfg.*` entries, kept only for catalog parameters with valid values. */
     fun readCustomConfig(p: Map<String, String>): Map<String, String> =

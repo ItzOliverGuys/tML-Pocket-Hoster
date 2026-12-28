@@ -1,5 +1,12 @@
 package com.tml.pockethoster.ui.screens
 
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.compose.material3.RadioButton
+import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
+import com.tml.pockethoster.domain.WorldFileInfo
+import java.io.File
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -590,7 +597,7 @@ private fun SettingsOverview(
 private fun rowSummary(row: SettingsRow, server: ServerConfig, phoneFree: Long?, modCounts: Pair<Int, Int>): String =
     when (row) {
         SettingsRow.GAMEPLAY -> stringResource(server.world.difficulty.labelRes())
-        SettingsRow.WORLD -> stringResource(
+        SettingsRow.WORLD -> server.world.selectedWorldFile?.let { stringResource(R.string.world_pick_summary, it) } ?: stringResource(
             R.string.ss_world_summary,
             stringResource(server.world.worldSize.labelRes()),
             if (server.world.seed.isBlank()) {
@@ -963,7 +970,7 @@ private fun WorldSnapshotsSection(server: ServerConfig) {
         WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(context.filesDir, server.id))
     }
     val worldsDir = remember(server.id) { ServerRuntimePaths.worldsDir(context.filesDir, server.id) }
-    val worldFileName = remember(server.world.worldName) { TerrariaServerConfigGenerator.worldFileName(server) }
+    val worldFileName = remember(server.world.worldName, server.world.selectedWorldFile) { TerrariaServerConfigGenerator.worldFileName(server) }
 
     var snapshots by remember(server.id) { mutableStateOf<List<WorldSnapshotMeta>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -1158,6 +1165,12 @@ private fun WorldPage(
     modifier: Modifier = Modifier,
 ) {
     val saver = rememberPageSaver(onSaved)
+    val context = LocalContext.current
+    val worldFiles = remember(server.id) { listWorldFiles(ServerRuntimePaths.worldsDir(context.filesDir, server.id)) }
+    val savedChoice = server.world.selectedWorldFile
+    val savedChoiceExists = savedChoice == null || worldFiles.any { it.baseName == savedChoice }
+    val initialChoice = savedChoice?.takeIf { savedChoiceExists }
+    var selectedWorld by rememberSaveable(server.id) { mutableStateOf(initialChoice) }
     var worldName by rememberSaveable(server.id) { mutableStateOf(server.world.worldName) }
     var worldSize by rememberSaveable(server.id) { mutableStateOf(server.world.worldSize) }
     var seed by rememberSaveable(server.id) { mutableStateOf(server.world.seed) }
@@ -1168,7 +1181,8 @@ private fun WorldPage(
         title = stringResource(R.string.dashboard_world),
         onBack = onBack,
         saving = saver.saving,
-        dirty = worldName != server.world.worldName || worldSize != server.world.worldSize || seed != server.world.seed,
+        dirty = worldName != server.world.worldName || worldSize != server.world.worldSize || seed != server.world.seed ||
+            selectedWorld != savedChoice,
         saveFailed = saver.failed,
         onSave = {
             if (worldNameIssue != null || seedIssue != null) {
@@ -1179,6 +1193,7 @@ private fun WorldPage(
                         server.id,
                         server.toDraft(worldName = worldName, worldSize = worldSize, seed = seed),
                     )
+                    repository.setSelectedWorld(server.id, selectedWorld)
                 }
             }
         },
@@ -1230,7 +1245,137 @@ private fun WorldPage(
             },
             modifier = Modifier.fillMaxWidth(),
         )
+        if (WorldFileChoice.shouldOfferChoice(worldFiles)) {
+            WorldFilePicker(
+                worlds = WorldFileChoice.selectable(worldFiles),
+                defaultBaseName = TerrariaServerConfigText.defaultWorldFileName(
+                    server.copy(world = server.world.copy(worldName = worldName.trim())),
+                ),
+                selected = selectedWorld,
+                missingChoice = savedChoice?.takeIf { !savedChoiceExists },
+                enabled = !saver.saving,
+                onSelected = { selectedWorld = it },
+            )
+        }
         NextStartHint()
+    }
+}
+
+/** The `.wld` files in [worldsDir] that can be chosen to load, with size and date. */
+private fun listWorldFiles(worldsDir: File): List<WorldFileInfo> =
+    WorldFileChoice.selectable(
+        worldsDir.listFiles().orEmpty()
+            .filter { it.isFile && WorldFileChoice.isSelectableFileName(it.name) }
+            .map {
+                WorldFileInfo(
+                    baseName = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION),
+                    sizeBytes = it.length(),
+                    lastModifiedMs = it.lastModified(),
+                )
+            },
+    )
+
+/**
+ * "World to load": shown when the world folder holds two or more `.wld` files. The first option
+ * keeps the world named after the world name (as before); each other option is one world file.
+ */
+@Composable
+private fun WorldFilePicker(
+    worlds: List<WorldFileInfo>,
+    defaultBaseName: String,
+    selected: String?,
+    missingChoice: String?,
+    enabled: Boolean,
+    onSelected: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Text(
+        text = stringResource(R.string.world_pick_title),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Text(
+        text = stringResource(R.string.world_pick_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (missingChoice != null) {
+        Text(
+            text = stringResource(R.string.world_pick_missing, missingChoice, defaultBaseName),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        WorldFileOption(
+            title = stringResource(R.string.world_pick_default, defaultBaseName),
+            details = null,
+            selected = selected == null,
+            enabled = enabled,
+            onClick = { onSelected(null) },
+        )
+        worlds.forEach { world ->
+            val size = Formatter.formatShortFileSize(context, world.sizeBytes)
+            val changed = DateUtils.getRelativeTimeSpanString(
+                world.lastModifiedMs,
+                System.currentTimeMillis(),
+                DateUtils.MINUTE_IN_MILLIS,
+            ).toString()
+            WorldFileOption(
+                title = world.fileName,
+                details = stringResource(R.string.world_pick_details, size, changed),
+                selected = selected == world.baseName,
+                enabled = enabled,
+                onClick = { onSelected(world.baseName) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorldFileOption(
+    title: String,
+    details: String?,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(UiTokens.InnerRadius),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (details != null) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

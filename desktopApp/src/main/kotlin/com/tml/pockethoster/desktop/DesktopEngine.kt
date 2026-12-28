@@ -12,6 +12,7 @@ import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaConsoleText
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.engine.ConsoleLog
 import com.tml.pockethoster.engine.Engine
 import com.tml.pockethoster.engine.EngineAvailability
@@ -256,11 +257,13 @@ class DesktopEngine(
                 }
             }
 
-            val worldFileName = TerrariaServerConfigText.worldFileName(server)
+            // A chosen world file that is gone falls back to the world named after the world name.
+            val launchServer = WorldFileChoice.validatedAgainstFiles(server, worldsDir.list()?.toList().orEmpty())
+            val worldFileName = TerrariaServerConfigText.worldFileName(launchServer)
             val worldFile = File(worldsDir, "$worldFileName.wld")
             val configFile = paths.serverConfigFile(server.id)
             val configText = TerrariaServerConfigText.build(
-                server = server,
+                server = launchServer,
                 worldFilePath = worldFile.absolutePath,
                 worldsDirPath = worldsDir.absolutePath,
                 modsDirPath = modsDir.absolutePath,

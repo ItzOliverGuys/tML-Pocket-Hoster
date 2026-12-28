@@ -15,9 +15,11 @@ import com.tml.pockethoster.domain.ServerConfigValidator
 import com.tml.pockethoster.domain.ServerDraft
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.WorldDifficulty
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.domain.WorldSettings
 import com.tml.pockethoster.domain.WorldSize
 import com.tml.pockethoster.linux.MemoryAllocation
+import com.tml.pockethoster.storage.ServerProfileCodec
 import com.tml.pockethoster.storage.ServerStorageLayout
 import java.io.File
 import java.io.FileInputStream
@@ -168,6 +170,8 @@ class ServerRepository(
                 seed = draft.seed.trim(),
                 maxPlayers = draft.maxPlayers,
                 port = draft.port,
+                // Editing the world's name, size or seed keeps the world file chosen to load.
+                selectedWorldFile = existing.world.selectedWorldFile,
             ),
             createdAt = existing.createdAt,
             // Editing never changes the environment; an older profile without one keeps none.
@@ -294,6 +298,39 @@ class ServerRepository(
     }
 
     /**
+     * Sets the world file the server loads ([baseName] is its file name without ".wld"), or back
+     * to the world named after the world name with null. Only this setting changes.
+     */
+    fun setSelectedWorld(id: String, baseName: String?): ServerConfig {
+        require(baseName == null || WorldFileChoice.isValidBaseName(baseName)) { AppStrings.get(R.string.repo_invalid_world_file) }
+        migrateProfilesOutOfServerFolders()
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
+        val existing = runCatching { readConfig(profileDir) }.getOrNull()
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
+        val updated = WorldFileChoice.select(existing, baseName)
+        if (updated == existing) return existing
+        try {
+            writeConfig(profileDir, updated)
+        } catch (error: Exception) {
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
+        }
+        return updated
+    }
+
+    /**
+     * [server] with its chosen world checked against the `.wld` files in [worldsDir]: when the
+     * chosen file is gone the choice is cleared (and saved), so the server loads the world named
+     * after its world name, as before.
+     */
+    fun validateWorldSelection(server: ServerConfig, worldsDir: File): ServerConfig {
+        if (server.world.selectedWorldFile == null) return server
+        val names = worldsDir.listFiles()?.filter { it.isFile }?.map { it.name }.orEmpty()
+        val checked = WorldFileChoice.validatedAgainstFiles(server, names)
+        if (checked == server) return server
+        return runCatching { setSelectedWorld(server.id, null) }.getOrDefault(checked)
+    }
+
+    /**
      * Saves the Server config editor's values: `secure` sets the Anti-cheat switch, every other
      * catalog parameter goes to customConfig (invalid or unknown entries are dropped).
      */
@@ -395,6 +432,9 @@ class ServerRepository(
             setProperty(KEY_SEED, server.world.seed)
             setProperty(KEY_MAX_PLAYERS, server.world.maxPlayers.toString())
             setProperty(KEY_PORT, server.world.port.toString())
+            // The world file chosen to load; same key as the shared codec, only when one is chosen.
+            server.world.selectedWorldFile?.takeIf { WorldFileChoice.isValidBaseName(it) }
+                ?.let { setProperty(KEY_SELECTED_WORLD, it) }
             // Written only when set, so a profile saved without one reads back unchanged.
             server.linuxEnvironment?.let { setProperty(KEY_LINUX_ENVIRONMENT, it.storageKey) }
             server.dotnetRuntime?.let { setProperty(KEY_DOTNET_RUNTIME, it) }
@@ -511,6 +551,8 @@ class ServerRepository(
                 seed = seed,
                 maxPlayers = maxPlayers,
                 port = unifiedPort,
+                selectedWorldFile = properties.getProperty(KEY_SELECTED_WORLD)
+                    ?.takeIf { WorldFileChoice.isValidBaseName(it) },
             ),
             createdAt = createdAt,
             linuxEnvironment = linuxEnvironment,
@@ -579,6 +621,7 @@ class ServerRepository(
         const val KEY_SEED = "seed"
         const val KEY_MAX_PLAYERS = "maxPlayers"
         const val KEY_PORT = "port"
+        const val KEY_SELECTED_WORLD = ServerProfileCodec.KEY_SELECTED_WORLD
         const val KEY_LINUX_ENVIRONMENT = "linuxEnvironment"
         const val KEY_DOTNET_RUNTIME = "dotnetRuntime"
         const val KEY_MEMORY_LIMIT_MB = "memoryLimitMb"

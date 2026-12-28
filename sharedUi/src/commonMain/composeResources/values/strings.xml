@@ -3459,4 +3459,12 @@
     <string name="cpu_usage_device_android">CPU %1$d%% of device</string>
     <string name="cpu_usage_measuring">CPU …</string>
 
+    <!-- World to load (several .wld files in the world folder) -->
+    <string name="world_pick_title">World to load</string>
+    <string name="world_pick_desc">This server's world folder has several worlds. Pick the one the server loads when it starts.</string>
+    <string name="world_pick_default">Default: %1$s.wld (from the world name)</string>
+    <string name="world_pick_details">%1$s · changed %2$s</string>
+    <string name="world_pick_missing">The chosen world %1$s.wld is no longer in the world folder, so the server loads %2$s.wld.</string>
+    <string name="world_pick_summary">Loads %1$s.wld</string>
+    <string name="repo_invalid_world_file">Invalid world file name</string>
 </resources>
