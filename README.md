@@ -16,9 +16,9 @@ No root, nothing to set up by hand, Steam Workshop mods built in.</p>
 </p>
 
 <p>
-  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/android-build.yml"><img src="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/android-build.yml/badge.svg?branch=main" alt="Android build" /></a>
-  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/desktop-build.yml"><img src="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/desktop-build.yml/badge.svg?branch=main" alt="PC build" /></a>
-  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/ios-build.yml"><img src="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS build" /></a>
+  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/latest"><img src="https://img.shields.io/github/v/release/ItzOliverGuys/tML-Pocket-Hoster?label=Release&logo=github&color=84cc16" alt="Latest release" /></a>
+  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases"><img src="https://img.shields.io/github/downloads/ItzOliverGuys/tML-Pocket-Hoster/total?label=Downloads&logo=github&color=84cc16" alt="Total downloads" /></a>
+  <a href="https://github.com/ItzOliverGuys/tML-Pocket-Hoster/releases/latest"><img src="https://img.shields.io/github/release-date/ItzOliverGuys/tML-Pocket-Hoster?label=Released&color=84cc16" alt="Release date" /></a>
 </p>
 
 <p>
