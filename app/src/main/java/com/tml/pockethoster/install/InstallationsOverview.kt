@@ -1,5 +1,8 @@
 package com.tml.pockethoster.install
 
+import com.tml.pockethoster.domain.ServerSoftware
+import com.tml.pockethoster.readiness.ServerExecutionRecord
+import com.tml.pockethoster.readiness.ServerExecutions
 import com.tml.pockethoster.linux.GuestArch
 import androidx.annotation.StringRes
 import com.tml.pockethoster.AppStrings
@@ -27,7 +30,11 @@ object CompatibilityChecker {
     fun requiredBytes(artifact: RemoteArtifact): Long? =
         artifact.sizeBytes?.let { (it + it * artifact.component.expansionFactor).toLong() }
 
-    fun evaluate(artifact: RemoteArtifact, device: DeviceInfo): Compatibility {
+    /**
+     * [executions]: servers that started on this device. A Terraria or tModLoader version with a
+     * saved start is [Compatibility.VerifiedOnDevice] instead of [Compatibility.Unverified].
+     */
+    fun evaluate(artifact: RemoteArtifact, device: DeviceInfo, executions: List<ServerExecutionRecord> = emptyList()): Compatibility {
         artifact.notInstallableReason?.let { return Compatibility.Incompatible(it) }
         if (artifact.format == null) return Compatibility.Incompatible(AppStrings.get(R.string.instov_upstream_package_format_is_not))
         val target = device.targetArch
@@ -52,9 +59,31 @@ object CompatibilityChecker {
                 AppStrings.get(R.string.instov_needs_about_free_download_and, Bytes.format(required), Bytes.format(device.freeBytes)),
             )
         }
+        if (artifact.component == ComponentId.TMODLOADER_SERVER || artifact.component == ComponentId.TERRARIA_SERVER) {
+            verifiedOnDevice(artifact.component, artifact.version, executions)?.let { return it }
+        }
         if (artifact.component == ComponentId.TMODLOADER_SERVER) return Compatibility.Unverified(TMODLOADER_UNVERIFIED)
         if (artifact.component == ComponentId.TERRARIA_SERVER) return Compatibility.Unverified(TERRARIA_UNVERIFIED)
         return Compatibility.Compatible
+    }
+
+    /** [Compatibility.VerifiedOnDevice] when a server of this version started on this device. */
+    fun verifiedOnDevice(component: ComponentId, version: String, executions: List<ServerExecutionRecord>): Compatibility.VerifiedOnDevice? {
+        val software = when (component) {
+            ComponentId.TMODLOADER_SERVER -> ServerSoftware.TMODLOADER
+            ComponentId.TERRARIA_SERVER -> ServerSoftware.TERRARIA
+            else -> return null
+        }
+        val run = ServerExecutions.findAny(executions, software, version) ?: return null
+        return Compatibility.VerifiedOnDevice(
+            AppStrings.get(
+                R.string.instov_verified_on_device,
+                run.softwareVersion,
+                if (run.runtimeType == ServerExecutionRecord.RuntimeKind.MONO) "Mono" else ".NET",
+                run.runtimeVersion,
+                ComponentId.entries.firstOrNull { it.id == run.distroId }?.displayName ?: run.distroId,
+            ),
+        )
     }
 }
 
@@ -108,6 +137,8 @@ object InstallationsOverview {
         installed: List<InstalledComponent>,
         jobs: List<InstallJob>,
         device: DeviceInfo,
+        /** Servers that started on this device; they turn the Terraria / tModLoader lines Verified. */
+        executions: List<ServerExecutionRecord> = emptyList(),
     ): List<InstallationSection> {
         // Dependency jobs (apt inside a distribution) have their own lines (DependencyOverview).
         val jobs = jobs.filter { it.isArchive }
@@ -146,7 +177,7 @@ object InstallationsOverview {
         lines += line(
             "terraria", ComponentId.TERRARIA_SERVER, ComponentId.TERRARIA_SERVER.displayName, terraria?.artifacts.orEmpty(),
             installed.filter { it.component == ComponentId.TERRARIA_SERVER }, jobs.filter { it.component == ComponentId.TERRARIA_SERVER },
-            device, catalog == null, terraria?.error,
+            device, catalog == null, terraria?.error, executions = executions,
         )
 
         val tml = entry(ComponentId.TMODLOADER_SERVER)
@@ -170,6 +201,7 @@ object InstallationsOverview {
             tml?.artifacts.orEmpty(), tmlInstalled, jobs.filter { it.component == ComponentId.TMODLOADER_SERVER },
             device, catalog == null, tml?.error, tmlNotes,
             preferStable = true,
+            executions = executions,
         )
 
         val frp = entry(ComponentId.FRP_CLIENT)
@@ -199,13 +231,19 @@ object InstallationsOverview {
         catalogError: String?,
         notes: List<String> = emptyList(),
         preferStable: Boolean = false,
+        executions: List<ServerExecutionRecord> = emptyList(),
     ): InstallationLine {
         val versions = artifacts.sortedWith { a, b -> VersionOrder.compare(b.version, a.version) }
         val installable = versions.filter { it.notInstallableReason == null }
         val latest = (if (preferStable) installable.firstOrNull { !it.prerelease } else null) ?: installable.firstOrNull()
         val reference = latest ?: versions.firstOrNull()
-        val compatibility = reference?.let { CompatibilityChecker.evaluate(it, device) }
         val installedSorted = installedHere.sortedWith { a, b -> VersionOrder.compare(b.version, a.version) }
+        // The newest upstream version decides; a start of an installed version also counts as
+        // proof for the line (the detail names which version it was).
+        val compatibility = reference?.let { CompatibilityChecker.evaluate(it, device, executions) }?.let { c ->
+            if (c !is Compatibility.Unverified) c
+            else installedSorted.firstNotNullOfOrNull { CompatibilityChecker.verifiedOnDevice(component, it.version, executions) } ?: c
+        }
         val newestInstalled = installedSorted.firstOrNull()
         val job = jobsHere.filter { !it.phase.finished }.maxByOrNull { it.createdAtMillis }
             ?: jobsHere.filter { it.phase == JobPhase.FAILED }.maxByOrNull { it.updatedAtMillis }

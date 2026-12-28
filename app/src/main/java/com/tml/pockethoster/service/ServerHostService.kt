@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.readiness.ReadinessStore
+import com.tml.pockethoster.readiness.ServerExecutionRecord
 import com.tml.pockethoster.AppStrings
 
 import androidx.core.app.ServiceCompat
@@ -149,6 +151,8 @@ class ServerHostService : Service() {
     @Volatile private var syncSaveBaselineMtime: Long = 0L
     @Volatile private var syncSaveSawComplete: Boolean = false
     @Volatile private var syncHeartbeatStop = AtomicBoolean(true)
+    /** What this run is (software, runtime, Linux), saved as proof the first time it reaches RUNNING. */
+    @Volatile private var pendingExecution: ServerExecutionRecord? = null
 
     private val incomingHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
@@ -380,6 +384,7 @@ class ServerHostService : Service() {
             ?: return fail(getString(R.string.host_profile_disappeared))
         activePort = server.world.port
         activeSoftware = server.software
+        pendingExecution = null
 
         val syncCoordinator = ServerSyncCoordinator(filesDir)
         val syncSession = try {
@@ -536,6 +541,15 @@ class ServerHostService : Service() {
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
+        pendingExecution = ServerExecutionRecord(
+            software = ServerSoftware.TMODLOADER,
+            softwareVersion = tml.versionTag,
+            runtimeType = ServerExecutionRecord.RuntimeKind.DOTNET,
+            runtimeVersion = dotnet.version,
+            distroId = distro.id,
+            architecture = targetArch.dpkgArch,
+            startedAtMillis = 0L,
+        )
         updateState(ServerRunState.STARTING, getString(R.string.host_starting_tml))
         updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
@@ -680,6 +694,18 @@ class ServerHostService : Service() {
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
+        val monoVersion = mono?.version?.takeIf { it.isNotBlank() }
+        pendingExecution = monoVersion?.let { v ->
+            ServerExecutionRecord(
+                software = ServerSoftware.TERRARIA,
+                softwareVersion = terraria.version,
+                runtimeType = ServerExecutionRecord.RuntimeKind.MONO,
+                runtimeVersion = v,
+                distroId = distro.id,
+                architecture = mono?.architecture,
+                startedAtMillis = 0L,
+            )
+        }
         updateState(ServerRunState.STARTING, if (worldExists) getString(R.string.host_starting_terraria) else getString(R.string.host_generating_world))
         updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
@@ -784,6 +810,30 @@ class ServerHostService : Service() {
         start()
     }
 
+    /**
+     * Saves this run as proof that its combination (software version, runtime, Linux) works on
+     * this device, so Readiness shows Ready and the recommendation / Installations show Verified.
+     * Once per process start; a failure to save never affects the running server.
+     */
+    private fun recordVerifiedStart() {
+        val pending = pendingExecution ?: return
+        pendingExecution = null
+        val record = pending.copy(startedAtMillis = System.currentTimeMillis())
+        runCatching { ReadinessStore(filesDir).saveServerExecution(record) }.onSuccess {
+            appendLine(
+                "$APP " + getString(
+                    R.string.hostlog_verified_on_device,
+                    if (record.software == ServerSoftware.TERRARIA) "Terraria" else "tModLoader",
+                    record.softwareVersion,
+                    if (record.runtimeType == ServerExecutionRecord.RuntimeKind.MONO) "Mono" else ".NET",
+                    record.runtimeVersion,
+                    ComponentId.entries.firstOrNull { it.id == record.distroId }?.displayName ?: record.distroId,
+                ),
+                isError = false,
+            )
+        }
+    }
+
     private fun handleServerLine(line: String, isError: Boolean) {
         appendLine(line, isError)
         if (TmlLinuxLaunch.isPreloadFailure(line)) {
@@ -803,6 +853,7 @@ class ServerHostService : Service() {
             updateState(ServerRunState.RUNNING, runningDetail)
             updateNotification(activeServerName ?: getString(R.string.ss_page_server), runningDetail)
             announcePublicIpWhenReady()
+            recordVerifiedStart()
             if (!worldExistedBeforeStart &&
                 activeAutomation.restartAfterFirstWorldGen &&
                 firstWorldGenRestartTriggered.compareAndSet(false, true)
