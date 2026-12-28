@@ -191,6 +191,17 @@ class AndroidAwgModInjector(
         onLogLine: (String) -> Unit = {},
     ): AndroidAwgResult {
         cancelledFlag.set(false)
+        val captured = StringBuilder()
+        val emitLog: (String) -> Unit = { line ->
+            synchronized(captured) { captured.append(line).append('\n') }
+            onLogLine(line)
+        }
+        fun persistAwgLog() {
+            runCatching {
+                val logsDir = ServerRuntimePaths.logsDir(appContext.filesDir, server.id).apply { mkdirs() }
+                File(logsDir, "awg-latest.log").writeText(captured.toString(), Charsets.UTF_8)
+            }
+        }
 
         if (!isBridgeBundled()) {
             return AndroidAwgResult.Failed(AppStrings.get(R.string.awg_bridge_not_bundled_build))
@@ -218,7 +229,7 @@ class AndroidAwgModInjector(
         // Ensure this server has its own copy of tModLoader.dll before running Stage 2.
         val copier = TmlServerCopier(appContext.filesDir)
         if (!copier.isCopyPresent(server.id)) {
-            onLogLine("[AWG Bridge] " + AppStrings.get(R.string.hostlog_copying_tml_start, tml.versionTag))
+            emitLog("[AWG Bridge] " + AppStrings.get(R.string.hostlog_copying_tml_start, tml.versionTag))
             onStatus(AppStrings.get(R.string.host_copying_tml))
             var lastTenth = -1
             try {
@@ -229,7 +240,7 @@ class AndroidAwgModInjector(
                         onStatus(AppStrings.get(R.string.host_copying_tml_percent, p.percent))
                     }
                 }
-                onLogLine("[AWG Bridge] " + AppStrings.get(R.string.hostlog_copied_files, marker.files, marker.bytes / MIB))
+                emitLog("[AWG Bridge] " + AppStrings.get(R.string.hostlog_copied_files, marker.files, marker.bytes / MIB))
             } catch (e: NotEnoughSpaceException) {
                 return AndroidAwgResult.Failed(e.message ?: AppStrings.get(R.string.host_not_enough_space))
             } catch (t: Throwable) {
@@ -245,11 +256,15 @@ class AndroidAwgModInjector(
             track = AndroidAwgTrack.V1_6_1,
             config = config,
             onStatus = onStatus,
-            onLogLine = onLogLine,
+            onLogLine = emitLog,
         )
         val staged = when (stagedRes) {
             is AndroidAwgStageResult.Ready -> stagedRes.staged
-            is AndroidAwgStageResult.Failed -> return AndroidAwgResult.Failed(stagedRes.reason, stagedRes.exitCode)
+            is AndroidAwgStageResult.Failed -> {
+                emitLog("[AWG] Stage 1 failed: ${stagedRes.reason}")
+                persistAwgLog()
+                return AndroidAwgResult.Failed(stagedRes.reason, stagedRes.exitCode)
+            }
         }
 
         ServerRuntimePaths.ensureSubdirectories(appContext.filesDir, server.id)
@@ -263,7 +278,7 @@ class AndroidAwgModInjector(
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         return try {
-            val backupCreated = if (autoBackupExisting) awgRunner.backupExistingWorldIfPresent(server, onLogLine) else false
+            val backupCreated = if (autoBackupExisting) awgRunner.backupExistingWorldIfPresent(server, emitLog) else false
 
             // Remove old world so -autocreate triggers ModifyWorldGenTasks cleanly.
             val worldsDir = ServerRuntimePaths.worldsDir(appContext.filesDir, server.id).apply { mkdirs() }
@@ -279,7 +294,7 @@ class AndroidAwgModInjector(
             applySelectedModsToServer(server, cleanSelected, catalog)
             extractBundledBridge(bridgeFile)
             writeEnabledJson(enabledFile, cleanSelected + BRIDGE_MOD_NAME)
-            onLogLine("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_enabled, cleanSelected.size, BRIDGE_MOD_NAME))
+            emitLog("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_enabled, cleanSelected.size, BRIDGE_MOD_NAME))
 
             // Write isolated headless injection serverconfig.txt using guest paths.
             val injectPort = pickFreePort()
@@ -324,7 +339,7 @@ class AndroidAwgModInjector(
             )
 
             onStatus(AppStrings.get(R.string.awg_injecting_mods, cleanSelected.size))
-            onLogLine("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_launching, injectPort))
+            emitLog("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_launching, injectPort))
 
             baseEnv.tmpDir.mkdirs()
             val pb = ProcessBuilder(invocation.argv)
@@ -341,10 +356,31 @@ class AndroidAwgModInjector(
             fun sendCleanExit() {
                 if (!exitSent.compareAndSet(false, true)) return
                 onStatus(AppStrings.get(R.string.awg_worldgen_complete_saving))
-                onLogLine("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_saving))
+                emitLog("[AWG Bridge] " + AppStrings.get(R.string.dawgl_bridge_saving))
                 runCatching {
                     proc.outputStream.write("exit\n".toByteArray(Charsets.UTF_8))
                     proc.outputStream.flush()
+                }
+                // Safety watchdog: if tModLoader ignores stdin (e.g. Console input not connected),
+                // shut the temporary server down cleanly once the world file is written and settled.
+                Thread({
+                    runCatching {
+                        val deadline = System.currentTimeMillis() + 25_000L
+                        while (proc.isAlive && System.currentTimeMillis() < deadline) {
+                            Thread.sleep(500L)
+                        }
+                        if (proc.isAlive) {
+                            val savingTmp = worldsDir.listFiles()?.any { it.name.endsWith(".tmp", ignoreCase = true) } == true
+                            if (!savingTmp) {
+                                emitLog("[AWG Bridge] Temporary injector server still open after exit; terminating cleanly...")
+                                proc.destroy()
+                                if (!proc.waitFor(4, TimeUnit.SECONDS)) proc.destroyForcibly()
+                            }
+                        }
+                    }
+                }, "android-awg-exit-watchdog").apply {
+                    isDaemon = true
+                    start()
                 }
             }
 
@@ -355,15 +391,15 @@ class AndroidAwgModInjector(
                         while (br.readLine().also { line = it } != null) {
                             val trimmed = line.orEmpty().trimEnd()
                             if (trimmed.isNotEmpty()) {
-                                onLogLine(trimmed)
+                                emitLog(trimmed)
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     val lower = trimmed.lowercase(Locale.ROOT)
                                     if ("server started" in lower || "type 'help' for a list of commands" in lower) {
                                         sendCleanExit()
                                     } else if (listeningFallbackScheduled.compareAndSet(false, true)) {
-                                        // Give tModLoader a moment to finish printing "Server started" and enter its input loop.
+                                        // Give tModLoader a brief moment to enter its command loop, then immediately send exit.
                                         Thread({
-                                            runCatching { Thread.sleep(2_500L) }
+                                            runCatching { Thread.sleep(800L) }
                                             if (proc.isAlive) sendCleanExit()
                                         }, "android-awg-exit-fallback").apply {
                                             isDaemon = true
@@ -392,16 +428,19 @@ class AndroidAwgModInjector(
             activeInjectProcess.compareAndSet(proc, null)
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
-                val serverLog = File(File(serverDir, "tModLoader-Logs"), "server.log")
-                val excerpt = if (serverLog.isFile) {
-                    runCatching { TmlLinuxLaunch.exceptionExcerpt(serverLog.readLines().takeLast(200), maxLines = 12) }
+                val tmlLogsDir = File(serverDir, "tModLoader-Logs")
+                val latestServerLog = tmlLogsDir.listFiles()
+                    ?.filter { it.isFile && it.name.startsWith("server", ignoreCase = true) && it.name.endsWith(".log", ignoreCase = true) }
+                    ?.maxByOrNull { it.lastModified() }
+                val excerpt = if (latestServerLog != null) {
+                    runCatching { TmlLinuxLaunch.exceptionExcerpt(latestServerLog.readLines().takeLast(200), maxLines = 12) }
                         .getOrDefault(emptyList())
                 } else {
                     emptyList()
                 }
                 if (excerpt.isNotEmpty()) {
-                    onLogLine("--- server.log exception ---")
-                    excerpt.forEach(onLogLine)
+                    emitLog("--- ${latestServerLog?.name ?: "server.log"} exception ---")
+                    excerpt.forEach(emitLog)
                 }
                 val baseReason = AppStrings.get(R.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name)
                 val fullReason = if (excerpt.isNotEmpty()) "$baseReason\n${excerpt.first()}" else baseReason
@@ -418,7 +457,7 @@ class AndroidAwgModInjector(
 
             val totalElapsed = System.currentTimeMillis() - startMs
             val twldNote = if (targetTwld.isFile) " + ${targetTwld.name} (${AndroidAwgRunner.formatMb(targetTwld.length())})" else ""
-            onLogLine(
+            emitLog(
                 AppStrings.get(
                     R.string.dawgl_bridge_done,
                     targetWld.name,
@@ -437,8 +476,10 @@ class AndroidAwgModInjector(
                 injectedModCount = cleanSelected.size,
             )
         } catch (t: Throwable) {
+            emitLog("[AWG Bridge] ERROR: ${t.message ?: AppStrings.get(R.string.awg_injection_failed)}")
             AndroidAwgResult.Failed(t.message ?: AppStrings.get(R.string.awg_injection_failed))
         } finally {
+            persistAwgLog()
             // CRITICAL: Always strip the temporary bridge mod and restore enabled.json to ONLY user-selected mods.
             runCatching { if (bridgeFile.exists()) bridgeFile.delete() }
             runCatching { writeEnabledJson(enabledFile, cleanSelected) }

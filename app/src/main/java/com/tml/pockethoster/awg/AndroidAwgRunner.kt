@@ -208,11 +208,16 @@ class AndroidAwgRunner(private val context: Context) {
         onStatus: (String) -> Unit = {},
         onLogLine: (String) -> Unit = {},
     ): AndroidAwgResult {
+        val captured = StringBuilder()
+        val emitLog: (String) -> Unit = { line ->
+            synchronized(captured) { captured.append(line).append('\n') }
+            onLogLine(line)
+        }
         val stagedRes = generateStagedWorld(
             track = track,
             config = config,
             onStatus = onStatus,
-            onLogLine = onLogLine,
+            onLogLine = emitLog,
         )
         val staged = when (stagedRes) {
             is AndroidAwgStageResult.Ready -> stagedRes.staged
@@ -227,7 +232,7 @@ class AndroidAwgRunner(private val context: Context) {
             val targetTwld = File(worldsDir, "$baseName.twld")
             val targetBak = File(worldsDir, "$baseName.wld.bak")
 
-            val backupCreated = if (autoBackupExisting) backupExistingWorldIfPresent(server, onLogLine) else false
+            val backupCreated = if (autoBackupExisting) backupExistingWorldIfPresent(server, emitLog) else false
 
             val tmpWld = File(worldsDir, "$baseName.wld.awg.tmp")
             staged.worldFile.copyTo(tmpWld, overwrite = true)
@@ -243,7 +248,7 @@ class AndroidAwgRunner(private val context: Context) {
             // Pure Terra AWG output is vanilla; remember this one so tModLoader servers can say so.
             AndroidAwgWorldMarker.record(context, server.id, targetWld)
 
-            onLogLine(
+            emitLog(
                 AppStrings.get(
                     R.string.aawg_log_imported,
                     targetWld.name,
@@ -260,8 +265,13 @@ class AndroidAwgRunner(private val context: Context) {
                 injectedModCount = 0,
             )
         } catch (t: Throwable) {
+            emitLog("[AWG] ERROR: ${t.message ?: AppStrings.get(R.string.aawg_failed)}")
             AndroidAwgResult.Failed(t.message ?: AppStrings.get(R.string.aawg_failed))
         } finally {
+            runCatching {
+                val logsDir = ServerRuntimePaths.logsDir(context.filesDir, server.id).apply { mkdirs() }
+                File(logsDir, "awg-latest.log").writeText(captured.toString(), Charsets.UTF_8)
+            }
             runCatching { staged.stageDir.deleteRecursively() }
         }
     }

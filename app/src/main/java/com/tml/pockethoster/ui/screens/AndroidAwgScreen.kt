@@ -1,7 +1,14 @@
 package com.tml.pockethoster.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.BitmapFactory
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +37,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Extension
@@ -72,7 +84,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -84,6 +100,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.tml.pockethoster.R
 import com.tml.pockethoster.awg.AndroidAwgAetherStyle
 import com.tml.pockethoster.awg.AndroidAwgBiomeLayout
@@ -106,6 +124,8 @@ import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaServerConfigGenerator
 import com.tml.pockethoster.ui.components.FitText
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -189,6 +209,28 @@ fun AndroidAwgScreen(
     var statusText by remember { mutableStateOf<String?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
     val logLines = remember { mutableStateListOf<String>() }
+    val fullLogLines = remember { mutableListOf<String>() }
+
+    val saveLogLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = synchronized(fullLogLines) { fullLogLines.joinToString("\n") }
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                    } != null
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                context,
+                context.getString(if (saved) R.string.files_export_done else R.string.files_export_error),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     var previewFile by remember(selectedServerId) {
         mutableStateOf(selectedServerId?.let { runner.previewFileFor(it) })
@@ -200,6 +242,7 @@ fun AndroidAwgScreen(
         selectedHasAwgWorld = srv != null && withContext(Dispatchers.IO) { AndroidAwgWorldMarker.isAwgWorld(context, srv) }
     }
     var revealSpoilers by remember { mutableStateOf(false) }
+    var showZoomMapDialog by remember { mutableStateOf(false) }
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(previewFile, previewRevision, revealSpoilers) {
@@ -235,6 +278,18 @@ fun AndroidAwgScreen(
             context.getString(R.string.aawg_running_track, effectiveTrack.tag)
         }
         logLines.clear()
+        synchronized(fullLogLines) { fullLogLines.clear() }
+
+        fun appendAwgLog(line: String) {
+            synchronized(fullLogLines) {
+                if (fullLogLines.size >= 5_000) fullLogLines.removeAt(0)
+                fullLogLines.add(line)
+            }
+            scope.launch {
+                logLines.add(line)
+                if (logLines.size > 250) logLines.removeAt(0)
+            }
+        }
 
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -247,12 +302,7 @@ fun AndroidAwgScreen(
                         skipPassesCsv = skipPassesText,
                         autoBackupExisting = autoBackup,
                         onStatus = { msg -> scope.launch { statusText = msg } },
-                        onLogLine = { line ->
-                            scope.launch {
-                                logLines.add(line)
-                                if (logLines.size > 200) logLines.removeAt(0)
-                            }
-                        },
+                        onLogLine = ::appendAwgLog,
                     )
                 } else {
                     if (srv.software == ServerSoftware.TMODLOADER && modCatalog.isNotEmpty()) {
@@ -264,12 +314,7 @@ fun AndroidAwgScreen(
                         config = runCfg,
                         autoBackupExisting = autoBackup,
                         onStatus = { msg -> scope.launch { statusText = msg } },
-                        onLogLine = { line ->
-                            scope.launch {
-                                logLines.add(line)
-                                if (logLines.size > 200) logLines.removeAt(0)
-                            }
-                        },
+                        onLogLine = ::appendAwgLog,
                     )
                 }
             }
@@ -296,6 +341,14 @@ fun AndroidAwgScreen(
                 }
             }
         }
+    }
+
+    val activeZoomBmp = previewBitmap
+    if (showZoomMapDialog && activeZoomBmp != null) {
+        ZoomableMapPreviewDialog(
+            bitmap = activeZoomBmp,
+            onDismiss = { showZoomMapDialog = false },
+        )
     }
 
     Scaffold(
@@ -940,6 +993,45 @@ fun AndroidAwgScreen(
                     }
 
                     if (logLines.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "AWG Log (${fullLogLines.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val fullText = synchronized(fullLogLines) { fullLogLines.joinToString("\n") }
+                                    val cm = context.getSystemService(ClipboardManager::class.java)
+                                    cm?.setPrimaryClip(ClipData.newPlainText("AWG Log", fullText))
+                                    Toast.makeText(context, context.getString(R.string.console_console_log_copied), Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.files_copy), style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                                    val safeSrv = (selectedServer?.name ?: "awg").replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    saveLogLauncher.launch("awg-log-$safeSrv-$stamp.txt")
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Outlined.Save, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.files_export_title), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -957,14 +1049,23 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 9. Spoiler-Guarded Map Preview
+            // 9. Spoiler-Guarded Zoomable Map Preview
             if (previewFile != null && previewFile!!.isFile) {
                 item {
                     MobileAwgCard(stringResource(R.string.aawg_card_map_title), stringResource(R.string.aawg_card_map_subtitle)) {
-                        OutlinedButton(onClick = { revealSpoilers = !revealSpoilers }, shape = RoundedCornerShape(12.dp)) {
-                            Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(if (revealSpoilers) R.string.awg_hide_map_preview else R.string.awg_reveal_map_preview))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { revealSpoilers = !revealSpoilers }, shape = RoundedCornerShape(12.dp)) {
+                                Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(if (revealSpoilers) R.string.awg_hide_map_preview else R.string.awg_reveal_map_preview))
+                            }
+                            if (revealSpoilers && previewBitmap != null) {
+                                OutlinedButton(onClick = { showZoomMapDialog = true }, shape = RoundedCornerShape(12.dp)) {
+                                    Icon(Icons.Outlined.ZoomIn, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Zoom")
+                                }
+                            }
                         }
                         if (revealSpoilers) {
                             val bmp = previewBitmap
@@ -978,7 +1079,13 @@ fun AndroidAwgScreen(
                                         .fillMaxWidth()
                                         .aspectRatio((bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()).coerceIn(1.5f, 4.0f))
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.Black),
+                                        .background(Color.Black)
+                                        .clickable { showZoomMapDialog = true },
+                                )
+                                Text(
+                                    text = "Tap map to zoom & pan (${bmp.width} × ${bmp.height})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
                                 Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
@@ -1051,5 +1158,119 @@ private fun MobileAwgSlider(label: String, value: Float, range: ClosedFloatingPo
             Text(display, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
         Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range, enabled = enabled)
+    }
+}
+
+@Composable
+private fun ZoomableMapPreviewDialog(
+    bitmap: ImageBitmap,
+    onDismiss: () -> Unit,
+) {
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.96f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val nextScale = (scale * zoom).coerceIn(1f, 12f)
+                            scale = nextScale
+                            if (nextScale <= 1.01f) {
+                                offset = Offset.Zero
+                            } else {
+                                val maxX = (size.width * (nextScale - 1f)) / 2f
+                                val maxY = (size.height * (nextScale - 1f)) / 2f
+                                offset = Offset(
+                                    x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                    y = (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                )
+                            }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.5f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 3.5f
+                                }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = stringResource(R.string.awg_map_preview_cd),
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.None,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        },
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${(scale * 100).toInt()}%  ·  Pinch or double-tap",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = {
+                        val next = (scale / 1.5f).coerceAtLeast(1f)
+                        scale = next
+                        if (next <= 1.01f) offset = Offset.Zero
+                    },
+                ) {
+                    Icon(Icons.Outlined.ZoomOut, contentDescription = "Zoom out", tint = Color.White)
+                }
+                IconButton(
+                    onClick = { scale = (scale * 1.5f).coerceAtMost(12f) },
+                ) {
+                    Icon(Icons.Outlined.ZoomIn, contentDescription = "Zoom in", tint = Color.White)
+                }
+                OutlinedButton(
+                    onClick = {
+                        scale = 1f
+                        offset = Offset.Zero
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text("1x", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
+                }
+            }
+        }
     }
 }
