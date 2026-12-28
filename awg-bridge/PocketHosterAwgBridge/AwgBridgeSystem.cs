@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.GameContent.Generation;
 using Terraria.ID;
 using Terraria.IO;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.WorldBuilding;
 
@@ -30,6 +31,57 @@ namespace PocketHosterAwgBridge
         private static readonly FieldInfo PassLegacyMethodField =
             typeof(PassLegacy).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static volatile bool _inAwgWorldGen;
+        private static bool _netHookInstalled;
+
+        public override void Load()
+        {
+            string awgPath = Environment.GetEnvironmentVariable(EnvAwgWldPath);
+            if (string.IsNullOrWhiteSpace(awgPath))
+                return;
+
+            On_NetMessage.SendData += SuppressSendDataDuringWorldGen;
+            _netHookInstalled = true;
+        }
+
+        public override void Unload()
+        {
+            _inAwgWorldGen = false;
+            if (_netHookInstalled)
+            {
+                On_NetMessage.SendData -= SuppressSendDataDuringWorldGen;
+                _netHookInstalled = false;
+            }
+        }
+
+        public override void OnWorldLoad()
+        {
+            _inAwgWorldGen = false;
+        }
+
+        private static void SuppressSendDataDuringWorldGen(
+            On_NetMessage.orig_SendData orig,
+            int msgType,
+            int remoteClient,
+            int ignoreClient,
+            NetworkText text,
+            int number,
+            float number2,
+            float number3,
+            float number4,
+            int number5,
+            int number6,
+            int number7)
+        {
+            // During offline headless AWG worldgen no clients are connected. Mods such as
+            // Remnants / StructureHelper can call NetMessage.SendTileSquare for large structures
+            // (>64 KB), which overflows Terraria's 65535-byte packet buffer and aborts WorldGen.
+            if (WorldGen.gen || _inAwgWorldGen)
+                return;
+
+            orig(msgType, remoteClient, ignoreClient, text, number, number2, number3, number4, number5, number6, number7);
+        }
+
         public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)
         {
             string awgPath = Environment.GetEnvironmentVariable(EnvAwgWldPath);
@@ -49,8 +101,10 @@ namespace PocketHosterAwgBridge
             }
 
             var terrariaAssembly = typeof(Main).Assembly;
+            _inAwgWorldGen = true;
             var bridgePass = new PassLegacy(BridgePassName, (progress, _) =>
             {
+                _inAwgWorldGen = true;
                 int disabledVanilla = 0;
                 int disabledSkipped = 0;
                 int activeModded = 0;
@@ -118,7 +172,7 @@ namespace PocketHosterAwgBridge
             }
             finally
             {
-                WorldGen.gen = wasGen;
+                WorldGen.gen = wasGen || _inAwgWorldGen;
                 if (originalFileData != null)
                 {
                     originalFileData.Name = Main.worldName;

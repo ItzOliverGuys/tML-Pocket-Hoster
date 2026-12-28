@@ -7,11 +7,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,19 +42,19 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.ZoomIn
-import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -62,6 +64,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -87,11 +90,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -164,6 +167,10 @@ fun AndroidAwgScreen(
     var customHeightText by remember(selectedServerId) { mutableStateOf(config.customHeight.toString()) }
     var activePreset by remember(selectedServerId) { mutableStateOf<AndroidAwgPreset?>(AndroidAwgPreset.BALANCED) }
     var autoBackup by remember { mutableStateOf(true) }
+
+    // Collapsible section states to keep the mobile layout clean & uncluttered
+    var showVariations by remember { mutableStateOf(false) }
+    var showModList by remember(selectedServerId) { mutableStateOf(true) }
     var showAdvanced by remember { mutableStateOf(false) }
     var showIniPreview by remember { mutableStateOf(false) }
 
@@ -208,6 +215,8 @@ fun AndroidAwgScreen(
     var isGenerating by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var progressFraction by remember { mutableStateOf<Float?>(null) }
+    var progressStage by remember { mutableStateOf<String?>(null) }
     val logLines = remember { mutableStateListOf<String>() }
     val fullLogLines = remember { mutableListOf<String>() }
 
@@ -256,6 +265,35 @@ fun AndroidAwgScreen(
         }
     }
 
+    // Compact summary counts for collapsed accordion badges
+    val activeVariationCount = remember(config, effectiveTrack) {
+        listOf(
+            config.shattered, config.sunken, config.purity, config.hardmode, config.hardmodeLoot,
+            config.doubleTrouble, config.avoidantEvil, config.trimEvilTendrils, config.celebration,
+            config.hiveQueen, config.forTheWorthy, config.ascent, config.dontDigUp,
+            effectiveTrack.supports145Options && config.bothEvils,
+            effectiveTrack.supports145Options && config.allOres,
+            effectiveTrack.supports145Options && config.jaggedRocks,
+            effectiveTrack.supports145Options && config.tundra,
+            effectiveTrack.supports145Options && config.glitched,
+            effectiveTrack.supports145Options && config.sonar,
+            effectiveTrack.supports145Options && config.theConstant,
+            effectiveTrack.supports145Options && config.skyblock,
+            effectiveTrack.supports145Options && config.vampirism,
+        ).count { it }
+    }
+
+    val customizedMultipliersCount = remember(config) {
+        listOf(
+            config.ore != 1f,
+            config.lifeCrystals != 1f,
+            config.chests != 1f,
+            config.traps != 1f,
+            config.surfaceAmplitude != 1f,
+            config.extraIniOverrides.isNotBlank(),
+        ).count { it }
+    }
+
     fun triggerGenerate(overrideSeed: String? = null) {
         val srv = selectedServer ?: return
         if (isGenerating) return
@@ -272,6 +310,8 @@ fun AndroidAwgScreen(
         val runInjection = srv.software == ServerSoftware.TMODLOADER && injectModWorldGen && selectedModIds.isNotEmpty()
         isGenerating = true
         errorText = null
+        progressFraction = null
+        progressStage = null
         statusText = if (runInjection) {
             context.getString(R.string.awg_stage1_generating)
         } else {
@@ -302,6 +342,12 @@ fun AndroidAwgScreen(
                         skipPassesCsv = skipPassesText,
                         autoBackupExisting = autoBackup,
                         onStatus = { msg -> scope.launch { statusText = msg } },
+                        onProgress = { frac, stage ->
+                            scope.launch {
+                                progressFraction = frac
+                                progressStage = stage
+                            }
+                        },
                         onLogLine = ::appendAwgLog,
                     )
                 } else {
@@ -319,6 +365,8 @@ fun AndroidAwgScreen(
                 }
             }
             isGenerating = false
+            progressFraction = null
+            progressStage = null
             when (result) {
                 is AndroidAwgResult.Success -> {
                     val backupNote = if (result.backupCreated) " " + context.getString(R.string.awg_note_old_world_backed_up) else ""
@@ -379,37 +427,13 @@ fun AndroidAwgScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. Engine Track & Native Binary Status
+            // 1. Target Server & Engine (combined into one clean card)
             item {
-                MobileAwgCard(stringResource(R.string.aawg_card_engine_title), stringResource(R.string.aawg_card_engine_subtitle)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AndroidAwgTrack.entries.forEach { track ->
-                            val lockedOut = isTmlServer && injectModWorldGen && track != AndroidAwgTrack.V1_6_1
-                            FilterChip(
-                                selected = effectiveTrack == track,
-                                onClick = { selectedTrack = track },
-                                enabled = !isGenerating && !lockedOut,
-                                label = { FitText(track.shortLabel) },
-                            )
-                        }
-                    }
-                    if (binaryReady) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(R.string.aawg_binary_bundled, effectiveTrack.libName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                    } else {
-                        MobileAwgNotice(
-                            isWarning = true,
-                            text = stringResource(R.string.aawg_binary_missing, effectiveTrack.libName),
-                        )
-                    }
-                }
-            }
-
-            // 2. Target Server
-            item {
-                MobileAwgCard(stringResource(R.string.aawg_card_target_title), stringResource(R.string.aawg_card_target_subtitle)) {
+                MobileAwgCard(
+                    title = stringResource(R.string.aawg_card_target_title),
+                    subtitle = stringResource(R.string.aawg_card_target_subtitle),
+                    trailingBadge = if (binaryReady) effectiveTrack.tag else null,
+                ) {
                     if (servers.isEmpty()) {
                         Text(
                             text = stringResource(R.string.aawg_no_servers),
@@ -433,39 +457,88 @@ fun AndroidAwgScreen(
                                 )
                             }
                         }
-                        if (selectedServer != null) {
-                            if (effectiveTrack != recommendedTrack) {
-                                MobileAwgNotice(
-                                    isWarning = true,
-                                    text = stringResource(R.string.aawg_version_mismatch, selectedServer.name, recommendedTrack.shortLabel),
-                                )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.aawg_card_engine_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (binaryReady) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(effectiveTrack.libName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
-                            if (selectedServer.software == ServerSoftware.TMODLOADER && !(injectModWorldGen && selectedModIds.isNotEmpty())) {
-                                // Only warn about vanilla-only worldgen when Mod WorldGen Injection is off or no mods are selected.
-                                MobileAwgNotice(
-                                    isWarning = true,
-                                    text = stringResource(
-                                        if (selectedHasAwgWorld) R.string.awg_tml_vanilla_world_notice
-                                        else R.string.awg_tml_vanilla_world_notice_upcoming,
-                                    ),
-                                )
-                            }
-                            if (activeRunningServerId == selectedServer.id) {
-                                MobileAwgNotice(
-                                    isWarning = true,
-                                    text = stringResource(R.string.aawg_server_running, selectedServer.name),
-                                )
-                            }
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AndroidAwgTrack.entries.forEach { track ->
+                            val lockedOut = isTmlServer && injectModWorldGen && track != AndroidAwgTrack.V1_6_1
+                            FilterChip(
+                                selected = effectiveTrack == track,
+                                onClick = { selectedTrack = track },
+                                enabled = !isGenerating && !lockedOut,
+                                label = { FitText(track.shortLabel) },
+                            )
+                        }
+                    }
+
+                    if (!binaryReady) {
+                        MobileAwgNotice(
+                            isWarning = true,
+                            text = stringResource(R.string.aawg_binary_missing, effectiveTrack.libName),
+                        )
+                    }
+                    if (selectedServer != null) {
+                        if (effectiveTrack != recommendedTrack) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(R.string.aawg_version_mismatch, selectedServer.name, recommendedTrack.shortLabel),
+                            )
+                        }
+                        if (selectedServer.software == ServerSoftware.TMODLOADER && !(injectModWorldGen && selectedModIds.isNotEmpty())) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(
+                                    if (selectedHasAwgWorld) R.string.awg_tml_vanilla_world_notice
+                                    else R.string.awg_tml_vanilla_world_notice_upcoming,
+                                ),
+                            )
+                        }
+                        if (activeRunningServerId == selectedServer.id) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(R.string.aawg_server_running, selectedServer.name),
+                            )
                         }
                     }
                 }
             }
 
-            // 3. Presets
+            // 2. World Setup & Horizontal Preset Carousel
             item {
-                MobileAwgCard(stringResource(R.string.aawg_card_presets_title), stringResource(R.string.aawg_card_presets_subtitle)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AndroidAwgPreset.entries.forEach { preset ->
+                MobileAwgCard(
+                    title = stringResource(R.string.aawg_card_world_title),
+                    subtitle = stringResource(R.string.aawg_card_world_subtitle),
+                    trailingBadge = config.dimensionLabel,
+                ) {
+                    Text(
+                        text = stringResource(R.string.aawg_card_presets_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(AndroidAwgPreset.entries) { preset ->
                             FilterChip(
                                 selected = activePreset == preset,
                                 onClick = {
@@ -484,14 +557,15 @@ fun AndroidAwgScreen(
                         }
                     }
                     activePreset?.let {
-                        Text(stringResource(it.summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = stringResource(it.summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                }
-            }
 
-            // 4. World Setup
-            item {
-                MobileAwgCard(stringResource(R.string.aawg_card_world_title), stringResource(R.string.aawg_card_world_subtitle)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
                     OutlinedTextField(
                         value = config.worldName,
                         onValueChange = { config = config.copy(worldName = it) },
@@ -577,79 +651,13 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 5. Variations & Secret Seeds
-            item {
-                MobileAwgCard(stringResource(R.string.aawg_card_variations_title), stringResource(R.string.aawg_card_variations_subtitle)) {
-                    Text(stringResource(R.string.awg_biome_layout), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AndroidAwgBiomeLayout.entries.forEach { b ->
-                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { FitText(stringResource(b.label)) })
-                        }
-                    }
-                    Text(stringResource(R.string.awg_spawn_location), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AndroidAwgSpawn.entries.forEach { sp ->
-                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { FitText(stringResource(sp.label)) })
-                        }
-                    }
-                    Text(stringResource(R.string.aawg_starter_equipment), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AndroidAwgEquipment.entries.forEach { eq ->
-                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { FitText(stringResource(eq.label)) })
-                        }
-                    }
-                    Text(stringResource(R.string.aawg_modifiers), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MobileAwgChip(stringResource(R.string.aawg_chip_shattered), config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
-                        MobileAwgChip(stringResource(R.string.aawg_chip_sunken), config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_purity), config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
-                        MobileAwgChip(stringResource(R.string.aawg_chip_hardmode), config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_hardmode_loot), config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
-                        MobileAwgChip(stringResource(R.string.awg_preset_double_trouble), config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_avoidant_evil), config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_trim_evil_tendrils), config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_celebration), config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
-                        MobileAwgChip(stringResource(R.string.aawg_chip_hive_queen), config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_for_the_worthy), config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
-                        MobileAwgChip(stringResource(R.string.awg_preset_ascent_underworld), config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
-                        MobileAwgChip(stringResource(R.string.awg_chip_dont_dig_up), config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
-                    }
-                    if (effectiveTrack.supports145Options) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                        Text(stringResource(R.string.awg_145_options), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MobileAwgChip(stringResource(R.string.awg_chip_both_evils), config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
-                            MobileAwgChip(stringResource(R.string.awg_chip_all_ores), config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
-                            MobileAwgChip(stringResource(R.string.awg_chip_jagged_rocks), config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
-                            MobileAwgChip(stringResource(R.string.awg_preset_frozen_tundra), config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
-                            MobileAwgChip(stringResource(R.string.aawg_chip_glitched), config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
-                            MobileAwgChip(stringResource(R.string.awg_chip_sonar), config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
-                            MobileAwgChip(stringResource(R.string.awg_chip_the_constant), config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
-                            MobileAwgChip(stringResource(R.string.aawg_chip_skyblock), config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
-                            MobileAwgChip(stringResource(R.string.awg_chip_vampirism), config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
-                        }
-                        Text(stringResource(R.string.awg_aether_layout), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AndroidAwgAetherStyle.entries.forEach { ae ->
-                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { FitText(stringResource(ae.label)) })
-                            }
-                        }
-                        MobileAwgSlider(stringResource(R.string.awg_loot_randomizer), config.lootRandomizer, 0f..4f, String.format(Locale.US, "%.1f", config.lootRandomizer), !isGenerating) {
-                            config = config.copy(lootRandomizer = (it * 2f).toInt() / 2f)
-                        }
-                        MobileAwgSlider(stringResource(R.string.aawg_teleporters), config.teleporters.toFloat(), 0f..40f, "${config.teleporters}", !isGenerating) {
-                            config = config.copy(teleporters = it.toInt())
-                        }
-                    }
-                }
-            }
-
-            // 6. Mod Picker & WorldGen Pass Injection (for tModLoader servers)
+            // 3. Mod Picker & WorldGen Pass Injection (tModLoader servers)
             if (isTmlServer && selectedServer != null) {
                 item {
                     MobileAwgCard(
                         title = stringResource(R.string.awg_card_mods_title, selectedModIds.size),
                         subtitle = stringResource(R.string.awg_card_mods_subtitle),
+                        trailingBadge = if (injectModWorldGen && selectedModIds.isNotEmpty()) "Inject ON" else null,
                     ) {
                         MobileAwgToggle(
                             title = stringResource(R.string.awg_inject_title),
@@ -730,205 +738,154 @@ fun AndroidAwgScreen(
                             }
                         }
 
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().clickable { showModList = !showModList },
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
-                                value = modSearch,
-                                onValueChange = { modSearch = it },
-                                label = { FitText(stringResource(R.string.awg_filter_mods)) },
-                                leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
-                                singleLine = true,
-                                enabled = !isGenerating,
+                            Text(
+                                text = "${selectedModIds.size} / ${modCatalog.size} mods selected",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedButton(
-                                onClick = { catalogRefreshTick++ },
-                                enabled = !isGenerating,
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.ios_refresh), modifier = Modifier.size(16.dp))
-                            }
+                            Icon(if (showModList) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                         }
 
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        selectedModIds = withContext(Dispatchers.IO) { modInjector.loadEnabledModIds(selectedServer) }
-                                    }
-                                },
-                                enabled = !isGenerating,
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text(stringResource(R.string.awg_server_current_mods), style = MaterialTheme.typography.labelSmall) }
-                            OutlinedButton(
-                                onClick = { selectedModIds = modCatalog.map { it.modName }.toSet() },
-                                enabled = !isGenerating && modCatalog.isNotEmpty(),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text(stringResource(R.string.awg_select_all_count, modCatalog.size), style = MaterialTheme.typography.labelSmall) }
-                            OutlinedButton(
-                                onClick = { selectedModIds = emptySet() },
-                                enabled = !isGenerating && selectedModIds.isNotEmpty(),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text(stringResource(R.string.console_clear), style = MaterialTheme.typography.labelSmall) }
-                        }
-
-                        if (modCatalog.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.awg_no_tmod_files),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            val query = modSearch.trim().lowercase(Locale.ROOT)
-                            val filtered = if (query.isEmpty()) modCatalog else modCatalog.filter {
-                                query in it.displayName.lowercase(Locale.ROOT) || query in it.modName.lowercase(Locale.ROOT)
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        if (showModList) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 240.dp)
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(vertical = 4.dp),
+                                OutlinedTextField(
+                                    value = modSearch,
+                                    onValueChange = { modSearch = it },
+                                    label = { FitText(stringResource(R.string.awg_filter_mods)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
+                                    singleLine = true,
+                                    enabled = !isGenerating,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedButton(
+                                    onClick = { catalogRefreshTick++ },
+                                    enabled = !isGenerating,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                                 ) {
-                                    filtered.forEachIndexed { idx, item ->
-                                        val isChecked = selectedModIds.any { it.equals(item.modName, ignoreCase = true) }
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable(enabled = !isGenerating) {
-                                                    selectedModIds = if (isChecked) {
-                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
-                                                    } else {
-                                                        selectedModIds + item.modName
-                                                    }
-                                                }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Checkbox(
-                                                checked = isChecked,
-                                                enabled = !isGenerating,
-                                                onCheckedChange = { checked ->
-                                                    selectedModIds = if (checked) {
-                                                        selectedModIds + item.modName
-                                                    } else {
-                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
-                                                    }
-                                                },
-                                            )
-                                            Icon(
-                                                Icons.Outlined.Extension,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                FitText(
-                                                    text = item.displayName,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                val metaLine = buildList {
-                                                    add(item.modName)
-                                                    if (item.version.isNotBlank()) add("v${item.version}")
-                                                    add(if (item.inServerDir) stringResource(R.string.awg_mod_source_server) else stringResource(R.string.awg_mod_source_library))
-                                                }.joinToString(" · ")
-                                                FitText(
-                                                    text = metaLine,
-                                                    fontSize = 10.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        if (idx < filtered.lastIndex) {
-                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                                        }
-                                    }
+                                    Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.ios_refresh), modifier = Modifier.size(18.dp))
                                 }
                             }
-                        }
-                    }
-                }
-            }
 
-            // 7. Collapsible Multipliers & Raw INI
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { showAdvanced = !showAdvanced },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.aawg_multipliers_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(stringResource(R.string.aawg_multipliers_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(if (showAdvanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
-                        }
-                        if (showAdvanced) {
-                            MobileAwgSlider(stringResource(R.string.aawg_ore), config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
-                                config = config.copy(ore = (it * 4f).toInt() / 4f)
-                            }
-                            MobileAwgSlider(stringResource(R.string.awg_life_crystals), config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
-                                config = config.copy(lifeCrystals = (it * 4f).toInt() / 4f)
-                            }
-                            MobileAwgSlider(stringResource(R.string.awg_chests), config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
-                                config = config.copy(chests = (it * 4f).toInt() / 4f)
-                            }
-                            MobileAwgSlider(stringResource(R.string.aawg_traps), config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
-                                config = config.copy(traps = (it * 2f).toInt() / 2f)
-                            }
-                            MobileAwgSlider(stringResource(R.string.aawg_surface_hills), config.surfaceAmplitude, 0.2f..3f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
-                                config = config.copy(surfaceAmplitude = (it * 10f).toInt() / 10f)
-                            }
-                            OutlinedTextField(
-                                value = config.extraIniOverrides,
-                                onValueChange = { config = config.copy(extraIniOverrides = it) },
-                                label = { FitText(stringResource(R.string.aawg_extra_lines)) },
-                                enabled = !isGenerating,
-                                minLines = 2,
-                                maxLines = 5,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedButton(onClick = { showIniPreview = !showIniPreview }, shape = RoundedCornerShape(10.dp)) {
-                                Icon(Icons.Outlined.Code, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(if (showIniPreview) R.string.aawg_hide_ini_preview else R.string.aawg_inspect_ini))
-                            }
-                            if (showIniPreview) {
-                                Surface(
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            selectedModIds = withContext(Dispatchers.IO) { modInjector.loadEnabledModIds(selectedServer) }
+                                        }
+                                    },
+                                    enabled = !isGenerating,
                                     shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) { Text(stringResource(R.string.awg_server_current_mods), style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = { selectedModIds = modCatalog.map { it.modName }.toSet() },
+                                    enabled = !isGenerating && modCatalog.isNotEmpty(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) { Text(stringResource(R.string.awg_select_all_count, modCatalog.size), style = MaterialTheme.typography.labelSmall) }
+                                OutlinedButton(
+                                    onClick = { selectedModIds = emptySet() },
+                                    enabled = !isGenerating && selectedModIds.isNotEmpty(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) { Text(stringResource(R.string.console_clear), style = MaterialTheme.typography.labelSmall) }
+                            }
+
+                            if (modCatalog.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.awg_no_tmod_files),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                val query = modSearch.trim().lowercase(Locale.ROOT)
+                                val filtered = if (query.isEmpty()) modCatalog else modCatalog.filter {
+                                    query in it.displayName.lowercase(Locale.ROOT) || query in it.modName.lowercase(Locale.ROOT)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
-                                    Text(
-                                        text = config.renderIni(effectiveTrack),
-                                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(10.dp),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp,
-                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 220.dp)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(vertical = 2.dp),
+                                    ) {
+                                        filtered.forEachIndexed { idx, item ->
+                                            val isChecked = selectedModIds.any { it.equals(item.modName, ignoreCase = true) }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable(enabled = !isGenerating) {
+                                                        selectedModIds = if (isChecked) {
+                                                            selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                        } else {
+                                                            selectedModIds + item.modName
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Checkbox(
+                                                    checked = isChecked,
+                                                    enabled = !isGenerating,
+                                                    onCheckedChange = { checked ->
+                                                        selectedModIds = if (checked) {
+                                                            selectedModIds + item.modName
+                                                        } else {
+                                                            selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                        }
+                                                    },
+                                                )
+                                                Icon(
+                                                    Icons.Outlined.Extension,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    FitText(
+                                                        text = item.displayName,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    val metaLine = buildList {
+                                                        add(item.modName)
+                                                        if (item.version.isNotBlank()) add("v${item.version}")
+                                                        add(if (item.inServerDir) stringResource(R.string.awg_mod_source_server) else stringResource(R.string.awg_mod_source_library))
+                                                    }.joinToString(" · ")
+                                                    FitText(
+                                                        text = metaLine,
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                            if (idx < filtered.lastIndex) {
+                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -936,16 +893,180 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 8. Generate Action + Live Log
+            // 4. Collapsible Variations & Secret Seeds
+            item {
+                val varSummary = buildString {
+                    append(stringResource(config.biomes.label))
+                    append(" · ")
+                    append(stringResource(config.spawn.label))
+                    if (activeVariationCount > 0) append(" · $activeVariationCount active")
+                }
+                MobileAwgExpandableCard(
+                    title = stringResource(R.string.aawg_card_variations_title),
+                    subtitle = if (showVariations) stringResource(R.string.aawg_card_variations_subtitle) else varSummary,
+                    expanded = showVariations,
+                    onToggle = { showVariations = !showVariations },
+                ) {
+                    Text(stringResource(R.string.awg_biome_layout), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AndroidAwgBiomeLayout.entries.forEach { b ->
+                            FilterChip(selected = config.biomes == b, onClick = { activePreset = null; config = config.copy(biomes = b) }, enabled = !isGenerating, label = { FitText(stringResource(b.label)) })
+                        }
+                    }
+                    Text(stringResource(R.string.awg_spawn_location), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AndroidAwgSpawn.entries.forEach { sp ->
+                            FilterChip(selected = config.spawn == sp, onClick = { activePreset = null; config = config.copy(spawn = sp) }, enabled = !isGenerating, label = { FitText(stringResource(sp.label)) })
+                        }
+                    }
+                    Text(stringResource(R.string.aawg_starter_equipment), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AndroidAwgEquipment.entries.forEach { eq ->
+                            FilterChip(selected = config.equipment == eq, onClick = { activePreset = null; config = config.copy(equipment = eq) }, enabled = !isGenerating, label = { FitText(stringResource(eq.label)) })
+                        }
+                    }
+                    Text(stringResource(R.string.aawg_modifiers), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MobileAwgChip(stringResource(R.string.aawg_chip_shattered), config.shattered, !isGenerating) { activePreset = null; config = config.copy(shattered = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_sunken), config.sunken, !isGenerating) { activePreset = null; config = config.copy(sunken = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_purity), config.purity, !isGenerating) { activePreset = null; config = config.copy(purity = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_hardmode), config.hardmode, !isGenerating) { activePreset = null; config = config.copy(hardmode = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_hardmode_loot), config.hardmodeLoot, !isGenerating) { activePreset = null; config = config.copy(hardmodeLoot = it) }
+                        MobileAwgChip(stringResource(R.string.awg_preset_double_trouble), config.doubleTrouble, !isGenerating) { activePreset = null; config = config.copy(doubleTrouble = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_avoidant_evil), config.avoidantEvil, !isGenerating) { activePreset = null; config = config.copy(avoidantEvil = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_trim_evil_tendrils), config.trimEvilTendrils, !isGenerating) { activePreset = null; config = config.copy(trimEvilTendrils = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_celebration), config.celebration, !isGenerating) { activePreset = null; config = config.copy(celebration = it) }
+                        MobileAwgChip(stringResource(R.string.aawg_chip_hive_queen), config.hiveQueen, !isGenerating) { activePreset = null; config = config.copy(hiveQueen = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_for_the_worthy), config.forTheWorthy, !isGenerating) { activePreset = null; config = config.copy(forTheWorthy = it) }
+                        MobileAwgChip(stringResource(R.string.awg_preset_ascent_underworld), config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
+                        MobileAwgChip(stringResource(R.string.awg_chip_dont_dig_up), config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
+                    }
+                    if (effectiveTrack.supports145Options) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        Text(stringResource(R.string.awg_145_options), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MobileAwgChip(stringResource(R.string.awg_chip_both_evils), config.bothEvils, !isGenerating) { activePreset = null; config = config.copy(bothEvils = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_all_ores), config.allOres, !isGenerating) { activePreset = null; config = config.copy(allOres = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_jagged_rocks), config.jaggedRocks, !isGenerating) { activePreset = null; config = config.copy(jaggedRocks = it) }
+                            MobileAwgChip(stringResource(R.string.awg_preset_frozen_tundra), config.tundra, !isGenerating) { activePreset = null; config = config.copy(tundra = it) }
+                            MobileAwgChip(stringResource(R.string.aawg_chip_glitched), config.glitched, !isGenerating) { activePreset = null; config = config.copy(glitched = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_sonar), config.sonar, !isGenerating) { activePreset = null; config = config.copy(sonar = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_the_constant), config.theConstant, !isGenerating) { activePreset = null; config = config.copy(theConstant = it) }
+                            MobileAwgChip(stringResource(R.string.aawg_chip_skyblock), config.skyblock, !isGenerating) { activePreset = null; config = config.copy(skyblock = it) }
+                            MobileAwgChip(stringResource(R.string.awg_chip_vampirism), config.vampirism, !isGenerating) { activePreset = null; config = config.copy(vampirism = it) }
+                        }
+                        Text(stringResource(R.string.awg_aether_layout), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AndroidAwgAetherStyle.entries.forEach { ae ->
+                                FilterChip(selected = config.aether == ae, onClick = { config = config.copy(aether = ae) }, enabled = !isGenerating, label = { FitText(stringResource(ae.label)) })
+                            }
+                        }
+                        MobileAwgSlider(stringResource(R.string.awg_loot_randomizer), config.lootRandomizer, 0f..4f, String.format(Locale.US, "%.1f", config.lootRandomizer), !isGenerating) {
+                            config = config.copy(lootRandomizer = (it * 2f).toInt() / 2f)
+                        }
+                        MobileAwgSlider(stringResource(R.string.aawg_teleporters), config.teleporters.toFloat(), 0f..40f, "${config.teleporters}", !isGenerating) {
+                            config = config.copy(teleporters = it.toInt())
+                        }
+                    }
+                }
+            }
+
+            // 5. Collapsible Multipliers & Raw INI
+            item {
+                val multSummary = if (customizedMultipliersCount > 0) {
+                    "$customizedMultipliersCount customized · Tap to adjust"
+                } else {
+                    stringResource(R.string.aawg_multipliers_subtitle)
+                }
+                MobileAwgExpandableCard(
+                    title = stringResource(R.string.aawg_multipliers_title),
+                    subtitle = multSummary,
+                    expanded = showAdvanced,
+                    onToggle = { showAdvanced = !showAdvanced },
+                ) {
+                    MobileAwgSlider(stringResource(R.string.aawg_ore), config.ore, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.ore)}x", !isGenerating) {
+                        config = config.copy(ore = (it * 4f).toInt() / 4f)
+                    }
+                    MobileAwgSlider(stringResource(R.string.awg_life_crystals), config.lifeCrystals, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.lifeCrystals)}x", !isGenerating) {
+                        config = config.copy(lifeCrystals = (it * 4f).toInt() / 4f)
+                    }
+                    MobileAwgSlider(stringResource(R.string.awg_chests), config.chests, 0.25f..3f, "${String.format(Locale.US, "%.2f", config.chests)}x", !isGenerating) {
+                        config = config.copy(chests = (it * 4f).toInt() / 4f)
+                    }
+                    MobileAwgSlider(stringResource(R.string.aawg_traps), config.traps, 0f..20f, "${String.format(Locale.US, "%.1f", config.traps)}x", !isGenerating) {
+                        config = config.copy(traps = (it * 2f).toInt() / 2f)
+                    }
+                    MobileAwgSlider(stringResource(R.string.aawg_surface_hills), config.surfaceAmplitude, 0.2f..3f, "${String.format(Locale.US, "%.2f", config.surfaceAmplitude)}x", !isGenerating) {
+                        config = config.copy(surfaceAmplitude = (it * 10f).toInt() / 10f)
+                    }
+                    OutlinedTextField(
+                        value = config.extraIniOverrides,
+                        onValueChange = { config = config.copy(extraIniOverrides = it) },
+                        label = { FitText(stringResource(R.string.aawg_extra_lines)) },
+                        enabled = !isGenerating,
+                        minLines = 2,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(onClick = { showIniPreview = !showIniPreview }, shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Outlined.Code, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (showIniPreview) R.string.aawg_hide_ini_preview else R.string.aawg_inspect_ini))
+                    }
+                    if (showIniPreview) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                text = config.renderIni(effectiveTrack),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Generate Action, Live Progress Bar & Clean Log Panel
             item {
                 val willInject = isTmlServer && injectModWorldGen && selectedModIds.isNotEmpty()
                 MobileAwgCard(
                     title = if (willInject) stringResource(R.string.awg_generate_inject_title, selectedModIds.size) else stringResource(R.string.aawg_card_generate_title),
                     subtitle = if (willInject) stringResource(R.string.awg_generate_inject_subtitle) else stringResource(R.string.aawg_card_generate_subtitle),
+                    highlightBorder = willInject,
                 ) {
                     MobileAwgToggle(stringResource(R.string.aawg_auto_backup), stringResource(R.string.aawg_auto_backup_subtitle), autoBackup, !isGenerating) { autoBackup = it }
                     MobileAwgToggle(stringResource(R.string.awg_map_preview_toggle), stringResource(R.string.aawg_map_preview_subtitle), config.generateMapPreview, !isGenerating) {
                         config = config.copy(generateMapPreview = it)
+                    }
+
+                    if (isGenerating) {
+                        val frac = progressFraction
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (frac != null) {
+                                LinearProgressIndicator(
+                                    progress = { frac.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                )
+                            }
+                            progressStage?.let { stage ->
+                                Text(
+                                    text = stage,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
 
                     statusText?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
@@ -956,7 +1077,7 @@ fun AndroidAwgScreen(
                         Button(
                             onClick = { triggerGenerate() },
                             enabled = canRun && !isGenerating,
-                            modifier = Modifier.weight(1f).height(46.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(13.dp),
                         ) {
                             if (isGenerating) {
@@ -972,7 +1093,7 @@ fun AndroidAwgScreen(
                         if (isGenerating) {
                             OutlinedButton(
                                 onClick = { modInjector.cancelActiveInjection() },
-                                modifier = Modifier.height(46.dp),
+                                modifier = Modifier.height(48.dp),
                                 shape = RoundedCornerShape(13.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             ) {
@@ -982,7 +1103,7 @@ fun AndroidAwgScreen(
                             OutlinedButton(
                                 onClick = { triggerGenerate(overrideSeed = Random.nextInt(100_000, 999_999_999).toString()) },
                                 enabled = canRun,
-                                modifier = Modifier.height(46.dp),
+                                modifier = Modifier.height(48.dp),
                                 shape = RoundedCornerShape(13.dp),
                             ) {
                                 Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
@@ -1049,7 +1170,7 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 9. Spoiler-Guarded Zoomable Map Preview
+            // 7. Spoiler-Guarded Zoomable Map Preview
             if (previewFile != null && previewFile!!.isFile) {
                 item {
                     MobileAwgCard(stringResource(R.string.aawg_card_map_title), stringResource(R.string.aawg_card_map_subtitle)) {
@@ -1101,7 +1222,63 @@ fun AndroidAwgScreen(
 }
 
 @Composable
-private fun MobileAwgCard(title: String, subtitle: String, content: @Composable () -> Unit) {
+private fun MobileAwgCard(
+    title: String,
+    subtitle: String,
+    trailingBadge: String? = null,
+    highlightBorder: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            if (highlightBorder) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!trailingBadge.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    ) {
+                        Text(
+                            text = trailingBadge,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MobileAwgExpandableCard(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -1109,11 +1286,20 @@ private fun MobileAwgCard(title: String, subtitle: String, content: @Composable 
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
             }
-            content()
+            if (expanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                content()
+            }
         }
     }
 }

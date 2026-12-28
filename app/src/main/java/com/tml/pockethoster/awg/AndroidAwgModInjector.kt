@@ -188,6 +188,7 @@ class AndroidAwgModInjector(
         skipPassesCsv: String = "",
         autoBackupExisting: Boolean = true,
         onStatus: (String) -> Unit = {},
+        onProgress: (Float?, String?) -> Unit = { _, _ -> },
         onLogLine: (String) -> Unit = {},
     ): AndroidAwgResult {
         cancelledFlag.set(false)
@@ -384,6 +385,8 @@ class AndroidAwgModInjector(
                 }
             }
 
+            var lastProgressStage: String? = null
+            var lastProgressBucket = -1
             val readerThread = Thread({
                 runCatching {
                     BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8)).use { br ->
@@ -391,7 +394,23 @@ class AndroidAwgModInjector(
                         while (br.readLine().also { line = it } != null) {
                             val trimmed = line.orEmpty().trimEnd()
                             if (trimmed.isNotEmpty()) {
-                                emitLog(trimmed)
+                                val parsed = parseWorldGenProgress(trimmed)
+                                if (parsed != null) {
+                                    val (overallFrac, stageName, passPct) = parsed
+                                    onProgress(overallFrac, "$stageName (${passPct.toInt()}%)")
+                                    val bucket = when {
+                                        passPct <= 0.05f -> 0
+                                        passPct >= 99.9f -> 4
+                                        else -> (passPct / 25f).toInt().coerceIn(0, 3)
+                                    }
+                                    if (stageName != lastProgressStage || bucket != lastProgressBucket) {
+                                        lastProgressStage = stageName
+                                        lastProgressBucket = bucket
+                                        emitLog(trimmed)
+                                    }
+                                } else {
+                                    emitLog(trimmed)
+                                }
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     val lower = trimmed.lowercase(Locale.ROOT)
                                     if ("server started" in lower || "type 'help' for a list of commands" in lower) {
@@ -507,6 +526,23 @@ class AndroidAwgModInjector(
         const val ENV_SKIP_PASSES = "POCKET_HOSTER_AWG_SKIP_PASSES"
         private const val SHIM_DIR = "linux/tools/hide_android"
         private const val MIB = 1024L * 1024L
+
+        private val WORLDGEN_PROGRESS_REGEX = Regex(
+            "^(\\d+(?:\\.\\d+)?)%\\s+-\\s+(.+?)\\s+-\\s+(\\d+(?:\\.\\d+)?)%$",
+        )
+
+        /**
+         * Parses tModLoader stdout lines like `8.8% - Forming mineral deposits - 42.3%` into
+         * `(overallFraction 0..1, stageName, passPercent 0..100)` so the UI can drive a clean
+         * progress bar without flooding the log with thousands of 0.1% ticks.
+         */
+        fun parseWorldGenProgress(line: String): Triple<Float, String, Float>? {
+            val m = WORLDGEN_PROGRESS_REGEX.matchEntire(line.trim()) ?: return null
+            val overall = m.groupValues[1].toFloatOrNull() ?: return null
+            val stage = m.groupValues[2].trim()
+            val passPct = m.groupValues[3].toFloatOrNull() ?: return null
+            return Triple((overall / 100f).coerceIn(0f, 1f), stage, passPct.coerceIn(0f, 100f))
+        }
 
         fun isServerReadyLine(line: String): Boolean {
             val lower = line.lowercase(Locale.ROOT)

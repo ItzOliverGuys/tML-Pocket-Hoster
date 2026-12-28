@@ -90,4 +90,14 @@ class AndroidAwgModInjectorTest {
         assertTrue("POCKET_HOSTER_AWG_SKIP_PASSES=Micro Biomes" in inv.argv)
         assertTrue(inv.guestCommand.containsAll(listOf("-config", "/srv/awg-stage/awg-inject-serverconfig.txt")))
     }
+
+    @Test
+    fun parseWorldGenProgressExtractsStageAndFractions() {
+        val parsed = AndroidAwgModInjector.parseWorldGenProgress("8.8% - Forming mineral deposits - 42.5%")
+        assertTrue(parsed != null)
+        assertEquals(0.088f, parsed!!.first, 0.001f)
+        assertEquals("Forming mineral deposits", parsed.second)
+        assertEquals(42.5f, parsed.third, 0.01f)
+        assertEquals(null, AndroidAwgModInjector.parseWorldGenProgress("Listening on port 39985"))
+    }
 }
