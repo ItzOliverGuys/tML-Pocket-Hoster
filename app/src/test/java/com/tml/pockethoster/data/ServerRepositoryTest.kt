@@ -619,4 +619,31 @@ class ServerRepositoryTest {
         // Off-step values snap to the slider, like Server settings.
         assertEquals(16384, repository.createServer(draft(name = "Big").copy(memoryLimitMb = 99_999)).memoryLimitMb)
     }
+
+    @Test
+    fun chosenWorldFilePersistsSurvivesEditsAndClearsWhenGone() {
+        val filesDir = tempFolder.newFolder("files")
+        val repository = ServerRepository(filesDir)
+        val created = repository.createServer(draft())
+
+        val chosen = repository.setSelectedWorld(created.id, "Calamity")
+        assertEquals("Calamity", chosen.world.selectedWorldFile)
+        assertEquals("Calamity", ServerRepository(filesDir).loadServer(created.id)!!.world.selectedWorldFile)
+
+        // Editing the world's name, size or seed keeps the chosen world.
+        val edited = repository.updateServer(created.id, draft(worldName = "Renamed"))
+        assertEquals("Calamity", edited.world.selectedWorldFile)
+
+        val worldsDir = tempFolder.newFolder("worlds")
+        File(worldsDir, "Calamity.wld").writeText("w")
+        File(worldsDir, "Renamed.wld").writeText("w")
+        assertEquals("Calamity", repository.validateWorldSelection(edited, worldsDir).world.selectedWorldFile)
+
+        File(worldsDir, "Calamity.wld").delete()
+        File(worldsDir, "Calamity.wld.bak").writeText("w")
+        assertNull(repository.validateWorldSelection(edited, worldsDir).world.selectedWorldFile)
+        assertNull(ServerRepository(filesDir).loadServer(created.id)!!.world.selectedWorldFile)
+
+        assertThrows(IllegalArgumentException::class.java) { repository.setSelectedWorld(created.id, "../x") }
+    }
 }

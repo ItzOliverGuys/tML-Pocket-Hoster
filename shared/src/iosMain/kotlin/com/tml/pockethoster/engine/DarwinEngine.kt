@@ -10,6 +10,7 @@ import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaConsoleText
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.install.TerrariaServerPackageSpec
 import com.tml.pockethoster.storage.ServerStorageLayout
 import com.tml.pockethoster.sync.core.DarwinActiveSyncSession
@@ -215,9 +216,11 @@ class DarwinEngine(
         if (!DarwinFs.mkdirs(worlds)) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_WORLDS_FOLDER))
         DarwinFs.mkdirs(paths.logsDir(server.id))
         val configPath = paths.configFile(server.id)
-        val worldFile = "$worlds/${TerrariaServerConfigText.worldFileName(server)}.wld"
+        // A chosen world file that is gone falls back to the world named after the world name.
+        val launchServer = WorldFileChoice.validatedAgainstFiles(server, DarwinFs.list(worlds))
+        val worldFile = "$worlds/${TerrariaServerConfigText.worldFileName(launchServer)}.wld"
         val configText = TerrariaServerConfigText.build(
-            server = server,
+            server = launchServer,
             worldFilePath = worldFile,
             worldsDirPath = worlds,
             modsDirPath = ServerStorageLayout.modsDir(paths.serversRoot, server.id),

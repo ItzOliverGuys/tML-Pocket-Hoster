@@ -14,6 +14,8 @@ import com.tml.pockethoster.ui.app.AppUpdateInfo
 import com.tml.pockethoster.ui.app.HomeSyncBadge
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
+import com.tml.pockethoster.domain.WorldFileInfo
 import com.tml.pockethoster.storage.ServerProfileCodec
 import com.tml.pockethoster.storage.ServerStorageLayout
 import com.tml.pockethoster.ui.app.AUTO_SNAPSHOTS_KEPT
@@ -523,6 +525,19 @@ class DesktopAppPlatform(
 
     override fun isAwgWorld(server: ServerConfig): Boolean =
         com.tml.pockethoster.desktop.awg.DesktopAwgWorldMarker.isAwgWorld(paths, server)
+
+    override fun listWorldFiles(server: ServerConfig): List<WorldFileInfo> {
+        val files = paths.worldsDir(server.id).listFiles() ?: return emptyList()
+        return WorldFileChoice.selectable(
+            files.filter { it.isFile && WorldFileChoice.isSelectableFileName(it.name) }.map {
+                WorldFileInfo(
+                    baseName = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION),
+                    sizeBytes = it.length(),
+                    lastModifiedMs = it.lastModified(),
+                )
+            },
+        )
+    }
 
     override fun worldFileExists(server: ServerConfig): Boolean {
         val baseName = TerrariaServerConfigText.worldFileName(server)

@@ -22,6 +22,8 @@ import com.tml.pockethoster.ui.app.TextFileResult
 import com.tml.pockethoster.ui.app.WorldSnapshotInfo
 import com.tml.pockethoster.ui.app.AUTO_SNAPSHOTS_KEPT
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
+import com.tml.pockethoster.domain.WorldFileInfo
 import platform.Foundation.timeIntervalSince1970
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSString
@@ -237,6 +239,22 @@ class IosAppPlatform(
     private fun worldFiles(server: ServerConfig): List<String> {
         val base = TerrariaServerConfigText.worldFileName(server)
         return DarwinFs.list(paths.worldsDir(server.id)).filter { it.startsWith("$base.") }
+    }
+
+    override fun listWorldFiles(server: ServerConfig): List<WorldFileInfo> {
+        if (!ServerStorageLayout.isSafeSegment(server.id)) return emptyList()
+        val dir = paths.worldsDir(server.id)
+        return WorldFileChoice.selectable(
+            DarwinFs.list(dir).filter { WorldFileChoice.isSelectableFileName(it) }.mapNotNull { name ->
+                val path = "$dir/$name"
+                if (DarwinFs.isDirectory(path) || DarwinFs.isSymlink(path)) return@mapNotNull null
+                WorldFileInfo(
+                    baseName = name.removeSuffix(WorldFileChoice.WORLD_EXTENSION),
+                    sizeBytes = DarwinFs.size(path) ?: 0L,
+                    lastModifiedMs = DarwinFs.modifiedMs(path) ?: 0L,
+                )
+            },
+        )
     }
 
     override fun worldFileExists(server: ServerConfig): Boolean =

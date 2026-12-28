@@ -376,7 +376,11 @@ class ServerHostService : Service() {
 
     /** Prepares and runs the server once. Returns its exit code, or null when it never started. */
     private fun runOnce(serverId: String): Int? {
-        val server = ServerRepository(filesDir).loadServer(serverId)
+        val repository = ServerRepository(filesDir)
+        // A world file chosen in Server settings that is no longer in the world folder is cleared
+        // here, so the server loads the world named after its world name, as before.
+        val server = repository.loadServer(serverId)
+            ?.let { repository.validateWorldSelection(it, ServerRuntimePaths.worldsDir(filesDir, it.id)) }
             ?: return fail(getString(R.string.host_profile_disappeared))
         activePort = server.world.port
         activeSoftware = server.software

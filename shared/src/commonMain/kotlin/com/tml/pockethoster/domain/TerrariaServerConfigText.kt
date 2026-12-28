@@ -12,8 +12,17 @@ package com.tml.pockethoster.domain
 object TerrariaServerConfigText {
     private val FORBIDDEN_FILE_CHARS = Regex("""[\\/:*?"<>|]""")
 
-    /** The world's file name without ".wld": its name with characters files cannot hold replaced. */
+    /**
+     * The world's file name without ".wld": the world file chosen in Server settings
+     * ([WorldSettings.selectedWorldFile]) when there is one, otherwise the world's name with
+     * characters files cannot hold replaced.
+     */
     fun worldFileName(server: ServerConfig): String =
+        server.world.selectedWorldFile?.takeIf { WorldFileChoice.isValidBaseName(it) }
+            ?: defaultWorldFileName(server)
+
+    /** The file name (without ".wld") the world gets from its name, ignoring any chosen world file. */
+    fun defaultWorldFileName(server: ServerConfig): String =
         server.world.worldName.trim().replace(FORBIDDEN_FILE_CHARS, "_")
 
     fun build(
