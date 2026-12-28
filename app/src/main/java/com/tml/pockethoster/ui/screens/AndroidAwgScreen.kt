@@ -33,7 +33,9 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.outlined.Visibility
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -81,20 +84,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tml.pockethoster.R
 import com.tml.pockethoster.awg.AndroidAwgAetherStyle
 import com.tml.pockethoster.awg.AndroidAwgBiomeLayout
 import com.tml.pockethoster.awg.AndroidAwgConfig
 import com.tml.pockethoster.awg.AndroidAwgDifficulty
 import com.tml.pockethoster.awg.AndroidAwgEquipment
 import com.tml.pockethoster.awg.AndroidAwgEvil
+import com.tml.pockethoster.awg.AndroidAwgModCatalogItem
+import com.tml.pockethoster.awg.AndroidAwgModInjector
 import com.tml.pockethoster.awg.AndroidAwgPreset
 import com.tml.pockethoster.awg.AndroidAwgResult
 import com.tml.pockethoster.awg.AndroidAwgRunner
 import com.tml.pockethoster.awg.AndroidAwgSpawn
 import com.tml.pockethoster.awg.AndroidAwgTrack
-import com.tml.pockethoster.awg.AndroidAwgWorldSize
 import com.tml.pockethoster.awg.AndroidAwgWorldMarker
-import com.tml.pockethoster.R
+import com.tml.pockethoster.awg.AndroidAwgWorldSize
 import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
@@ -118,6 +123,7 @@ fun AndroidAwgScreen(
 ) {
     val context = LocalContext.current
     val runner = remember(context) { AndroidAwgRunner(context) }
+    val modInjector = remember(context, runner) { AndroidAwgModInjector(context, runner) }
     val scope = rememberCoroutineScope()
 
     var selectedServerId by remember(servers) { mutableStateOf(servers.firstOrNull()?.id) }
@@ -127,6 +133,7 @@ fun AndroidAwgScreen(
         }
     }
     val selectedServer = servers.firstOrNull { it.id == selectedServerId }
+    val isTmlServer = selectedServer?.software == ServerSoftware.TMODLOADER
     val recommendedTrack = selectedServer?.let { AndroidAwgTrack.recommendedFor(it) } ?: AndroidAwgTrack.V1_6_1
 
     var selectedTrack by remember(selectedServerId) { mutableStateOf(recommendedTrack) }
@@ -140,7 +147,44 @@ fun AndroidAwgScreen(
     var showAdvanced by remember { mutableStateOf(false) }
     var showIniPreview by remember { mutableStateOf(false) }
 
-    val binaryReady = remember(selectedTrack) { runner.isBinaryAvailable(selectedTrack) }
+    // Mod Picker + Hybrid WorldGen Injection state (mirrors DesktopAwgTab)
+    var modCatalog by remember(selectedServerId) { mutableStateOf<List<AndroidAwgModCatalogItem>>(emptyList()) }
+    var selectedModIds by remember(selectedServerId) { mutableStateOf<Set<String>>(emptySet()) }
+    var modSearch by remember { mutableStateOf("") }
+    var injectModWorldGen by remember(selectedServerId) { mutableStateOf(false) }
+    var skipPassesText by remember { mutableStateOf("") }
+    var catalogRefreshTick by remember { mutableIntStateOf(0) }
+
+    val bridgeBundled = remember(modInjector) { modInjector.isBridgeBundled() }
+    var tmlReady by remember(selectedServerId) { mutableStateOf(false) }
+
+    LaunchedEffect(selectedServerId, catalogRefreshTick) {
+        val srv = selectedServer
+        if (srv == null || srv.software != ServerSoftware.TMODLOADER) {
+            modCatalog = emptyList()
+            selectedModIds = emptySet()
+            injectModWorldGen = false
+            tmlReady = false
+            return@LaunchedEffect
+        }
+        val (catalog, enabled, ready) = withContext(Dispatchers.IO) {
+            Triple(
+                modInjector.loadModCatalog(srv),
+                modInjector.loadEnabledModIds(srv),
+                modInjector.isTmlReady(srv),
+            )
+        }
+        modCatalog = catalog
+        selectedModIds = enabled
+        tmlReady = ready
+    }
+
+    val depCheck = remember(selectedModIds, modCatalog) {
+        AndroidAwgModInjector.checkModDependencies(selectedModIds, modCatalog)
+    }
+
+    val effectiveTrack = if (isTmlServer && injectModWorldGen) AndroidAwgTrack.V1_6_1 else selectedTrack
+    val binaryReady = remember(effectiveTrack) { runner.isBinaryAvailable(effectiveTrack) }
     var isGenerating by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -182,32 +226,66 @@ fun AndroidAwgScreen(
         } else {
             config
         }
+        val runInjection = srv.software == ServerSoftware.TMODLOADER && injectModWorldGen && selectedModIds.isNotEmpty()
         isGenerating = true
         errorText = null
-        statusText = context.getString(R.string.aawg_running_track, selectedTrack.tag)
+        statusText = if (runInjection) {
+            context.getString(R.string.awg_stage1_generating)
+        } else {
+            context.getString(R.string.aawg_running_track, effectiveTrack.tag)
+        }
         logLines.clear()
 
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runner.generateAndImport(
-                    server = srv,
-                    track = selectedTrack,
-                    config = runCfg,
-                    autoBackupExisting = autoBackup,
-                    onStatus = { msg -> scope.launch { statusText = msg } },
-                    onLogLine = { line ->
-                        scope.launch {
-                            logLines.add(line)
-                            if (logLines.size > 140) logLines.removeAt(0)
-                        }
-                    },
-                )
+                if (runInjection) {
+                    modInjector.generateAndInjectModWorld(
+                        server = srv,
+                        config = runCfg,
+                        selectedModIds = selectedModIds,
+                        catalog = modCatalog,
+                        skipPassesCsv = skipPassesText,
+                        autoBackupExisting = autoBackup,
+                        onStatus = { msg -> scope.launch { statusText = msg } },
+                        onLogLine = { line ->
+                            scope.launch {
+                                logLines.add(line)
+                                if (logLines.size > 200) logLines.removeAt(0)
+                            }
+                        },
+                    )
+                } else {
+                    if (srv.software == ServerSoftware.TMODLOADER && modCatalog.isNotEmpty()) {
+                        modInjector.applySelectedModsToServer(srv, selectedModIds, modCatalog)
+                    }
+                    runner.generateAndImport(
+                        server = srv,
+                        track = effectiveTrack,
+                        config = runCfg,
+                        autoBackupExisting = autoBackup,
+                        onStatus = { msg -> scope.launch { statusText = msg } },
+                        onLogLine = { line ->
+                            scope.launch {
+                                logLines.add(line)
+                                if (logLines.size > 200) logLines.removeAt(0)
+                            }
+                        },
+                    )
+                }
             }
             isGenerating = false
             when (result) {
                 is AndroidAwgResult.Success -> {
                     val backupNote = if (result.backupCreated) " " + context.getString(R.string.awg_note_old_world_backed_up) else ""
-                    statusText = context.getString(R.string.aawg_ready, result.worldFile.name, AndroidAwgRunner.formatMb(result.worldSizeBytes), String.format(Locale.US, "%.1f", result.elapsedMs / 1000.0), backupNote)
+                    val modNote = if (result.injectedModCount > 0) " " + context.getString(R.string.awg_note_mods_injected, result.injectedModCount) else ""
+                    statusText = context.getString(
+                        R.string.awg_ready,
+                        result.worldFile.name,
+                        AndroidAwgRunner.formatMb(result.worldSizeBytes),
+                        String.format(Locale.US, "%.1f", result.elapsedMs / 1000.0),
+                        modNote,
+                        backupNote,
+                    )
                     previewFile = result.previewPngFile
                     previewRevision++
                     onWorldImported()
@@ -233,7 +311,7 @@ fun AndroidAwgScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (isGenerating) runner.cancelActive()
+                        if (isGenerating) modInjector.cancelActiveInjection()
                         onBack()
                     }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -253,10 +331,11 @@ fun AndroidAwgScreen(
                 MobileAwgCard(stringResource(R.string.aawg_card_engine_title), stringResource(R.string.aawg_card_engine_subtitle)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AndroidAwgTrack.entries.forEach { track ->
+                            val lockedOut = isTmlServer && injectModWorldGen && track != AndroidAwgTrack.V1_6_1
                             FilterChip(
-                                selected = selectedTrack == track,
+                                selected = effectiveTrack == track,
                                 onClick = { selectedTrack = track },
-                                enabled = !isGenerating,
+                                enabled = !isGenerating && !lockedOut,
                                 label = { FitText(track.shortLabel) },
                             )
                         }
@@ -264,12 +343,12 @@ fun AndroidAwgScreen(
                     if (binaryReady) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.CheckCircle, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text(stringResource(R.string.aawg_binary_bundled, selectedTrack.libName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.aawg_binary_bundled, effectiveTrack.libName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     } else {
                         MobileAwgNotice(
                             isWarning = true,
-                            text = stringResource(R.string.aawg_binary_missing, selectedTrack.libName),
+                            text = stringResource(R.string.aawg_binary_missing, effectiveTrack.libName),
                         )
                     }
                 }
@@ -302,14 +381,14 @@ fun AndroidAwgScreen(
                             }
                         }
                         if (selectedServer != null) {
-                            if (selectedTrack != recommendedTrack) {
+                            if (effectiveTrack != recommendedTrack) {
                                 MobileAwgNotice(
                                     isWarning = true,
                                     text = stringResource(R.string.aawg_version_mismatch, selectedServer.name, recommendedTrack.shortLabel),
                                 )
                             }
-                            if (selectedServer.software == ServerSoftware.TMODLOADER) {
-                                // Terra AWG only runs vanilla worldgen, so tModLoader users get a heads-up (never shown for vanilla Terraria).
+                            if (selectedServer.software == ServerSoftware.TMODLOADER && !(injectModWorldGen && selectedModIds.isNotEmpty())) {
+                                // Only warn about vanilla-only worldgen when Mod WorldGen Injection is off or no mods are selected.
                                 MobileAwgNotice(
                                     isWarning = true,
                                     text = stringResource(
@@ -338,7 +417,7 @@ fun AndroidAwgScreen(
                                 selected = activePreset == preset,
                                 onClick = {
                                     activePreset = preset
-                                    val next = config.withPreset(preset, selectedTrack)
+                                    val next = config.withPreset(preset, effectiveTrack)
                                     config = next
                                     customWidthText = next.customWidth.toString()
                                     customHeightText = next.customHeight.toString()
@@ -482,7 +561,7 @@ fun AndroidAwgScreen(
                         MobileAwgChip(stringResource(R.string.awg_preset_ascent_underworld), config.ascent, !isGenerating) { activePreset = null; config = config.copy(ascent = it) }
                         MobileAwgChip(stringResource(R.string.awg_chip_dont_dig_up), config.dontDigUp, !isGenerating) { activePreset = null; config = config.copy(dontDigUp = it) }
                     }
-                    if (selectedTrack.supports145Options) {
+                    if (effectiveTrack.supports145Options) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                         Text(stringResource(R.string.awg_145_options), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -512,7 +591,230 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 6. Collapsible Multipliers & Raw INI
+            // 6. Mod Picker & WorldGen Pass Injection (for tModLoader servers)
+            if (isTmlServer && selectedServer != null) {
+                item {
+                    MobileAwgCard(
+                        title = stringResource(R.string.awg_card_mods_title, selectedModIds.size),
+                        subtitle = stringResource(R.string.awg_card_mods_subtitle),
+                    ) {
+                        MobileAwgToggle(
+                            title = stringResource(R.string.awg_inject_title),
+                            subtitle = stringResource(R.string.awg_inject_subtitle),
+                            checked = injectModWorldGen,
+                            enabled = !isGenerating && bridgeBundled && tmlReady,
+                        ) { enabled ->
+                            injectModWorldGen = enabled
+                            if (enabled) selectedTrack = AndroidAwgTrack.V1_6_1
+                        }
+
+                        if (!bridgeBundled) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(R.string.awg_bridge_not_bundled_local),
+                            )
+                        } else if (!tmlReady) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(R.string.awg_install_tml_for_injection),
+                            )
+                        }
+
+                        if (injectModWorldGen && (config.size == AndroidAwgWorldSize.CUSTOM || config.shattered || config.biomes == AndroidAwgBiomeLayout.PATCHES)) {
+                            MobileAwgNotice(
+                                isWarning = true,
+                                text = stringResource(R.string.awg_compat_tip),
+                            )
+                        }
+
+                        if (injectModWorldGen) {
+                            OutlinedTextField(
+                                value = skipPassesText,
+                                onValueChange = { skipPassesText = it },
+                                label = { FitText(stringResource(R.string.awg_skip_passes_label)) },
+                                placeholder = { FitText(stringResource(R.string.awg_skip_passes_placeholder)) },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        if (depCheck.hasIssues) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFEAB308).copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color(0xFFEAB308).copy(alpha = 0.4f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (depCheck.missingInstalled.isNotEmpty()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                text = stringResource(R.string.awg_missing_deps_local, depCheck.missingInstalled.joinToString(", ")),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            OutlinedButton(
+                                                onClick = { selectedModIds = selectedModIds + depCheck.missingInstalled },
+                                                enabled = !isGenerating,
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) {
+                                                Text(stringResource(R.string.awg_enable_all), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                    if (depCheck.missingUnavailable.isNotEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.awg_missing_deps_unavailable, depCheck.missingUnavailable.joinToString(", ")),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = modSearch,
+                                onValueChange = { modSearch = it },
+                                label = { FitText(stringResource(R.string.awg_filter_mods)) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
+                                singleLine = true,
+                                enabled = !isGenerating,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(
+                                onClick = { catalogRefreshTick++ },
+                                enabled = !isGenerating,
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.ios_refresh), modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        selectedModIds = withContext(Dispatchers.IO) { modInjector.loadEnabledModIds(selectedServer) }
+                                    }
+                                },
+                                enabled = !isGenerating,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text(stringResource(R.string.awg_server_current_mods), style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = { selectedModIds = modCatalog.map { it.modName }.toSet() },
+                                enabled = !isGenerating && modCatalog.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text(stringResource(R.string.awg_select_all_count, modCatalog.size), style = MaterialTheme.typography.labelSmall) }
+                            OutlinedButton(
+                                onClick = { selectedModIds = emptySet() },
+                                enabled = !isGenerating && selectedModIds.isNotEmpty(),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) { Text(stringResource(R.string.console_clear), style = MaterialTheme.typography.labelSmall) }
+                        }
+
+                        if (modCatalog.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.awg_no_tmod_files),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            val query = modSearch.trim().lowercase(Locale.ROOT)
+                            val filtered = if (query.isEmpty()) modCatalog else modCatalog.filter {
+                                query in it.displayName.lowercase(Locale.ROOT) || query in it.modName.lowercase(Locale.ROOT)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 240.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    filtered.forEachIndexed { idx, item ->
+                                        val isChecked = selectedModIds.any { it.equals(item.modName, ignoreCase = true) }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable(enabled = !isGenerating) {
+                                                    selectedModIds = if (isChecked) {
+                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                    } else {
+                                                        selectedModIds + item.modName
+                                                    }
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = isChecked,
+                                                enabled = !isGenerating,
+                                                onCheckedChange = { checked ->
+                                                    selectedModIds = if (checked) {
+                                                        selectedModIds + item.modName
+                                                    } else {
+                                                        selectedModIds.filterNot { it.equals(item.modName, ignoreCase = true) }.toSet()
+                                                    }
+                                                },
+                                            )
+                                            Icon(
+                                                Icons.Outlined.Extension,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                FitText(
+                                                    text = item.displayName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                val metaLine = buildList {
+                                                    add(item.modName)
+                                                    if (item.version.isNotBlank()) add("v${item.version}")
+                                                    add(if (item.inServerDir) stringResource(R.string.awg_mod_source_server) else stringResource(R.string.awg_mod_source_library))
+                                                }.joinToString(" · ")
+                                                FitText(
+                                                    text = metaLine,
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        if (idx < filtered.lastIndex) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Collapsible Multipliers & Raw INI
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -568,7 +870,7 @@ fun AndroidAwgScreen(
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
                                     Text(
-                                        text = config.renderIni(selectedTrack),
+                                        text = config.renderIni(effectiveTrack),
                                         modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(10.dp),
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp,
@@ -581,9 +883,13 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 7. Generate Action + Live Log
+            // 8. Generate Action + Live Log
             item {
-                MobileAwgCard(stringResource(R.string.aawg_card_generate_title), stringResource(R.string.aawg_card_generate_subtitle)) {
+                val willInject = isTmlServer && injectModWorldGen && selectedModIds.isNotEmpty()
+                MobileAwgCard(
+                    title = if (willInject) stringResource(R.string.awg_generate_inject_title, selectedModIds.size) else stringResource(R.string.aawg_card_generate_title),
+                    subtitle = if (willInject) stringResource(R.string.awg_generate_inject_subtitle) else stringResource(R.string.aawg_card_generate_subtitle),
+                ) {
                     MobileAwgToggle(stringResource(R.string.aawg_auto_backup), stringResource(R.string.aawg_auto_backup_subtitle), autoBackup, !isGenerating) { autoBackup = it }
                     MobileAwgToggle(stringResource(R.string.awg_map_preview_toggle), stringResource(R.string.aawg_map_preview_subtitle), config.generateMapPreview, !isGenerating) {
                         config = config.copy(generateMapPreview = it)
@@ -603,16 +909,16 @@ fun AndroidAwgScreen(
                             if (isGenerating) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                                 Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.awg_generating), fontWeight = FontWeight.Bold)
+                                Text(stringResource(if (willInject) R.string.awg_generating_injecting else R.string.awg_generating), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Outlined.Terrain, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.aawg_generate_world), fontWeight = FontWeight.Bold)
+                                Text(stringResource(if (willInject) R.string.awg_generate_inject_button else R.string.aawg_generate_world), fontWeight = FontWeight.Bold)
                             }
                         }
                         if (isGenerating) {
                             OutlinedButton(
-                                onClick = { runner.cancelActive() },
+                                onClick = { modInjector.cancelActiveInjection() },
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(13.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -641,7 +947,7 @@ fun AndroidAwgScreen(
                         ) {
                             Text(
                                 text = logLines.joinToString("\n"),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp, max = 160.dp).verticalScroll(rememberScrollState()).padding(10.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp, max = 180.dp).verticalScroll(rememberScrollState()).padding(10.dp),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
@@ -651,7 +957,7 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 8. Spoiler-Guarded Map Preview
+            // 9. Spoiler-Guarded Map Preview
             if (previewFile != null && previewFile!!.isFile) {
                 item {
                     MobileAwgCard(stringResource(R.string.aawg_card_map_title), stringResource(R.string.aawg_card_map_subtitle)) {

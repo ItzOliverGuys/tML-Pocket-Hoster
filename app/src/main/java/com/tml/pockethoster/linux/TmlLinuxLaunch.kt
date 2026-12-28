@@ -31,12 +31,12 @@ object TmlLinuxLaunch {
         if (relative.isEmpty()) SERVER_GUEST_DIR else "$SERVER_GUEST_DIR/${relative.trimStart('/')}"
 
     /** The command the guest runs, from the server's own folder. */
-    fun guestCommand(): List<String> = listOf(
+    fun guestCommand(configGuestPath: String = guestPath(CONFIG_FILE)): List<String> = listOf(
         DotnetProbe.HOST,
         ENTRY_DLL,
         "-server",
         "-nosteam",
-        "-config", guestPath(CONFIG_FILE),
+        "-config", configGuestPath,
         "-tmlsavedirectory", guestPath(SAVE_DIR),
     )
 
@@ -153,9 +153,15 @@ object TmlLinuxLaunch {
         totalRamBytes: Long?,
         memoryLimitMb: Int? = null,
         is32Bit: Boolean = false,
+        configGuestPath: String = guestPath(CONFIG_FILE),
+        extraBinds: List<Bind> = emptyList(),
+        extraGuestEnv: Map<String, String> = emptyMap(),
     ): ProotInvocation {
-        val env = environment(base, serverDir, dotnetDir, shimDir)
-        return ProotCommandBuilder.build(env, guestCommand(), guestEnv(totalRamBytes, memoryLimitMb, is32Bit), workDir = SERVER_GUEST_DIR)
+        val env = environment(base, serverDir, dotnetDir, shimDir).let { e ->
+            if (extraBinds.isEmpty()) e else e.copy(extraBinds = e.extraBinds + extraBinds)
+        }
+        val vars = guestEnv(totalRamBytes, memoryLimitMb, is32Bit) + extraGuestEnv
+        return ProotCommandBuilder.build(env, guestCommand(configGuestPath), vars, workDir = SERVER_GUEST_DIR)
     }
 
     /**

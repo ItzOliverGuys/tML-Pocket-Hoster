@@ -1,8 +1,8 @@
 package com.tml.pockethoster.awg
 
+import android.content.Context
 import com.tml.pockethoster.AppStrings
 import com.tml.pockethoster.R
-import android.content.Context
 import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.data.WorldSnapshotStore
 import com.tml.pockethoster.domain.ServerConfig
@@ -15,6 +15,19 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+data class AndroidAwgStagedWorld(
+    val stageDir: File,
+    val worldFile: File,
+    val previewPngFile: File?,
+    val iniText: String,
+    val elapsedMs: Long,
+)
+
+sealed class AndroidAwgStageResult {
+    data class Ready(val staged: AndroidAwgStagedWorld) : AndroidAwgStageResult()
+    data class Failed(val reason: String, val exitCode: Int? = null) : AndroidAwgStageResult()
+}
+
 sealed class AndroidAwgResult {
     data class Success(
         val worldFile: File,
@@ -22,6 +35,7 @@ sealed class AndroidAwgResult {
         val elapsedMs: Long,
         val worldSizeBytes: Long,
         val backupCreated: Boolean,
+        val injectedModCount: Int = 0,
     ) : AndroidAwgResult()
 
     data class Failed(val reason: String, val exitCode: Int? = null) : AndroidAwgResult()
@@ -30,7 +44,8 @@ sealed class AndroidAwgResult {
 /**
  * Executes NDK-compiled `libterra_awg_161.so` / `libterra_awg_220.so` natively from
  * `applicationInfo.nativeLibraryDir`, backs up any existing world via [WorldSnapshotStore],
- * and atomically imports the generated `.wld` + spoiler-guarded PNG map preview.
+ * and either atomically imports the generated `.wld` + spoiler-guarded PNG map preview or hands
+ * the staged `.wld` to [AndroidAwgModInjector] for tModLoader Mod WorldGen injection under PRoot.
  */
 class AndroidAwgRunner(private val context: Context) {
     private val activeProcess = AtomicReference<Process?>(null)
@@ -54,17 +69,19 @@ class AndroidAwgRunner(private val context: Context) {
         }
     }
 
-    fun generateAndImport(
-        server: ServerConfig,
+    /**
+     * Stage 1: generates a Terra AWG `.wld` + optional preview PNG inside a temporary staging
+     * directory under `cacheDir`. Caller owns deleting `staged.stageDir` when finished.
+     */
+    fun generateStagedWorld(
         track: AndroidAwgTrack,
         config: AndroidAwgConfig,
-        autoBackupExisting: Boolean = true,
         onStatus: (String) -> Unit = {},
         onLogLine: (String) -> Unit = {},
-    ): AndroidAwgResult {
+    ): AndroidAwgStageResult {
         val bin = binaryFile(track)
         if (!bin.isFile) {
-            return AndroidAwgResult.Failed(
+            return AndroidAwgStageResult.Failed(
                 AppStrings.get(R.string.aawg_binary_not_packaged, track.libName),
             )
         }
@@ -104,43 +121,116 @@ class AndroidAwgRunner(private val context: Context) {
             if (!finished) {
                 proc.destroyForcibly()
                 activeProcess.compareAndSet(proc, null)
-                return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_timed_out))
+                stageDir.deleteRecursively()
+                return AndroidAwgStageResult.Failed(AppStrings.get(R.string.aawg_timed_out))
             }
             reader.join(3_000)
             activeProcess.compareAndSet(proc, null)
 
             val exitCode = proc.exitValue()
             if (exitCode != 0) {
-                return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_exited_with_code, exitCode), exitCode)
+                stageDir.deleteRecursively()
+                return AndroidAwgStageResult.Failed(AppStrings.get(R.string.aawg_exited_with_code, exitCode), exitCode)
             }
 
             val generatedWld = stageDir.walkTopDown()
                 .filter { it.isFile && it.extension.equals("wld", ignoreCase = true) }
                 .maxByOrNull { it.lastModified() }
-                ?: return AndroidAwgResult.Failed(AppStrings.get(R.string.aawg_no_wld))
+                ?: run {
+                    stageDir.deleteRecursively()
+                    return AndroidAwgStageResult.Failed(AppStrings.get(R.string.aawg_no_wld))
+                }
 
             val generatedPng = stageDir.walkTopDown()
                 .filter { it.isFile && it.extension.equals("png", ignoreCase = true) }
                 .maxByOrNull { it.lastModified() }
 
-            onStatus(AppStrings.get(R.string.awg_importing_world, generatedWld.name, server.name))
+            val elapsed = System.currentTimeMillis() - startMs
+            onLogLine(
+                "[AWG] " + AppStrings.get(
+                    R.string.dawgl_base_world_built,
+                    generatedWld.name,
+                    formatMb(generatedWld.length()),
+                    String.format(Locale.US, "%.1fs", elapsed / 1000.0),
+                ),
+            )
+
+            AndroidAwgStageResult.Ready(
+                AndroidAwgStagedWorld(
+                    stageDir = stageDir,
+                    worldFile = generatedWld,
+                    previewPngFile = generatedPng,
+                    iniText = iniText,
+                    elapsedMs = elapsed,
+                ),
+            )
+        } catch (t: Throwable) {
+            runCatching { stageDir.deleteRecursively() }
+            AndroidAwgStageResult.Failed(t.message ?: AppStrings.get(R.string.aawg_failed))
+        }
+    }
+
+    /** Persists the preview PNG & last INI for [serverId] so the UI can inspect them anytime. */
+    fun savePreviewMetadata(serverId: String, staged: AndroidAwgStagedWorld): File? {
+        val previewsDir = File(context.filesDir, "awg-previews").apply { mkdirs() }
+        File(previewsDir, "$serverId-terra-awg.ini").writeText(staged.iniText, Charsets.UTF_8)
+        val png = staged.previewPngFile
+        return if (png != null && png.isFile) {
+            val dest = File(previewsDir, "$serverId.png")
+            png.copyTo(dest, overwrite = true)
+            dest
+        } else {
+            File(previewsDir, "$serverId.png").delete()
+            null
+        }
+    }
+
+    /** Creates an automatic backup snapshot ZIP if [server] already has a `.wld` file. */
+    fun backupExistingWorldIfPresent(server: ServerConfig, onLogLine: (String) -> Unit = {}): Boolean {
+        val worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id)
+        val baseName = TerrariaServerConfigGenerator.worldFileName(server)
+        val targetWld = File(worldsDir, "$baseName.wld")
+        if (!targetWld.isFile || targetWld.length() <= 0L) return false
+        val store = WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(context.filesDir, server.id))
+        val created = runCatching {
+            store.takeSnapshot(worldsDir, baseName, reason = AppStrings.get(R.string.aawg_snapshot_reason)) != null
+        }.getOrDefault(false)
+        if (created) onLogLine(AppStrings.get(R.string.aawg_log_backed_up))
+        return created
+    }
+
+    /** Direct pure-AWG path: generates with Terra AWG and imports `.wld` directly into `SaveData/Worlds/`. */
+    fun generateAndImport(
+        server: ServerConfig,
+        track: AndroidAwgTrack,
+        config: AndroidAwgConfig,
+        autoBackupExisting: Boolean = true,
+        onStatus: (String) -> Unit = {},
+        onLogLine: (String) -> Unit = {},
+    ): AndroidAwgResult {
+        val stagedRes = generateStagedWorld(
+            track = track,
+            config = config,
+            onStatus = onStatus,
+            onLogLine = onLogLine,
+        )
+        val staged = when (stagedRes) {
+            is AndroidAwgStageResult.Ready -> stagedRes.staged
+            is AndroidAwgStageResult.Failed -> return AndroidAwgResult.Failed(stagedRes.reason, stagedRes.exitCode)
+        }
+
+        return try {
+            onStatus(AppStrings.get(R.string.awg_importing_world, staged.worldFile.name, server.name))
             val worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id).apply { mkdirs() }
             val baseName = TerrariaServerConfigGenerator.worldFileName(server)
             val targetWld = File(worldsDir, "$baseName.wld")
             val targetTwld = File(worldsDir, "$baseName.twld")
             val targetBak = File(worldsDir, "$baseName.wld.bak")
 
-            var backupCreated = false
-            if (autoBackupExisting && targetWld.isFile && targetWld.length() > 0L) {
-                val store = WorldSnapshotStore(ServerRuntimePaths.worldSnapshotsDir(context.filesDir, server.id))
-                backupCreated = runCatching {
-                    store.takeSnapshot(worldsDir, baseName, reason = AppStrings.get(R.string.aawg_snapshot_reason)) != null
-                }.getOrDefault(false)
-                if (backupCreated) onLogLine(AppStrings.get(R.string.aawg_log_backed_up))
-            }
+            val backupCreated = if (autoBackupExisting) backupExistingWorldIfPresent(server, onLogLine) else false
 
             val tmpWld = File(worldsDir, "$baseName.wld.awg.tmp")
-            generatedWld.copyTo(tmpWld, overwrite = true)
+            staged.worldFile.copyTo(tmpWld, overwrite = true)
             if (targetWld.exists()) targetWld.delete()
             if (!tmpWld.renameTo(targetWld)) {
                 tmpWld.copyTo(targetWld, overwrite = true)
@@ -149,33 +239,30 @@ class AndroidAwgRunner(private val context: Context) {
             if (targetTwld.exists()) targetTwld.delete()
             if (targetBak.exists()) targetBak.delete()
 
-            val previewsDir = File(context.filesDir, "awg-previews").apply { mkdirs() }
-            File(previewsDir, "${server.id}-terra-awg.ini").writeText(iniText, Charsets.UTF_8)
-            val savedPreview = if (generatedPng != null && generatedPng.isFile) {
-                val dest = File(previewsDir, "${server.id}.png")
-                generatedPng.copyTo(dest, overwrite = true)
-                dest
-            } else {
-                File(previewsDir, "${server.id}.png").delete()
-                null
-            }
-
-            // Terra AWG makes vanilla worlds; remember this one so tModLoader servers can say so.
+            val savedPreview = savePreviewMetadata(server.id, staged)
+            // Pure Terra AWG output is vanilla; remember this one so tModLoader servers can say so.
             AndroidAwgWorldMarker.record(context, server.id, targetWld)
 
-            val elapsed = System.currentTimeMillis() - startMs
-            onLogLine(AppStrings.get(R.string.aawg_log_imported, targetWld.name, formatMb(targetWld.length()), String.format(Locale.US, "%.1f", elapsed / 1000.0)))
+            onLogLine(
+                AppStrings.get(
+                    R.string.aawg_log_imported,
+                    targetWld.name,
+                    formatMb(targetWld.length()),
+                    String.format(Locale.US, "%.1f", staged.elapsedMs / 1000.0),
+                ),
+            )
             AndroidAwgResult.Success(
                 worldFile = targetWld,
                 previewPngFile = savedPreview,
-                elapsedMs = elapsed,
+                elapsedMs = staged.elapsedMs,
                 worldSizeBytes = targetWld.length(),
                 backupCreated = backupCreated,
+                injectedModCount = 0,
             )
         } catch (t: Throwable) {
             AndroidAwgResult.Failed(t.message ?: AppStrings.get(R.string.aawg_failed))
         } finally {
-            runCatching { stageDir.deleteRecursively() }
+            runCatching { staged.stageDir.deleteRecursively() }
         }
     }
 
