@@ -40,11 +40,16 @@ enum class AndroidAwgTrack(
     }
 }
 
-enum class AndroidAwgWorldSize(@param:StringRes val label: Int, val width: Int, val height: Int) {
-    SMALL(R.string.awg_size_small, 4200, 1200),
-    MEDIUM(R.string.awg_size_medium, 6400, 1800),
-    LARGE(R.string.awg_size_large, 8400, 2400),
-    CUSTOM(R.string.awg_size_custom, 6400, 1800);
+enum class AndroidAwgWorldSize(
+    @param:StringRes val label: Int,
+    val width: Int,
+    val height: Int,
+    val autocreateCode: Int,
+) {
+    SMALL(R.string.awg_size_small, 4200, 1200, 1),
+    MEDIUM(R.string.awg_size_medium, 6400, 1800, 2),
+    LARGE(R.string.awg_size_large, 8400, 2400, 3),
+    CUSTOM(R.string.awg_size_custom, 6400, 1800, 2);
 
     companion object {
         const val MIN_CUSTOM_WIDTH = 1200
@@ -60,11 +65,15 @@ enum class AndroidAwgWorldSize(@param:StringRes val label: Int, val width: Int, 
     }
 }
 
-enum class AndroidAwgDifficulty(@param:StringRes val label: Int, val iniValue: String) {
-    JOURNEY(R.string.difficulty_journey, "journey"),
-    CLASSIC(R.string.awg_difficulty_classic, "classic"),
-    EXPERT(R.string.difficulty_expert, "expert"),
-    MASTER(R.string.difficulty_master, "master");
+enum class AndroidAwgDifficulty(
+    @param:StringRes val label: Int,
+    val iniValue: String,
+    val serverCode: Int,
+) {
+    JOURNEY(R.string.difficulty_journey, "journey", 3),
+    CLASSIC(R.string.awg_difficulty_classic, "classic", 0),
+    EXPERT(R.string.difficulty_expert, "expert", 1),
+    MASTER(R.string.difficulty_master, "master", 2);
 
     companion object {
         fun fromServerDifficulty(difficulty: WorldDifficulty): AndroidAwgDifficulty =
@@ -224,6 +233,14 @@ data class AndroidAwgConfig(
 
     val dimensionLabel: String
         get() = if (size == AndroidAwgWorldSize.CUSTOM) AppStrings.get(R.string.awg_size_custom_dims, effectiveWidth, effectiveHeight) else AppStrings.get(size.label)
+
+    val closestAutocreateSizeCode: Int
+        get() = when {
+            size != AndroidAwgWorldSize.CUSTOM -> size.autocreateCode
+            effectiveWidth <= 5000 -> 1
+            effectiveWidth >= 7400 -> 3
+            else -> 2
+        }
 
     fun withPreset(preset: AndroidAwgPreset, track: AndroidAwgTrack): AndroidAwgConfig {
         val clean = AndroidAwgConfig(

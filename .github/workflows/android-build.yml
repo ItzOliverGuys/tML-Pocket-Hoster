@@ -301,9 +301,39 @@ jobs:
           path: terra-awg-out/
           if-no-files-found: error
 
+  build-awg-bridge:
+    name: Build PocketHosterAwgBridge.tmod (Headless tModLoader)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Download tModLoader release & compile PocketHosterAwgBridge.tmod
+        run: |
+          mkdir -p /tmp/tml /tmp/tml-save/ModSources awg-bridge/publish
+          curl -fsSL -L "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip" -o /tmp/tModLoader.zip
+          unzip -q /tmp/tModLoader.zip -d /tmp/tml
+          cp -r awg-bridge/PocketHosterAwgBridge /tmp/tml-save/ModSources/PocketHosterAwgBridge
+          (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-save/ModSources/PocketHosterAwgBridge -tmlsavedirectory /tmp/tml-save)
+          cp /tmp/tml-save/Mods/PocketHosterAwgBridge.tmod awg-bridge/publish/PocketHosterAwgBridge.tmod
+          ls -lh awg-bridge/publish/PocketHosterAwgBridge.tmod
+
+      - name: Upload AWG bridge .tmod
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-bridge-tmod
+          path: awg-bridge/publish/PocketHosterAwgBridge.tmod
+          if-no-files-found: error
+
   build-apk:
     name: Build ${{ matrix.abi }} APKs
-    needs: [unit-tests, proot, runtime-check, hide-android, rust-ui, terra-awg]
+    needs: [unit-tests, proot, runtime-check, hide-android, rust-ui, terra-awg, build-awg-bridge]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -358,6 +388,12 @@ jobs:
             mkdir -p "app/src/main/jniLibs/$abi"
             cp "$src" "app/src/main/jniLibs/$abi/libhoster_ui.so"
           done
+
+      - name: Download PocketHosterAwgBridge.tmod into APK assets
+        uses: actions/download-artifact@v8
+        with:
+          name: awg-bridge-tmod
+          path: app/src/main/assets/awg
 
       - name: Download runtime check program
         uses: actions/download-artifact@v8
@@ -473,6 +509,7 @@ jobs:
           unzip -l "$APK" | grep 'assets/linux/hide_android.so'
           unzip -l "$APK" | grep 'assets/linux/hide_android-armhf.so'
           unzip -l "$APK" | grep 'assets/workshop/workshop.zip'
+          unzip -l "$APK" | grep 'assets/awg/PocketHosterAwgBridge.tmod'
           test "$(unzip -l "$APK" | grep -cE "lib/${ABI}/libproot(-loader)?\.so")" = 2
 
       - name: Upload Debug APK

@@ -234,6 +234,11 @@ class DesktopAwgModInjector(
                 .redirectErrorStream(true)
             pb.environment().putAll(launchSpec.envOverrides)
             pb.environment()[ENV_AWG_WLD] = staged.worldFile.absolutePath
+            if (config.generateMapPreview) {
+                pb.environment()[ENV_MAP_OUT] = File(staged.stageDir, MODDED_PREVIEW_NAME).absolutePath
+            } else {
+                pb.environment().remove(ENV_MAP_OUT)
+            }
             val cleanSkips = skipPassesCsv.trim()
             if (cleanSkips.isNotEmpty()) {
                 pb.environment()[ENV_SKIP_PASSES] = cleanSkips
@@ -288,7 +293,10 @@ class DesktopAwgModInjector(
                 return AwgRunResult.Failed(resString(Res.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name))
             }
 
-            val savedPreview = awgService.savePreviewMetadata(server.id, staged)
+            val moddedPreview = File(staged.stageDir, MODDED_PREVIEW_NAME)
+                .takeIf { it.isFile && it.length() > 0L }
+            val previewStage = if (moddedPreview != null) staged.copy(previewPngFile = moddedPreview) else staged
+            val savedPreview = awgService.savePreviewMetadata(server.id, previewStage)
             // Mod world generation ran on top of the Terra AWG base, so this world is no longer vanilla-only.
             if (cleanSelected.isEmpty()) {
                 DesktopAwgWorldMarker.record(paths, server.id, targetWld)
@@ -336,8 +344,10 @@ class DesktopAwgModInjector(
     companion object {
         const val BRIDGE_MOD_NAME = "PocketHosterAwgBridge"
         const val BRIDGE_RESOURCE_PATH = "/PocketHosterAwgBridge.tmod"
+        const val MODDED_PREVIEW_NAME = "modded-preview.png"
         const val ENV_AWG_WLD = "POCKET_HOSTER_AWG_WLD"
         const val ENV_SKIP_PASSES = "POCKET_HOSTER_AWG_SKIP_PASSES"
+        const val ENV_MAP_OUT = "POCKET_HOSTER_AWG_MAP_OUT"
 
         fun isServerReadyLine(line: String): Boolean {
             val lower = line.lowercase(Locale.ROOT)
