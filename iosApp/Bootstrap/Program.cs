@@ -57,6 +57,7 @@ public static class Program
         }
 
         InstallFirstChanceLogger();
+        args = ApplyCpuLimit(args);
 
         try
         {
@@ -83,6 +84,49 @@ public static class Program
             TerrariaCompat.EndSession();
             _log.Flush();
         }
+    }
+
+    private static int _defaultMaxWorkers = -1;
+    private static int _defaultMaxIo = -1;
+
+    /// <summary>
+    /// The per-server CPU limit on iOS (approximate: iOS has no hard cap for part of an app). The app
+    /// passes "-tphcputhreads N" after the mode; it is removed here before the server sees its
+    /// arguments, and the thread pool is capped at N worker threads for this run. The runtime's
+    /// processor count (DOTNET_PROCESSOR_COUNT, set by the app before the runtime starts) sizes the
+    /// rest, and SetMaxThreads refuses fewer threads than it. Without the argument the pool's
+    /// original maximum comes back.
+    /// </summary>
+    private static string[] ApplyCpuLimit(string[] args)
+    {
+        var index = Array.IndexOf(args, "-tphcputhreads", 3);
+        if (index < 0)
+        {
+            if (_defaultMaxWorkers > 0) ThreadPool.SetMaxThreads(_defaultMaxWorkers, _defaultMaxIo);
+            return args;
+        }
+        var threads = 0;
+        if (index + 1 < args.Length) int.TryParse(args[index + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out threads);
+        var rest = new List<string>(args.Length);
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (i != index && i != index + 1) rest.Add(args[i]);
+        }
+        if (threads > 0)
+        {
+            ThreadPool.GetMaxThreads(out var maxWorkers, out var maxIo);
+            if (_defaultMaxWorkers < 0)
+            {
+                _defaultMaxWorkers = maxWorkers;
+                _defaultMaxIo = maxIo;
+            }
+            var cap = Math.Max(threads, Environment.ProcessorCount);
+            ThreadPool.GetMinThreads(out var minWorkers, out var minIo);
+            if (minWorkers > cap) ThreadPool.SetMinThreads(cap, minIo);
+            var ok = ThreadPool.SetMaxThreads(cap, _defaultMaxIo);
+            _log.WriteLine($"[bootstrap] CPU limit: at most {cap} worker threads (asked {threads}, processor count {Environment.ProcessorCount}){(ok ? "" : ", refused by the runtime")}");
+        }
+        return rest.ToArray();
     }
 
     private static int _unhandledHooked;

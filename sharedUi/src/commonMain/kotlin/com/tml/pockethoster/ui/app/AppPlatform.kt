@@ -25,6 +25,17 @@ interface AppPlatform {
     val memoryAllocationSupported: Boolean
     val maxMemoryMb: Int get() = 4096
     val singleSessionTml: Boolean get() = true
+    /**
+     * How this platform limits a server's CPU: [CpuLimitMode.PERCENT] (PC, a hard cap) or
+     * [CpuLimitMode.THREADS] (iOS, approximate); null hides the setting.
+     */
+    val cpuLimitMode: CpuLimitMode? get() = null
+    /** The device's logical CPU cores, detected automatically. */
+    val cpuCoreCount: Int get() = 1
+    /** Why the CPU limit cannot be enforced on this machine (the setting is then disabled), or null. */
+    val cpuLimitUnavailableReason: String? get() = null
+    /** How the CPU limit is enforced on this machine, shown under the slider, or null. */
+    val cpuLimitMethodNote: String? get() = null
     val fileOperationsSupported: Boolean
     val profilesPersisted: Boolean
     val publicIpSupported: Boolean get() = false
@@ -77,6 +88,15 @@ interface AppPlatform {
     fun deleteItem(serverId: String, path: List<String>): String? = resString(Res.string.platform_not_available_yet, displayName)
     fun importInto(serverId: String, parent: List<String>, onDone: (String?) -> Unit) = onDone(resString(Res.string.platform_not_available_yet, displayName))
     fun exportItem(serverId: String, path: List<String>, onDone: (String?) -> Unit) = onDone(resString(Res.string.platform_not_available_yet, displayName))
+}
+
+/** How a platform limits a server's CPU (see [AppPlatform.cpuLimitMode]). */
+enum class CpuLimitMode {
+    /** A percent of the whole machine, enforced as a hard cap ([com.tml.pockethoster.domain.ServerConfig.cpuLimitPercent]). */
+    PERCENT,
+
+    /** A number of worker threads, approximate ([com.tml.pockethoster.domain.ServerConfig.cpuCoreLimit]). */
+    THREADS,
 }
 
 data class HomeSyncBadge(

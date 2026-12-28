@@ -20,6 +20,9 @@ compilerOpts = -std=gnu11
 #include <execinfo.h>
 #include <time.h>
 #include <unistd.h>
+#include <mach/mach.h>
+#include <pthread/qos.h>
+#include <sys/resource.h>
 
 #define TPH_PATH_MAX 2048
 
@@ -392,4 +395,47 @@ static int tph_mono_exec(const char *assembly_path, int argc, const char **argv)
      * asserts ("Cannot transition thread ... from STATE_BLOCKING"). Mono cleans an attached thread
      * up when the native thread exits. */
     return code;
+}
+
+/* ---- CPU: core count, this process's CPU time and thread priority (per-server CPU limit on iOS) ---- */
+
+/** Logical CPU cores of the device (at least 1). */
+static int tph_cpu_count(void) {
+    long n = sysconf(_SC_NPROCESSORS_CONF);
+    return n > 0 ? (int)n : 1;
+}
+
+/** A monotonic clock in nanoseconds, for CPU usage over time. */
+static long long tph_monotonic_ns(void) {
+    return (long long)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+}
+
+/**
+ * CPU time (user + system, nanoseconds) the whole app process has used: its live threads
+ * (TASK_THREAD_TIMES_INFO) plus the threads that already ended (MACH_TASK_BASIC_INFO). Falls back
+ * to getrusage; -1 when neither answers. iOS runs the server inside the app, so this is the server
+ * plus the app around it.
+ */
+static long long tph_process_cpu_ns(void) {
+    mach_task_basic_info_data_t basic;
+    mach_msg_type_number_t basic_count = MACH_TASK_BASIC_INFO_COUNT;
+    task_thread_times_info_data_t live;
+    mach_msg_type_number_t live_count = TASK_THREAD_TIMES_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&basic, &basic_count) == KERN_SUCCESS &&
+        task_info(mach_task_self(), TASK_THREAD_TIMES_INFO, (task_info_t)&live, &live_count) == KERN_SUCCESS) {
+        long long seconds = (long long)basic.user_time.seconds + (long long)basic.system_time.seconds +
+            (long long)live.user_time.seconds + (long long)live.system_time.seconds;
+        long long micros = (long long)basic.user_time.microseconds + (long long)basic.system_time.microseconds +
+            (long long)live.user_time.microseconds + (long long)live.system_time.microseconds;
+        return seconds * 1000000000LL + micros * 1000LL;
+    }
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF, &usage) != 0) return -1;
+    return ((long long)usage.ru_utime.tv_sec + (long long)usage.ru_stime.tv_sec) * 1000000000LL +
+        ((long long)usage.ru_utime.tv_usec + (long long)usage.ru_stime.tv_usec) * 1000LL;
+}
+
+/** Lowers the calling thread to utility QoS (threads it starts afterwards normally inherit it). 0 on success. */
+static int tph_set_thread_qos_utility(void) {
+    return pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 }

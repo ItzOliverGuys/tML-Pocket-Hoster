@@ -1053,6 +1053,7 @@ internal fun EngineState.toRunStatus(): ServerRunStatus = ServerRunStatus(
     tunnelDetail = tunnelDetail,
     rssBytes = rssBytes,
     memoryLimitMb = memoryLimitMb,
+    cpuPercent = cpuPercent,
     onlinePlayers = onlinePlayers,
     onlinePlayerNames = onlinePlayerNames,
 )

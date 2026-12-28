@@ -104,6 +104,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
     val coverStore = LocalWorldCoverStore.current
     var selectedCover by remember { mutableStateOf(WorldCoverId.GROVE) }
     var memoryMb by remember { mutableStateOf(DEFAULT_MEMORY_MB.coerceAtMost(platform.maxMemoryMb).toFloat()) }
+    var cpuLimit by remember { mutableStateOf(platform.cpuSliderInitial(null)) }
     val isTml = software == ServerSoftware.TMODLOADER
     var publicIp by remember { mutableStateOf(false) }
     var relayTest by remember { mutableStateOf<String?>(null) }
@@ -322,6 +323,10 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         } else {
                             MemorySlider(value = memoryMb, onChange = { memoryMb = it }, maxMemoryMb = platform.maxMemoryMb, singleSessionTml = platform.singleSessionTml)
                         }
+                        if (platform.cpuLimitMode != null) {
+                            SectionLabel(stringResource(Res.string.cpu_limit_title))
+                            CpuLimitSlider(platform, value = cpuLimit, onChange = { cpuLimit = it })
+                        }
                     }
                     3 -> {
                         StepHeading(Res.string.step_world_title, stringResource(Res.string.step_world_description))
@@ -359,6 +364,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                         ReviewRow(stringResource(Res.string.review_software), stringResource(if (isTml) Res.string.server_type_tmodloader else Res.string.server_type_terraria))
                         if (!isTml) ReviewRow(stringResource(Res.string.review_version), version)
                         if (platform.memoryAllocationSupported) ReviewRow(stringResource(Res.string.dashboard_memory), memoryLabel(memoryMb.toInt()))
+                        if (platform.cpuLimitMode != null) ReviewRow(stringResource(Res.string.cpu_label), cpuLimitLabel(cpuLimit, platform))
                         ReviewRow(stringResource(Res.string.field_world_name), worldName.trim())
                         ReviewRow(stringResource(Res.string.field_seed_short), seed.trim().ifEmpty { stringResource(Res.string.review_random_seed) })
                         ReviewRow(stringResource(Res.string.world_size_label), stringResource(worldSize.label()))
@@ -416,7 +422,7 @@ internal fun CreateServerWizard(state: AppState, platform: AppPlatform, onCancel
                                     publicIp = d.publicIp,
                                     world = WorldSettings(d.worldName.trim(), d.worldSize, d.difficulty, d.seed.trim(), d.maxPlayers, d.port),
                                     createdAt = Clock.System.now().toEpochMilliseconds(),
-                                ),
+                                ).withCpuSlider(cpuLimit, platform),
                             )
                         },
                         modifier = Modifier.weight(1f),

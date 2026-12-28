@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -96,6 +97,7 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import com.tml.pockethoster.ui.resString
+import kotlin.math.roundToInt
 
 private val ConsoleBg = Color(0xFF060A09)
 private val ConsoleBorder = Color(0xFF1F2B24)
@@ -333,6 +335,19 @@ internal fun EngineConsoleScreen(
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Memory, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
                             Text(ramText, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    val cpuText = if (runStatus.cpuPercent >= 0f) {
+                        stringResource(Res.string.cpu_usage_device, runStatus.cpuPercent.roundToInt())
+                    } else stringResource(Res.string.cpu_usage_measuring)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Outlined.Speed, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(cpuText, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Surface(

@@ -9,6 +9,7 @@ import com.tml.pockethoster.domain.PublicIpConfig
 import com.tml.pockethoster.domain.UnifiedPort
 import kotlin.random.Random
 import com.tml.pockethoster.domain.ServerAutomationConfig
+import com.tml.pockethoster.domain.CpuLimit
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerConfigParameters
 import com.tml.pockethoster.domain.ServerConfigValidator
@@ -126,6 +127,7 @@ class ServerRepository(
                 linuxEnvironment = draft.linuxEnvironment,
                 dotnetRuntime = draft.dotnetRuntime?.trim()?.takeIf { it.isNotEmpty() },
                 memoryLimitMb = draft.memoryLimitMb?.let(MemoryAllocation::clamp),
+                cpuCoreLimit = draft.cpuCoreLimit?.takeIf { it >= 1 },
                 // One port: the relay's public port is always the game port.
                 publicIp = draft.publicIp.let { if (it.enabled) it.withPort(draft.port) else it },
             )
@@ -174,6 +176,8 @@ class ServerRepository(
             linuxEnvironment = existing.linuxEnvironment,
             dotnetRuntime = existing.dotnetRuntime,
             memoryLimitMb = existing.memoryLimitMb,
+            cpuLimitPercent = existing.cpuLimitPercent,
+            cpuCoreLimit = existing.cpuCoreLimit,
             password = existing.password,
             motd = existing.motd,
             // One port: changing the game port moves the relay's public port with it.
@@ -201,6 +205,25 @@ class ServerRepository(
         val existing = runCatching { readConfig(profileDir) }.getOrNull()
             ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
         val updated = existing.copy(memoryLimitMb = memoryLimitMb?.let(MemoryAllocation::clamp))
+        if (updated == existing) return existing
+        try {
+            writeConfig(profileDir, updated)
+        } catch (error: Exception) {
+            throw if (error is IOException) error else IOException(AppStrings.get(R.string.repo_update_config_failed), error)
+        }
+        return updated
+    }
+
+    /**
+     * Sets how many CPU cores the server may use (null = all of them, no limit). Only this setting
+     * changes; values below 1 are raised to 1. The phone's core count is applied when it starts.
+     */
+    fun setCpuCoreLimit(id: String, cpuCoreLimit: Int?): ServerConfig {
+        migrateProfilesOutOfServerFolders()
+        val profileDir = resolveChildDir(profilesDir, id) ?: throw IllegalArgumentException(AppStrings.get(R.string.storage_invalid_server_id))
+        val existing = runCatching { readConfig(profileDir) }.getOrNull()
+            ?: throw IOException(AppStrings.get(R.string.repo_profile_corrupted))
+        val updated = existing.copy(cpuCoreLimit = cpuCoreLimit?.coerceAtLeast(1))
         if (updated == existing) return existing
         try {
             writeConfig(profileDir, updated)
@@ -399,6 +422,8 @@ class ServerRepository(
             server.linuxEnvironment?.let { setProperty(KEY_LINUX_ENVIRONMENT, it.storageKey) }
             server.dotnetRuntime?.let { setProperty(KEY_DOTNET_RUNTIME, it) }
             server.memoryLimitMb?.let { setProperty(KEY_MEMORY_LIMIT_MB, it.toString()) }
+            server.cpuLimitPercent?.let { setProperty(KEY_CPU_LIMIT_PERCENT, it.toString()) }
+            server.cpuCoreLimit?.let { setProperty(KEY_CPU_CORE_LIMIT, it.toString()) }
             server.password.takeIf { it.isNotEmpty() }?.let { setProperty(KEY_PASSWORD, it) }
             server.motd.takeIf { it.isNotEmpty() }?.let { setProperty(KEY_MOTD, it) }
             if (server.publicIp != PublicIpConfig()) {
@@ -483,6 +508,10 @@ class ServerRepository(
         val dotnetRuntime = properties.getProperty(KEY_DOTNET_RUNTIME)?.trim()?.takeIf { it.isNotEmpty() }
         // Optional; an unreadable value is treated as automatic.
         val memoryLimitMb = properties.getProperty(KEY_MEMORY_LIMIT_MB)?.trim()?.toIntOrNull()?.let(MemoryAllocation::clamp)
+        // Optional; no value (or an unreadable one) means no CPU limit. The percent is the PC's
+        // setting, kept so a profile copied from a PC reads back unchanged.
+        val cpuLimitPercent = CpuLimit.normalizePercent(properties.getProperty(KEY_CPU_LIMIT_PERCENT)?.trim()?.toIntOrNull())
+        val cpuCoreLimit = properties.getProperty(KEY_CPU_CORE_LIMIT)?.trim()?.toIntOrNull()?.takeIf { it >= 1 }
 
         if (ServerConfigValidator.validateName(name) != null ||
             ServerConfigValidator.validateWorldName(worldName) != null ||
@@ -516,6 +545,8 @@ class ServerRepository(
             linuxEnvironment = linuxEnvironment,
             dotnetRuntime = dotnetRuntime,
             memoryLimitMb = memoryLimitMb,
+            cpuLimitPercent = cpuLimitPercent,
+            cpuCoreLimit = cpuCoreLimit,
             // Optional; an unusable value is treated as no password.
             password = properties.getProperty(KEY_PASSWORD).orEmpty()
                 .takeIf { ServerConfigValidator.validatePassword(it) == null }.orEmpty(),
@@ -582,6 +613,8 @@ class ServerRepository(
         const val KEY_LINUX_ENVIRONMENT = "linuxEnvironment"
         const val KEY_DOTNET_RUNTIME = "dotnetRuntime"
         const val KEY_MEMORY_LIMIT_MB = "memoryLimitMb"
+        const val KEY_CPU_LIMIT_PERCENT = "cpuLimitPercent"
+        const val KEY_CPU_CORE_LIMIT = "cpuCoreLimit"
         const val KEY_PASSWORD = "password"
         const val KEY_MOTD = "motd"
         const val KEY_PUBLIC_IP_ENABLED = "publicIpEnabled"

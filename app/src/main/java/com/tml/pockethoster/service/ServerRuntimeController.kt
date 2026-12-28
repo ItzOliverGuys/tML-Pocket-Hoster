@@ -251,6 +251,7 @@ class ServerRuntimeController(private val appContext: Context) {
             tunnelDetail = data.getString(ServerProcessProtocol.KEY_TUNNEL_DETAIL),
             rssBytes = data.getLong(ServerProcessProtocol.KEY_RSS_BYTES, 0L),
             memoryLimitMb = data.getInt(ServerProcessProtocol.KEY_MEMORY_LIMIT_MB, 0),
+            cpuPercent = data.getFloat(ServerProcessProtocol.KEY_CPU_PERCENT, -1f),
             onlinePlayers = data.getInt(ServerProcessProtocol.KEY_ONLINE_PLAYERS, 0),
             onlinePlayerNames = data.getStringArrayList(ServerProcessProtocol.KEY_ONLINE_PLAYER_NAMES).orEmpty(),
         )
@@ -281,6 +282,7 @@ class ServerRuntimeController(private val appContext: Context) {
             tunnelDetail = data.getString(ServerProcessProtocol.KEY_TUNNEL_DETAIL),
             rssBytes = data.getLong(ServerProcessProtocol.KEY_RSS_BYTES, prev.rssBytes),
             memoryLimitMb = data.getInt(ServerProcessProtocol.KEY_MEMORY_LIMIT_MB, prev.memoryLimitMb),
+            cpuPercent = data.getFloat(ServerProcessProtocol.KEY_CPU_PERCENT, prev.cpuPercent),
             onlinePlayers = data.getInt(ServerProcessProtocol.KEY_ONLINE_PLAYERS, prev.onlinePlayers),
             onlinePlayerNames = data.getStringArrayList(ServerProcessProtocol.KEY_ONLINE_PLAYER_NAMES) ?: prev.onlinePlayerNames,
         )

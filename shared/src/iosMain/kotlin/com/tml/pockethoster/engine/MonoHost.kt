@@ -62,12 +62,24 @@ object MonoHost {
         tph_mono_set_crash_log(path)
     }
 
-    /** Starts the runtime if it isn't yet; null on success, else why it failed. Call off the main thread. */
-    fun ensureStarted(paths: DarwinPaths, maxHeapMb: Int? = null): String? {
+    /** The processor count the runtime started with (the CPU limit's threads), 0 when not limited. */
+    var startedProcessorCount: Int = 0
+        private set
+
+    /**
+     * Starts the runtime if it isn't yet; null on success, else why it failed. Call off the main thread.
+     * [processorCount] (the server's CPU limit in threads) becomes the runtime's processor count,
+     * which sizes its thread pool; like the heap limit it is read once, at start.
+     */
+    fun ensureStarted(paths: DarwinPaths, maxHeapMb: Int? = null, processorCount: Int? = null): String? {
         // The GC heap limit is read once, when the runtime starts: the first server of the app session sets it.
         if (!isStarted && maxHeapMb != null && maxHeapMb > 0) {
             setenv("MONO_GC_PARAMS", "max-heap-size=${maxHeapMb}m", 1)
             startedHeapMb = maxHeapMb
+        }
+        if (!isStarted && processorCount != null && processorCount > 0) {
+            setenv("DOTNET_PROCESSOR_COUNT", processorCount.toString(), 1)
+            startedProcessorCount = processorCount
         }
         val native = "${paths.frameworksDir}:${paths.bundleDir}"
         val rc = tph_mono_init(paths.dotnetDir, native, paths.bundleDir, paths.frameworksDir)

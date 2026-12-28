@@ -172,5 +172,6 @@ object SharedTextAndroid {
         SharedText.PUBLIC_IP_PORT_OUTSIDE_RELAY -> R.string.shared_public_ip_port_outside_relay
         SharedText.ENGINE_FORCE_STOP_UNSUPPORTED -> R.string.shared_engine_force_stop_unsupported
         SharedText.IOSL_MONO_DID_NOT_START -> R.string.shared_iosl_mono_did_not_start
+        SharedText.IOSL_CPU_THREADS -> R.string.shared_iosl_cpu_threads
     }
 }

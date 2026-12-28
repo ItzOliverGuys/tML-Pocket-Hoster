@@ -4,6 +4,8 @@ import com.tml.pockethoster.desktop.mods.DesktopModMemoryStore
 import com.tml.pockethoster.desktop.mods.DesktopModRepository
 import com.tml.pockethoster.desktop.sync.DesktopActiveSyncSession
 import com.tml.pockethoster.desktop.sync.DesktopSyncCoordinator
+import com.tml.pockethoster.domain.CpuLimit
+import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.FrpcConfigText
 import com.tml.pockethoster.domain.PublicIpPorts
@@ -313,13 +315,40 @@ class DesktopEngine(
                 startFrpTunnelAsync(server, scope, portOverride = server.world.port, attempt = 0)
             }
 
-            val pb = ProcessBuilder(launchSpec.command)
+            // CPU limit (Server settings → Performance): Linux wraps the command, Windows caps the
+            // process right after it starts (see DesktopCpuLimiter).
+            val cpuPercent = CpuLimit.normalizePercent(server.cpuLimitPercent)
+            val cpuCores = DesktopCpuLimiter.coreCount
+            val cpuMethod = if (cpuPercent != null) DesktopCpuLimiter.method(paths.os) else DesktopCpuLimitMethod.UNAVAILABLE
+            val tasksetCpus = if (cpuPercent != null && cpuMethod == DesktopCpuLimitMethod.TASKSET) {
+                DesktopCpuLimiter.tasksetCpus(cpuPercent, cpuCores)
+            } else {
+                emptyList()
+            }
+            if (cpuPercent != null) {
+                when (cpuMethod) {
+                    DesktopCpuLimitMethod.SYSTEMD_SCOPE -> appendLine(
+                        "[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_systemd, cpuPercent, cpuCores, CpuLimit.systemdQuotaPercent(cpuPercent, cpuCores))}",
+                        scope = scope,
+                    )
+                    DesktopCpuLimitMethod.TASKSET -> appendLine(
+                        "[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_taskset, cpuPercent, cpuCores, tasksetCpus.size, CpuLimit.formatCpuList(tasksetCpus))}",
+                        scope = scope,
+                    )
+                    DesktopCpuLimitMethod.UNAVAILABLE -> appendLine("[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_unavailable)}", isError = true, scope = scope)
+                    DesktopCpuLimitMethod.WINDOWS_JOB -> Unit
+                }
+            }
+            val command = DesktopCpuLimiter.wrapCommand(launchSpec.command, cpuPercent, cpuMethod, cpuCores, tasksetCpus)
+
+            val pb = ProcessBuilder(command)
                 .directory(launchSpec.workingDir)
                 .redirectErrorStream(true)
             pb.environment().putAll(launchSpec.envOverrides)
 
             val proc = pb.start()
             gameProcess = proc
+            if (cpuPercent != null) applyCpuLimitAfterStart(proc, cpuPercent, cpuCores, cpuMethod, scope)
             gameStdin = BufferedWriter(OutputStreamWriter(proc.outputStream, DesktopLaunchBuilder.stdinCharset(paths.os)))
             telemetryThread = startTelemetryThread(server, scope)
 
@@ -392,10 +421,38 @@ class DesktopEngine(
         }
     }
 
+    /** Windows: the Job Object cap. Linux: checks that systemd really set the quota. Never blocks the console. */
+    private fun applyCpuLimitAfterStart(proc: Process, percent: Int, cores: Int, method: DesktopCpuLimitMethod, scope: String) {
+        when (method) {
+            DesktopCpuLimitMethod.WINDOWS_JOB -> Thread({
+                val pid = runCatching { proc.pid() }.getOrNull() ?: return@Thread
+                val error = DesktopCpuLimiter.applyWindowsJob(pid, percent)
+                if (error == null) {
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_windows, percent, cores)}", scope = scope)
+                } else {
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_failed, error)}", isError = true, scope = scope)
+                }
+            }, "desktop-cpu-limit").apply {
+                isDaemon = true
+                start()
+            }
+            DesktopCpuLimitMethod.SYSTEMD_SCOPE -> {
+                val pid = runCatching { proc.pid() }.getOrNull() ?: return
+                if (DesktopCpuLimiter.systemdQuotaApplied(pid) == false) {
+                    appendLine("[Pocket Hoster] ${resString(Res.string.dengl_cpu_limit_not_enforced)}", isError = true, scope = scope)
+                }
+            }
+            else -> Unit
+        }
+    }
+
     private fun startTelemetryThread(server: ServerConfig, scope: String): Thread {
         monitorStop = AtomicBoolean(false)
         val stopFlag = monitorStop
         val limitMb = server.memoryLimitMb ?: 0
+        // Live CPU use of the server's process tree, as a percent of the whole PC.
+        val cpuMeter = CpuUsageMeter(DesktopCpuLimiter.coreCount)
+        cpuMeter.reset(System.nanoTime(), DesktopCpuLimiter.processTreeCpuNanos(gameProcess))
         return Thread({
             while (!stopFlag.get() && running.get() && !forceStopped.get()) {
                 val pollMs = when {
@@ -409,6 +466,9 @@ class DesktopEngine(
                     break
                 }
                 if (stopFlag.get() || !running.get()) break
+                cpuMeter.sample(System.nanoTime(), DesktopCpuLimiter.processTreeCpuNanos(gameProcess))?.let { pct ->
+                    _state.value = _state.value.copy(cpuPercent = pct)
+                }
                 val rss = DesktopTelemetry.readProcessTreeRssBytes(gameProcess, paths.os) +
                     DesktopTelemetry.readProcessTreeRssBytes(frpProcess, paths.os)
                 if (rss > 0L) {

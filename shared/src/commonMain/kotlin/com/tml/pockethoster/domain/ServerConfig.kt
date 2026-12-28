@@ -81,6 +81,16 @@ data class ServerConfig(
      * settings; null means automatic (see linux.MemoryAllocation).
      */
     val memoryLimitMb: Int? = null,
+    /**
+     * PC only: the most CPU the server may use, as a percent of the whole machine (10-99, see
+     * [CpuLimit]); null means no limit.
+     */
+    val cpuLimitPercent: Int? = null,
+    /**
+     * Android and iOS: how many CPU cores (Android, by CPU affinity) or worker threads (iOS,
+     * approximate) the server may use; null means all of them (no limit).
+     */
+    val cpuCoreLimit: Int? = null,
     /** Join password written to serverconfig.txt; empty means anyone can join. */
     val password: String = "",
     /** Message of the day written to serverconfig.txt (`motd=`); empty writes none. */
@@ -111,6 +121,8 @@ data class ServerDraft(
     val dotnetRuntime: String? = null,
     /** RAM allocation chosen in the wizard; null means Automatic. */
     val memoryLimitMb: Int? = null,
+    /** CPU cores chosen in the wizard (Android); null means all cores. */
+    val cpuCoreLimit: Int? = null,
     /** Public IP reverse tunnel configuration chosen in the wizard. */
     val publicIp: PublicIpConfig = PublicIpConfig(),
 )

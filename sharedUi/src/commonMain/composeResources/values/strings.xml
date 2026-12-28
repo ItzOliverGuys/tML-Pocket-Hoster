@@ -3454,4 +3454,42 @@
     <!-- iOS engine console, notification and relay messages -->
     <string name="shared_iosl_mono_did_not_start">The Mono runtime did not start</string>
 
+    <!-- CPU limit and live CPU usage (Server settings → Performance, Create server, console) -->
+    <string name="cpu_limit_title">CPU limit</string>
+    <string name="cpu_device_cores">This device has %1$d CPU cores</string>
+    <string name="cpu_no_limit_all_cores">No limit (all %1$d cores)</string>
+    <string name="cpu_label">CPU</string>
+    <string name="cpu_percent_value" formatted="false">%1$s% of the CPU (%2$s cores)</string>
+    <string name="cpu_threads_value" formatted="false">%1$s of %2$s threads (%3$s%)</string>
+    <string name="cpu_cores_value_android">%1$d of %2$d cores (%3$d%%)</string>
+    <string name="cpu_slider_min_percent" formatted="false">%1$s%</string>
+    <string name="cpu_slider_max_no_limit">No limit</string>
+    <string name="cpu_slider_one_core">1 core</string>
+    <string name="cpu_slider_one_thread">1 thread</string>
+    <string name="cpu_limit_hint_pc">A hard cap on how much of this PC's CPU the server may use. Applies the next time the server starts.</string>
+    <string name="cpu_limit_hint_android">Runs the server on that many CPU cores (the fastest ones the app may use) and leaves the rest free for the phone. Applies the next time the server starts.</string>
+    <string name="cpu_limit_hint_ios">Approximate: limits the server's worker threads and lowers its priority; iOS has no hard CPU cap. The first server started after opening the app sets the runtime's thread count.</string>
+    <string name="cpu_limit_method_windows">Enforced by a Windows Job Object hard CPU cap.</string>
+    <string name="cpu_limit_method_systemd">Enforced by a systemd CPU quota.</string>
+    <string name="cpu_limit_method_taskset">No systemd CPU quota is available here, so the server is pinned to whole cores instead (rounded up).</string>
+    <string name="cpu_limit_unavailable_linux">Not available on this PC: neither a systemd user CPU quota nor taskset was found. The server uses the whole CPU.</string>
+    <string name="cpu_limit_unavailable_windows">Not available on this PC: Windows PowerShell was not found. The server uses the whole CPU.</string>
+    <string name="cpu_limit_unavailable_os">Not available on this system. The server uses the whole CPU.</string>
+    <string name="cpu_limit_unavailable_android">Not available on this phone: the taskset tool was not found. The server uses every core.</string>
+    <string name="cpu_usage_device" formatted="false">CPU %1$s% of device</string>
+    <string name="cpu_usage_device_android">CPU %1$d%% of device</string>
+    <string name="cpu_usage_measuring">CPU …</string>
+    <string name="ss_performance_cpu_cores_android">%1$s · %2$d of %3$d cores</string>
+    <string name="hostlog_cpu_limit_cores">CPU limit: %1$d of %2$d cores (CPUs %3$s, CPU affinity of the whole server process tree)</string>
+    <string name="hostlog_cpu_limit_guest">CPU limit: %1$d of %2$d cores (CPUs %3$s, set inside Linux because the phone has no taskset tool)</string>
+    <string name="hostlog_cpu_limit_unavailable">CPU limit not applied: no taskset tool was found on the phone or in Linux. The server uses every core.</string>
+    <string name="hostlog_cpu_limit_check">CPU limit check: the server may run on CPUs %1$s</string>
+    <string name="dengl_cpu_limit_windows" formatted="false">CPU limit: %1$s% of %2$s cores (Windows Job Object hard cap)</string>
+    <string name="dengl_cpu_limit_systemd" formatted="false">CPU limit: %1$s% of %2$s cores (systemd scope, CPUQuota=%3$s%)</string>
+    <string name="dengl_cpu_limit_taskset" formatted="false">CPU limit: %1$s% of %2$s cores, pinned to %3$s cores (CPUs %4$s) with taskset</string>
+    <string name="dengl_cpu_limit_failed">CPU limit not applied: %1$s. The server uses the whole CPU.</string>
+    <string name="dengl_cpu_limit_not_enforced">CPU limit: systemd started the server but set no CPU quota, so the limit is not enforced.</string>
+    <string name="dengl_cpu_limit_unavailable">CPU limit not applied: this PC offers no way to limit it. The server uses the whole CPU.</string>
+    <string name="shared_iosl_cpu_threads">CPU: up to %1$s worker threads of %2$s cores, at utility priority (approximate; the runtime's thread count is set by the first server started in this app session).</string>
+
 </resources>
