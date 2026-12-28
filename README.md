@@ -236,6 +236,7 @@ Support the tML Pocket project: [Patreon](https://www.patreon.com/cw/tMLPocketLa
 - **[ItzOliverGuy](https://github.com/ItzOliverGuy)** / **[ItzOliverGuys](https://github.com/ItzOliverGuys)**: creator and maintainer
 - **[KinglessCrown](https://github.com/KinglessCrown)**: Windows and Linux port, Terra AWG + Mod World Studio, Android mod WorldGen injection, Workshop and mods, Public IP relay work
 - **[Khuraie](https://github.com/Khuraie)**: Discord sign-in, Cloud Sync and Shared Servers, Pixel Worlds across the app
+- **SonicRus**: Russian translation
 - The **tModLoader team** and everyone who contributes to the mod loader, its APIs and its documentation ([tModLoader on GitHub](https://github.com/tModLoader/tModLoader))
 - **FireworkSky** and the [tML Pocket Launcher](https://github.com/FireworkSky/tML-Pocket-Launcher) contributors
 - [Termux PRoot](https://github.com/termux/proot), [SteamKit](https://github.com/SteamRE/SteamKit) and [frp](https://github.com/fatedier/frp)
