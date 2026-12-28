@@ -83,11 +83,13 @@ class AndroidAwgModInjectorTest {
             extraGuestEnv = mapOf(
                 AndroidAwgModInjector.ENV_AWG_WLD to "${AndroidAwgModInjector.AWG_STAGE_GUEST_DIR}/world.wld",
                 AndroidAwgModInjector.ENV_SKIP_PASSES to "Micro Biomes",
+                AndroidAwgModInjector.ENV_MAP_OUT to "${AndroidAwgModInjector.AWG_STAGE_GUEST_DIR}/${AndroidAwgModInjector.MODDED_PREVIEW_NAME}",
             ),
         )
         assertTrue("--bind=${stageDir.absolutePath}:/srv/awg-stage" in inv.argv)
         assertTrue("POCKET_HOSTER_AWG_WLD=/srv/awg-stage/world.wld" in inv.argv)
         assertTrue("POCKET_HOSTER_AWG_SKIP_PASSES=Micro Biomes" in inv.argv)
+        assertTrue("POCKET_HOSTER_AWG_MAP_OUT=/srv/awg-stage/modded-preview.png" in inv.argv)
         assertTrue(inv.guestCommand.containsAll(listOf("-config", "/srv/awg-stage/awg-inject-serverconfig.txt")))
     }
 

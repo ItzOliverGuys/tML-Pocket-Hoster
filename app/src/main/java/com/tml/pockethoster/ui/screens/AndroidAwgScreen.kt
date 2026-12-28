@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -244,6 +245,10 @@ fun AndroidAwgScreen(
     var previewFile by remember(selectedServerId) {
         mutableStateOf(selectedServerId?.let { runner.previewFileFor(it) })
     }
+    var basePreviewFile by remember(selectedServerId) {
+        mutableStateOf(selectedServerId?.let { runner.basePreviewFileFor(it) })
+    }
+    var showModdedPreview by remember(selectedServerId) { mutableStateOf(true) }
     var previewRevision by remember { mutableIntStateOf(0) }
     var selectedHasAwgWorld by remember(selectedServerId) { mutableStateOf(false) }
     LaunchedEffect(selectedServer, previewRevision) {
@@ -253,16 +258,60 @@ fun AndroidAwgScreen(
     var revealSpoilers by remember { mutableStateOf(false) }
     var showZoomMapDialog by remember { mutableStateOf(false) }
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var basePreviewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(previewFile, previewRevision, revealSpoilers) {
-        val file = previewFile
-        if (!revealSpoilers || file == null || !file.isFile) {
+    val hasBaseComparison = basePreviewFile != null && basePreviewFile!!.isFile
+    val activePreviewFile = if (!showModdedPreview && hasBaseComparison) basePreviewFile else previewFile
+    val activePreviewBitmap = if (!showModdedPreview && hasBaseComparison) basePreviewBitmap else previewBitmap
+
+    val saveMapLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri ->
+        val src = activePreviewFile
+        if (uri == null || src == null || !src.isFile) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        src.inputStream().use { input -> input.copyTo(out) }
+                    } != null
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                context,
+                context.getString(if (saved) R.string.files_export_done else R.string.files_export_error),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    fun launchDownloadMapPng() {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val safeWorld = config.worldName.ifBlank { selectedServer?.name ?: "world" }
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val tag = if (hasBaseComparison && !showModdedPreview) "base" else if (hasBaseComparison) "modded" else "awg"
+        saveMapLauncher.launch("$safeWorld-$tag-map-$stamp.png")
+    }
+
+    LaunchedEffect(previewFile, basePreviewFile, previewRevision, revealSpoilers) {
+        if (!revealSpoilers) {
             previewBitmap = null
+            basePreviewBitmap = null
             return@LaunchedEffect
         }
-        previewBitmap = withContext(Dispatchers.IO) {
-            runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+        val mainFile = previewFile
+        val baseFile = basePreviewFile
+        val (mainBmp, baseBmp) = withContext(Dispatchers.IO) {
+            val m = mainFile?.takeIf { it.isFile }?.let {
+                runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull()
+            }
+            val b = baseFile?.takeIf { it.isFile }?.let {
+                runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull()
+            }
+            m to b
         }
+        previewBitmap = mainBmp
+        basePreviewBitmap = baseBmp
     }
 
     // Compact summary counts for collapsed accordion badges
@@ -380,6 +429,8 @@ fun AndroidAwgScreen(
                         backupNote,
                     )
                     previewFile = result.previewPngFile
+                    basePreviewFile = runner.basePreviewFileFor(srv.id)
+                    showModdedPreview = true
                     previewRevision++
                     onWorldImported()
                 }
@@ -391,10 +442,14 @@ fun AndroidAwgScreen(
         }
     }
 
-    val activeZoomBmp = previewBitmap
+    val activeZoomBmp = activePreviewBitmap
     if (showZoomMapDialog && activeZoomBmp != null) {
         ZoomableMapPreviewDialog(
             bitmap = activeZoomBmp,
+            hasComparison = hasBaseComparison && basePreviewBitmap != null,
+            showingModded = showModdedPreview,
+            onToggleModded = { showModdedPreview = it },
+            onDownloadPng = ::launchDownloadMapPng,
             onDismiss = { showZoomMapDialog = false },
         )
     }
@@ -1170,26 +1225,55 @@ fun AndroidAwgScreen(
                 }
             }
 
-            // 7. Spoiler-Guarded Zoomable Map Preview
+            // 7. Spoiler-Guarded Zoomable Map Preview (with Base vs Modded toggle & PNG Download)
             if (previewFile != null && previewFile!!.isFile) {
                 item {
-                    MobileAwgCard(stringResource(R.string.aawg_card_map_title), stringResource(R.string.aawg_card_map_subtitle)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MobileAwgCard(
+                        title = stringResource(R.string.aawg_card_map_title),
+                        subtitle = if (hasBaseComparison) {
+                            "Includes modded biomes, ores & structures (switch between Modded and Base AWG)"
+                        } else {
+                            stringResource(R.string.aawg_card_map_subtitle)
+                        },
+                        trailingBadge = if (hasBaseComparison) {
+                            if (showModdedPreview) "Modded" else "Base"
+                        } else null,
+                    ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { revealSpoilers = !revealSpoilers }, shape = RoundedCornerShape(12.dp)) {
                                 Icon(if (revealSpoilers) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(if (revealSpoilers) R.string.awg_hide_map_preview else R.string.awg_reveal_map_preview))
                             }
-                            if (revealSpoilers && previewBitmap != null) {
+                            if (revealSpoilers && activePreviewBitmap != null) {
                                 OutlinedButton(onClick = { showZoomMapDialog = true }, shape = RoundedCornerShape(12.dp)) {
                                     Icon(Icons.Outlined.ZoomIn, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Zoom")
                                 }
                             }
+                            OutlinedButton(onClick = ::launchDownloadMapPng, shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Outlined.CloudDownload, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Save PNG")
+                            }
+                        }
+                        if (revealSpoilers && hasBaseComparison) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = showModdedPreview,
+                                    onClick = { showModdedPreview = true },
+                                    label = { FitText("Modded Map") },
+                                )
+                                FilterChip(
+                                    selected = !showModdedPreview,
+                                    onClick = { showModdedPreview = false },
+                                    label = { FitText("Base AWG") },
+                                )
+                            }
                         }
                         if (revealSpoilers) {
-                            val bmp = previewBitmap
+                            val bmp = activePreviewBitmap
                             if (bmp != null) {
                                 Image(
                                     bitmap = bmp,
@@ -1350,6 +1434,10 @@ private fun MobileAwgSlider(label: String, value: Float, range: ClosedFloatingPo
 @Composable
 private fun ZoomableMapPreviewDialog(
     bitmap: ImageBitmap,
+    hasComparison: Boolean,
+    showingModded: Boolean,
+    onToggleModded: (Boolean) -> Unit,
+    onDownloadPng: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var scale by remember { mutableStateOf(1f) }
@@ -1424,11 +1512,27 @@ private fun ZoomableMapPreviewDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "${(scale * 100).toInt()}%  ·  Pinch or double-tap",
+                    text = "${(scale * 100).toInt()}%",
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
+                if (hasComparison) {
+                    OutlinedButton(
+                        onClick = { onToggleModded(!showingModded) },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = if (showingModded) "Modded" else "Base",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+                IconButton(onClick = onDownloadPng) {
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = "Save PNG", tint = Color.White)
+                }
                 IconButton(
                     onClick = {
                         val next = (scale / 1.5f).coerceAtLeast(1f)

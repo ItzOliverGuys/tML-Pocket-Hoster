@@ -321,6 +321,9 @@ class AndroidAwgModInjector(
             val guestWldPath = "$AWG_STAGE_GUEST_DIR/${staged.worldFile.name}"
             val guestConfigPath = "$AWG_STAGE_GUEST_DIR/$INJECT_CONFIG_NAME"
             val extraGuestEnv = linkedMapOf(ENV_AWG_WLD to guestWldPath)
+            if (config.generateMapPreview) {
+                extraGuestEnv[ENV_MAP_OUT] = "$AWG_STAGE_GUEST_DIR/$MODDED_PREVIEW_NAME"
+            }
             val cleanSkips = skipPassesCsv.trim()
             if (cleanSkips.isNotEmpty()) {
                 extraGuestEnv[ENV_SKIP_PASSES] = cleanSkips
@@ -466,7 +469,12 @@ class AndroidAwgModInjector(
                 return AndroidAwgResult.Failed(fullReason, proc.exitValue())
             }
 
-            val savedPreview = awgRunner.savePreviewMetadata(server.id, staged)
+            val moddedPreview = File(staged.stageDir, MODDED_PREVIEW_NAME)
+                .takeIf { it.isFile && it.length() > 0L }
+            if (moddedPreview != null) {
+                emitLog("[AWG Bridge] Rendered post-mod world map preview (${AndroidAwgRunner.formatMb(moddedPreview.length())}).")
+            }
+            val savedPreview = awgRunner.savePreviewMetadata(server.id, staged, moddedPreviewFile = moddedPreview)
             // Mod world generation ran on top of the Terra AWG base, so this world is no longer vanilla-only.
             if (cleanSelected.isEmpty()) {
                 AndroidAwgWorldMarker.record(appContext, server.id, targetWld)
@@ -522,8 +530,10 @@ class AndroidAwgModInjector(
         const val BRIDGE_ASSET_PATH = "awg/PocketHosterAwgBridge.tmod"
         const val AWG_STAGE_GUEST_DIR = "/srv/awg-stage"
         const val INJECT_CONFIG_NAME = "awg-inject-serverconfig.txt"
+        const val MODDED_PREVIEW_NAME = "modded-preview.png"
         const val ENV_AWG_WLD = "POCKET_HOSTER_AWG_WLD"
         const val ENV_SKIP_PASSES = "POCKET_HOSTER_AWG_SKIP_PASSES"
+        const val ENV_MAP_OUT = "POCKET_HOSTER_AWG_MAP_OUT"
         private const val SHIM_DIR = "linux/tools/hide_android"
         private const val MIB = 1024L * 1024L
 

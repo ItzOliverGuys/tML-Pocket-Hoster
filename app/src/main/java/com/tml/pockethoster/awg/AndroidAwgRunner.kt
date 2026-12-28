@@ -62,6 +62,10 @@ class AndroidAwgRunner(private val context: Context) {
         File(File(context.filesDir, "awg-previews"), "$serverId.png")
             .takeIf { it.isFile && it.length() > 0L }
 
+    fun basePreviewFileFor(serverId: String): File? =
+        File(File(context.filesDir, "awg-previews"), "$serverId-base.png")
+            .takeIf { it.isFile && it.length() > 0L }
+
     fun cancelActive() {
         val proc = activeProcess.getAndSet(null)
         if (proc != null && proc.isAlive) {
@@ -170,17 +174,40 @@ class AndroidAwgRunner(private val context: Context) {
         }
     }
 
-    /** Persists the preview PNG & last INI for [serverId] so the UI can inspect them anytime. */
-    fun savePreviewMetadata(serverId: String, staged: AndroidAwgStagedWorld): File? {
+    /**
+     * Persists the preview PNG(s) & last INI for [serverId] so the UI can inspect and download
+     * them anytime. When [moddedPreviewFile] is provided (rendered by PocketHosterAwgBridge after
+     * modded WorldGen), it becomes the primary `$serverId.png` while the Stage 1 Terra AWG base
+     * map is preserved at `$serverId-base.png` for before/after comparison.
+     */
+    fun savePreviewMetadata(
+        serverId: String,
+        staged: AndroidAwgStagedWorld,
+        moddedPreviewFile: File? = null,
+    ): File? {
         val previewsDir = File(context.filesDir, "awg-previews").apply { mkdirs() }
         File(previewsDir, "$serverId-terra-awg.ini").writeText(staged.iniText, Charsets.UTF_8)
+        val primaryDest = File(previewsDir, "$serverId.png")
+        val baseDest = File(previewsDir, "$serverId-base.png")
+
+        if (moddedPreviewFile != null && moddedPreviewFile.isFile && moddedPreviewFile.length() > 0L) {
+            moddedPreviewFile.copyTo(primaryDest, overwrite = true)
+            val basePng = staged.previewPngFile
+            if (basePng != null && basePng.isFile && basePng.length() > 0L) {
+                basePng.copyTo(baseDest, overwrite = true)
+            } else {
+                baseDest.delete()
+            }
+            return primaryDest
+        }
+
+        baseDest.delete()
         val png = staged.previewPngFile
-        return if (png != null && png.isFile) {
-            val dest = File(previewsDir, "$serverId.png")
-            png.copyTo(dest, overwrite = true)
-            dest
+        return if (png != null && png.isFile && png.length() > 0L) {
+            png.copyTo(primaryDest, overwrite = true)
+            primaryDest
         } else {
-            File(previewsDir, "$serverId.png").delete()
+            primaryDest.delete()
             null
         }
     }
