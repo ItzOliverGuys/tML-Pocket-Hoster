@@ -8,7 +8,8 @@ import org.json.JSONObject
 
 /**
  * How sure we are that a configuration works. VERIFIED means tested on the target device; no
- * data entry may use it until such a test has happened. SUPPORTED means the upstream project
+ * data entry may use it. The recommendation engine sets it at runtime when a server of that
+ * configuration has started on this device (ServerExecutionRecord). SUPPORTED means the upstream project
  * documents support (not tested here). [rank] orders them from worst (0) to best.
  */
 enum class CompatStatus(val label: String, val rank: Int) {

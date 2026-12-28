@@ -4,6 +4,7 @@ import com.tml.pockethoster.desktop.mods.DesktopModMemoryStore
 import com.tml.pockethoster.desktop.mods.DesktopModRepository
 import com.tml.pockethoster.desktop.sync.DesktopActiveSyncSession
 import com.tml.pockethoster.desktop.sync.DesktopSyncCoordinator
+import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.FreeFrpRelay
 import com.tml.pockethoster.domain.FrpcConfigText
 import com.tml.pockethoster.domain.PublicIpPorts
@@ -11,6 +12,7 @@ import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaConsoleText
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.engine.ConsoleLog
 import com.tml.pockethoster.engine.Engine
 import com.tml.pockethoster.engine.EngineAvailability
@@ -255,11 +257,13 @@ class DesktopEngine(
                 }
             }
 
-            val worldFileName = TerrariaServerConfigText.worldFileName(server)
+            // A chosen world file that is gone falls back to the world named after the world name.
+            val launchServer = WorldFileChoice.validatedAgainstFiles(server, worldsDir.list()?.toList().orEmpty())
+            val worldFileName = TerrariaServerConfigText.worldFileName(launchServer)
             val worldFile = File(worldsDir, "$worldFileName.wld")
             val configFile = paths.serverConfigFile(server.id)
             val configText = TerrariaServerConfigText.build(
-                server = server,
+                server = launchServer,
                 worldFilePath = worldFile.absolutePath,
                 worldsDirPath = worldsDir.absolutePath,
                 modsDirPath = modsDir.absolutePath,
@@ -396,6 +400,9 @@ class DesktopEngine(
         monitorStop = AtomicBoolean(false)
         val stopFlag = monitorStop
         val limitMb = server.memoryLimitMb ?: 0
+        // Live CPU use of the server's process tree, as a percent of the whole PC.
+        val cpuMeter = CpuUsageMeter(DesktopCpuUsage.coreCount)
+        cpuMeter.reset(System.nanoTime(), DesktopCpuUsage.processTreeCpuNanos(gameProcess))
         return Thread({
             while (!stopFlag.get() && running.get() && !forceStopped.get()) {
                 val pollMs = when {
@@ -409,6 +416,9 @@ class DesktopEngine(
                     break
                 }
                 if (stopFlag.get() || !running.get()) break
+                cpuMeter.sample(System.nanoTime(), DesktopCpuUsage.processTreeCpuNanos(gameProcess))?.let { pct ->
+                    _state.value = _state.value.copy(cpuPercent = pct)
+                }
                 val rss = DesktopTelemetry.readProcessTreeRssBytes(gameProcess, paths.os) +
                     DesktopTelemetry.readProcessTreeRssBytes(frpProcess, paths.os)
                 if (rss > 0L) {

@@ -11,6 +11,7 @@ import com.tml.pockethoster.install.TerrariaSource
 import com.tml.pockethoster.linux.DependencySetId
 import com.tml.pockethoster.linux.DependencySets
 import com.tml.pockethoster.linux.DpkgDatabase
+import com.tml.pockethoster.readiness.ServerExecutionRecord
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +76,8 @@ class RecommendationEngineTest {
         installed: List<InstalledComponent> = emptyList(),
         catalog: List<CatalogEntry>? = fullCatalog,
         today: String = "2026-12-19",
-    ) = RecommendationInput(software, selected, linux, device, installed, emptyList(), catalog, today)
+        executions: List<ServerExecutionRecord> = emptyList(),
+    ) = RecommendationInput(software, selected, linux, device, installed, emptyList(), catalog, today, serverExecutions = executions)
 
     private fun Recommendation.component(kind: RequiredKind) = components.first { it.kind == kind }
 
@@ -362,5 +364,33 @@ class RecommendationEngineTest {
             assertNotEquals(CompatStatus.VERIFIED, r.status)
             assertTrue(r.sources.isNotEmpty())
         }
+    }
+
+    @Test
+    fun aStartOnThisDeviceTurnsTheRecommendationVerifiedAndDropsArchOnlyWarnings() {
+        val start = ServerExecutionRecord(
+            ServerSoftware.TERRARIA, "1.4.6.2", ServerExecutionRecord.RuntimeKind.MONO, "6.12.0.199+dfsg-6", "debian-13", "arm64", 1,
+        )
+        val r = engine.recommend(input(software = ServerSoftware.TERRARIA, executions = listOf(start)))
+        assertEquals(CompatStatus.VERIFIED, r.status)
+        assertEquals(start, r.verifiedOnDevice)
+        assertTrue(r.warnings.none { it.contains("x86_64 only") })
+        // Another version is not proven by it.
+        val other = engine.recommend(input(software = ServerSoftware.TERRARIA, selected = "1.4.6.1", executions = listOf(start)))
+        assertEquals(CompatStatus.UNVERIFIED, other.status)
+        assertNull(other.verifiedOnDevice)
+    }
+
+    @Test
+    fun tmodloaderStartCountsOnlyWithTheInstalledDotnet() {
+        val start = ServerExecutionRecord(
+            ServerSoftware.TMODLOADER, "2026.10.3.1", ServerExecutionRecord.RuntimeKind.DOTNET, "8.0.22", "debian-13", "arm64", 1,
+        )
+        assertEquals(CompatStatus.VERIFIED, engine.recommend(input(executions = listOf(start))).status)
+        val replaced = engine.recommend(input(installed = listOf(installed(ComponentId.DOTNET_RUNTIME, "8.0.34")), executions = listOf(start)))
+        assertEquals(CompatStatus.UNVERIFIED, replaced.status)
+        val same = engine.recommend(input(installed = listOf(installed(ComponentId.DOTNET_RUNTIME, "8.0.22")), executions = listOf(start)))
+        assertEquals(CompatStatus.VERIFIED, same.status)
+        assertEquals(CompatStatus.VERIFIED, same.selectedStatus ?: same.status)
     }
 }

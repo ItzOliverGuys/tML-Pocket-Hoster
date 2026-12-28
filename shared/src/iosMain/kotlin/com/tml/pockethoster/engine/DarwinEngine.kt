@@ -5,10 +5,12 @@ package com.tml.pockethoster.engine
 import com.tml.pockethoster.text.SharedStrings
 import com.tml.pockethoster.text.SharedText
 
+import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
 import com.tml.pockethoster.domain.TerrariaConsoleText
 import com.tml.pockethoster.domain.TerrariaServerConfigText
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.install.TerrariaServerPackageSpec
 import com.tml.pockethoster.storage.ServerStorageLayout
 import com.tml.pockethoster.sync.core.DarwinActiveSyncSession
@@ -214,9 +216,11 @@ class DarwinEngine(
         if (!DarwinFs.mkdirs(worlds)) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_WORLDS_FOLDER))
         DarwinFs.mkdirs(paths.logsDir(server.id))
         val configPath = paths.configFile(server.id)
-        val worldFile = "$worlds/${TerrariaServerConfigText.worldFileName(server)}.wld"
+        // A chosen world file that is gone falls back to the world named after the world name.
+        val launchServer = WorldFileChoice.validatedAgainstFiles(server, DarwinFs.list(worlds))
+        val worldFile = "$worlds/${TerrariaServerConfigText.worldFileName(launchServer)}.wld"
         val configText = TerrariaServerConfigText.build(
-            server = server,
+            server = launchServer,
             worldFilePath = worldFile,
             worldsDirPath = worlds,
             modsDirPath = ServerStorageLayout.modsDir(paths.serversRoot, server.id),
@@ -243,6 +247,7 @@ class DarwinEngine(
             DarwinFs.mkdirs(ServerStorageLayout.modsDir(paths.serversRoot, server.id))
         }
         val heapMb = (server.memoryLimitMb ?: DEFAULT_HEAP_MB).coerceIn(MIN_HEAP_MB, MAX_HEAP_MB)
+        val cpuCores = DarwinCpu.coreCount
         _state.value = EngineState(EngineRunState.STARTING, server.id, server.name, SharedStrings.get(SharedText.DENG_STARTING))
         IosBackgroundHosting.serverStarted(server.id, server.name)
 
@@ -323,6 +328,20 @@ class DarwinEngine(
             splitter.finish()
             output.closeRead()
             dispatch_semaphore_signal(consoleDrained)
+        }
+
+        // Live CPU use of the app process (the server runs inside it) as a percent of the device.
+        MonoHost.startThread("cpu-usage") {
+            val meter = CpuUsageMeter(cpuCores)
+            meter.reset(DarwinCpu.monotonicNanos(), mapOf(0L to DarwinCpu.processCpuNanos()))
+            while (runNumber.value == run) {
+                sleep(4u)
+                if (runNumber.value != run || _state.value.runState !in ACTIVE) break
+                val cpuNanos = DarwinCpu.processCpuNanos()
+                if (cpuNanos < 0L) continue
+                val pct = meter.sample(DarwinCpu.monotonicNanos(), mapOf(0L to cpuNanos)) ?: continue
+                _state.update { if (it.serverId == server.id && it.runState in ACTIVE) it.copy(cpuPercent = pct) else it }
+            }
         }
 
         MonoHost.startThread("terraria-server") {

@@ -23,6 +23,7 @@ import com.tml.pockethoster.readiness.ReadinessEngine
 import com.tml.pockethoster.readiness.ReadinessInput
 import com.tml.pockethoster.readiness.ReadinessReport
 import com.tml.pockethoster.readiness.ReadinessStore
+import com.tml.pockethoster.readiness.ServerExecutionRecord
 import java.io.File
 import java.time.LocalDate
 
@@ -65,7 +66,10 @@ object ReadinessController {
             null
         }
         val runtimeCheck = if (distro != null && dotnet != null) store.loadRuntimeCheck(distro.id, dotnet.version) else null
-        val (compatStatus, compatReason) = compatFor(server, snapshot, compat, abis, app)
+        // Read from disk, not only the snapshot: the server runs in its own process (:server),
+        // so a start it saved may be newer than this process's last snapshot.
+        val executions = runCatching { store.loadServerExecutions() }.getOrNull() ?: snapshot.serverExecutions
+        val (compatStatus, compatReason) = compatFor(server, snapshot, compat, abis, app, executions)
         val report = ReadinessEngine.evaluate(
             ReadinessInput(
                 profileId = server.id,
@@ -85,6 +89,7 @@ object ReadinessController {
                 compatStatus = compatStatus,
                 compatReason = compatReason,
                 publicIpEnabled = server.publicIp.enabled,
+                serverExecutions = executions,
                 nowMillis = System.currentTimeMillis(),
                 targetArch = targetArch,
             ),
@@ -121,6 +126,7 @@ object ReadinessController {
         compat: CompatibilityData?,
         abis: List<String>,
         context: Context,
+        executions: List<ServerExecutionRecord>,
     ): Pair<CompatStatus, String?> {
         val data = compat ?: return CompatStatus.UNKNOWN to null
         return runCatching {
@@ -135,6 +141,7 @@ object ReadinessController {
                     catalog = null,
                     today = LocalDate.now().toString(),
                     distroPackages = snapshot.distroPackages,
+                    serverExecutions = executions,
                 ),
             )
             (r.selectedStatus ?: r.status) to r.warnings.firstOrNull()

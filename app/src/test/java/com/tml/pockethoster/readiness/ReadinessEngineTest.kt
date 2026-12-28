@@ -55,6 +55,7 @@ class ReadinessEngineTest {
         natives: NativeCheckReport? = goodNatives,
         compat: CompatStatus = CompatStatus.UNVERIFIED,
         executionVerified: Boolean = false,
+        executions: List<ServerExecutionRecord> = emptyList(),
     ) = ReadinessInput(
         profileId = "p1",
         software = software,
@@ -73,6 +74,7 @@ class ReadinessEngineTest {
         compatStatus = compat,
         compatReason = null,
         serverExecutionVerified = executionVerified,
+        serverExecutions = executions,
         nowMillis = 10,
     )
 
@@ -236,5 +238,58 @@ class ReadinessEngineTest {
         )
         assertEquals(CheckStatus.PASSED, withFrp.check("frpc").status)
         assertEquals(ReadinessState.UNVERIFIED, withFrp.state)
+    }
+
+    private fun tmlStart(runtime: String = "8.0.34", version: String = "2026.10.3.1", distro: String = "debian-13", at: Long = 50) =
+        ServerExecutionRecord(ServerSoftware.TMODLOADER, version, ServerExecutionRecord.RuntimeKind.DOTNET, runtime, distro, "arm64", at)
+
+    @Test
+    fun oneSuccessfulStartOfThisCombinationMakesItReady() {
+        val r = ReadinessEngine.evaluate(input(executions = listOf(tmlStart())))
+        assertEquals(ReadinessState.READY, r.state)
+        assertEquals(tmlStart(), r.verifiedBy)
+        assertEquals(CheckStatus.PASSED, r.check("server-run").status)
+        assertEquals(50L, r.lastVerifiedAtMillis)
+        assertNotEquals(ReadinessEngine.NO_EXECUTION_TEST, r.explanation)
+    }
+
+    @Test
+    fun aStartWithAnotherRuntimeVersionOrSoftwareVersionDoesNotCount() {
+        assertEquals(ReadinessState.UNVERIFIED, ReadinessEngine.evaluate(input(executions = listOf(tmlStart(runtime = "8.0.22")))).state)
+        assertEquals(ReadinessState.UNVERIFIED, ReadinessEngine.evaluate(input(executions = listOf(tmlStart(version = "2026.10.3.0")))).state)
+        assertEquals(ReadinessState.UNVERIFIED, ReadinessEngine.evaluate(input(executions = listOf(tmlStart(distro = "ubuntu-24.04")))).state)
+    }
+
+    @Test
+    fun aServerStartStandsInForTheSeparateDotnetCheck() {
+        val r = ReadinessEngine.evaluate(input(runtimeCheck = null, executions = listOf(tmlStart())))
+        assertEquals(CheckStatus.PASSED, r.check("runtime-run").status)
+        assertEquals(ReadinessState.READY, r.state)
+        // Without the start, the missing check still needs attention.
+        assertEquals(ReadinessState.NEEDS_ATTENTION, ReadinessEngine.evaluate(input(runtimeCheck = null)).state)
+    }
+
+    @Test
+    fun missingPiecesStillWinOverAnOldStart() {
+        val r = ReadinessEngine.evaluate(input(dpkg = dpkg(debianDeps - "libicu76"), executions = listOf(tmlStart())))
+        assertEquals(ReadinessState.NEEDS_INSTALLATION, r.state)
+    }
+
+    @Test
+    fun terrariaBecomesReadyAfterAStartWithTheInstalledMono() {
+        val mono = DependencySets.get(ComponentId.DEBIAN_13, DependencySetId.MONO)!!.packageNames
+        val start = ServerExecutionRecord(ServerSoftware.TERRARIA, "1.4.6.2", ServerExecutionRecord.RuntimeKind.MONO, "1.0", "debian-13", "arm64", 70)
+        val r = ReadinessEngine.evaluate(
+            input(
+                software = ServerSoftware.TERRARIA,
+                installed = everything + installed(ComponentId.TERRARIA_SERVER, "1.4.6.2"),
+                dpkg = dpkg(mono),
+                runtimeCheck = null,
+                natives = null,
+                executions = listOf(start),
+            ),
+        )
+        assertEquals(ReadinessState.READY, r.state)
+        assertEquals(start, r.verifiedBy)
     }
 }

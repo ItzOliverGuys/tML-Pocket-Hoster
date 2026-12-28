@@ -119,7 +119,7 @@ internal fun ReadinessSection(server: ServerConfig, onOpenInstallations: (() -> 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                CompatStatusChip(r.compatStatus)
+                CompatStatusChip(r.compatStatus, verifiedOnDevice = r.verifiedBy != null)
             }
             Text(r.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ReadinessRow(stringResource(R.string.review_software), r.software)

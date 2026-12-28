@@ -1,5 +1,7 @@
 package com.tml.pockethoster.service
 
+import com.tml.pockethoster.readiness.ReadinessStore
+import com.tml.pockethoster.readiness.ServerExecutionRecord
 import com.tml.pockethoster.AppStrings
 
 import androidx.core.app.ServiceCompat
@@ -11,6 +13,8 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.system.Os
+import android.system.OsConstants
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -29,6 +33,7 @@ import com.tml.pockethoster.data.TmlServerCopier
 import com.tml.pockethoster.data.WorldSnapshotStore
 import com.tml.pockethoster.domain.ServerAutomationConfig
 import com.tml.pockethoster.domain.LinuxEnvironment
+import com.tml.pockethoster.domain.CpuUsageMeter
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerConfigValidator
 import com.tml.pockethoster.domain.ServerSoftware
@@ -52,6 +57,7 @@ import com.tml.pockethoster.linux.MemoryAllocation
 import com.tml.pockethoster.linux.ProcessTree
 import com.tml.pockethoster.linux.ProotAvailability
 import com.tml.pockethoster.linux.ProotEnvironment
+import com.tml.pockethoster.linux.ServerCpuUsage
 import com.tml.pockethoster.linux.ProotRunner
 import com.tml.pockethoster.linux.RootfsPreparer
 import com.tml.pockethoster.linux.ServerTelemetry
@@ -131,6 +137,8 @@ class ServerHostService : Service() {
     @Volatile private var frpSkipped: Boolean = false
     @Volatile private var activeRssBytes: Long = 0L
     @Volatile private var activeMemoryLimitMb: Int = 0
+    /** The server's CPU use as a percent of the phone; negative until measured. */
+    @Volatile private var activeCpuPercent: Float = -1f
     @Volatile private var activeAutomation: ServerAutomationConfig = ServerAutomationConfig()
     @Volatile private var worldExistedBeforeStart: Boolean = true
     private val firstWorldGenRestartTriggered = AtomicBoolean(false)
@@ -143,6 +151,8 @@ class ServerHostService : Service() {
     @Volatile private var syncSaveBaselineMtime: Long = 0L
     @Volatile private var syncSaveSawComplete: Boolean = false
     @Volatile private var syncHeartbeatStop = AtomicBoolean(true)
+    /** What this run is (software, runtime, Linux), saved as proof the first time it reaches RUNNING. */
+    @Volatile private var pendingExecution: ServerExecutionRecord? = null
 
     private val incomingHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
@@ -234,6 +244,7 @@ class ServerHostService : Service() {
         tunnelState = TunnelState.OFF
         tunnelDetail = null
         activeRssBytes = 0L
+        activeCpuPercent = -1f
         activeMemoryLimitMb = 0
         playerTracker.reset()
         crashGuard.reset()
@@ -283,6 +294,7 @@ class ServerHostService : Service() {
                     tunnelState = TunnelState.OFF
                     tunnelDetail = null
                     activeRssBytes = 0L
+                    activeCpuPercent = -1f
                     playerTracker.reset()
                     firstWorldGenRestartTriggered.set(false)
                     closeSessionWriter(exit, getString(R.string.hostlog_session_restarted))
@@ -316,6 +328,7 @@ class ServerHostService : Service() {
                         tunnelState = TunnelState.OFF
                         tunnelDetail = null
                         activeRssBytes = 0L
+                        activeCpuPercent = -1f
                         playerTracker.reset()
                         firstWorldGenRestartTriggered.set(false)
                         closeSessionWriter(exit, getString(R.string.hostlog_session_watchdog_restart))
@@ -332,6 +345,7 @@ class ServerHostService : Service() {
                 if (exit != null) {
                     lastExitCode = exit
                     activeRssBytes = 0L
+                    activeCpuPercent = -1f
                     playerTracker.reset()
                     if (exit == 0 || currentState == ServerRunState.STOPPING) {
                         updateState(ServerRunState.STOPPED, getString(R.string.host_stopped_exit, exit))
@@ -366,10 +380,15 @@ class ServerHostService : Service() {
 
     /** Prepares and runs the server once. Returns its exit code, or null when it never started. */
     private fun runOnce(serverId: String): Int? {
-        val server = ServerRepository(filesDir).loadServer(serverId)
+        val repository = ServerRepository(filesDir)
+        // A world file chosen in Server settings that is no longer in the world folder is cleared
+        // here, so the server loads the world named after its world name, as before.
+        val server = repository.loadServer(serverId)
+            ?.let { repository.validateWorldSelection(it, ServerRuntimePaths.worldsDir(filesDir, it.id)) }
             ?: return fail(getString(R.string.host_profile_disappeared))
         activePort = server.world.port
         activeSoftware = server.software
+        pendingExecution = null
 
         val syncCoordinator = ServerSyncCoordinator(filesDir)
         val syncSession = try {
@@ -526,6 +545,15 @@ class ServerHostService : Service() {
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
+        pendingExecution = ServerExecutionRecord(
+            software = ServerSoftware.TMODLOADER,
+            softwareVersion = tml.versionTag,
+            runtimeType = ServerExecutionRecord.RuntimeKind.DOTNET,
+            runtimeVersion = dotnet.version,
+            distroId = distro.id,
+            architecture = targetArch.dpkgArch,
+            startedAtMillis = 0L,
+        )
         updateState(ServerRunState.STARTING, getString(R.string.host_starting_tml))
         updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
@@ -670,6 +698,18 @@ class ServerHostService : Service() {
         processPid = pidOf(started)
         stdin = OutputStreamWriter(started.outputStream, Charsets.UTF_8)
         writePidFile(processPid)
+        val monoVersion = mono?.version?.takeIf { it.isNotBlank() }
+        pendingExecution = monoVersion?.let { v ->
+            ServerExecutionRecord(
+                software = ServerSoftware.TERRARIA,
+                softwareVersion = terraria.version,
+                runtimeType = ServerExecutionRecord.RuntimeKind.MONO,
+                runtimeVersion = v,
+                distroId = distro.id,
+                architecture = mono?.architecture,
+                startedAtMillis = 0L,
+            )
+        }
         updateState(ServerRunState.STARTING, if (worldExists) getString(R.string.host_starting_terraria) else getString(R.string.host_generating_world))
         updateNotification(server.name, getString(R.string.host_starting_port, server.world.port))
         frpSetup?.let { startFrpTunnel(it) }
@@ -774,6 +814,30 @@ class ServerHostService : Service() {
         start()
     }
 
+    /**
+     * Saves this run as proof that its combination (software version, runtime, Linux) works on
+     * this device, so Readiness shows Ready and the recommendation / Installations show Verified.
+     * Once per process start; a failure to save never affects the running server.
+     */
+    private fun recordVerifiedStart() {
+        val pending = pendingExecution ?: return
+        pendingExecution = null
+        val record = pending.copy(startedAtMillis = System.currentTimeMillis())
+        runCatching { ReadinessStore(filesDir).saveServerExecution(record) }.onSuccess {
+            appendLine(
+                "$APP " + getString(
+                    R.string.hostlog_verified_on_device,
+                    if (record.software == ServerSoftware.TERRARIA) "Terraria" else "tModLoader",
+                    record.softwareVersion,
+                    if (record.runtimeType == ServerExecutionRecord.RuntimeKind.MONO) "Mono" else ".NET",
+                    record.runtimeVersion,
+                    ComponentId.entries.firstOrNull { it.id == record.distroId }?.displayName ?: record.distroId,
+                ),
+                isError = false,
+            )
+        }
+    }
+
     private fun handleServerLine(line: String, isError: Boolean) {
         appendLine(line, isError)
         if (TmlLinuxLaunch.isPreloadFailure(line)) {
@@ -793,6 +857,7 @@ class ServerHostService : Service() {
             updateState(ServerRunState.RUNNING, runningDetail)
             updateNotification(activeServerName ?: getString(R.string.ss_page_server), runningDetail)
             announcePublicIpWhenReady()
+            recordVerifiedStart()
             if (!worldExistedBeforeStart &&
                 activeAutomation.restartAfterFirstWorldGen &&
                 firstWorldGenRestartTriggered.compareAndSet(false, true)
@@ -860,10 +925,20 @@ class ServerHostService : Service() {
         }
     }
 
+    private fun clockTicksPerSecond(): Long =
+        runCatching { Os.sysconf(OsConstants._SC_CLK_TCK) }.getOrDefault(100L).takeIf { it > 0L } ?: 100L
+
     private fun startTelemetryAndAutoSaveThread(): Thread {
         lowMemoryGuard.reset()
         monitorStop = AtomicBoolean(false)
         val stopFlag = monitorStop
+        // Live CPU use of the PRoot tree as a percent of the phone, from /proc/<pid>/stat.
+        val nanosPerTick = 1_000_000_000L / clockTicksPerSecond()
+        val cpuMeter = CpuUsageMeter(ServerCpuUsage.deviceCoreCount())
+        fun treeCpuNanos(pid: Int?): Map<Long, Long> = if (pid == null) emptyMap() else {
+            runCatching { ServerCpuUsage.readProcessTreeCpuTicks(pid) }.getOrDefault(emptyMap()).mapValues { it.value * nanosPerTick }
+        }
+        cpuMeter.reset(System.nanoTime(), treeCpuNanos(processPid))
         return Thread(
             {
                 var lastBroadcastRss = -1L
@@ -881,6 +956,8 @@ class ServerHostService : Service() {
 
                     val pid = processPid
                     if (pid != null) {
+                        val cpuPct = cpuMeter.sample(System.nanoTime(), treeCpuNanos(pid))
+                        if (cpuPct != null) activeCpuPercent = cpuPct
                         var rss = runCatching { ServerTelemetry.readProcessTreeRssBytes(pid) }.getOrDefault(0L)
                         val fPid = frpPid
                         if (fPid != null) {
@@ -890,7 +967,7 @@ class ServerHostService : Service() {
                             activeRssBytes = rss
                             // Broadcast every change, so every RAM stat in the app follows the
                             // process as closely as the sample interval allows.
-                            if (rss != lastBroadcastRss) {
+                            if (rss != lastBroadcastRss || cpuPct != null) {
                                 lastBroadcastRss = rss
                                 updateState(currentState, statusDetail)
                             }
@@ -1377,6 +1454,7 @@ class ServerHostService : Service() {
         putString(ServerProcessProtocol.KEY_TUNNEL_DETAIL, tunnelDetail)
         putLong(ServerProcessProtocol.KEY_RSS_BYTES, activeRssBytes)
         putInt(ServerProcessProtocol.KEY_MEMORY_LIMIT_MB, activeMemoryLimitMb)
+        putFloat(ServerProcessProtocol.KEY_CPU_PERCENT, activeCpuPercent)
         val players = playerTracker.snapshot()
         putInt(ServerProcessProtocol.KEY_ONLINE_PLAYERS, players.size)
         putStringArrayList(ServerProcessProtocol.KEY_ONLINE_PLAYER_NAMES, ArrayList(players))

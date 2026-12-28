@@ -617,15 +617,15 @@
     <string name="awg_installed_track">Installed Terra AWG %1$s.</string>
     <string name="awg_studio_title">Terra AWG + Mod World Studio</string>
     <string name="awg_studio_subtitle">Customize a Terra AWG base world first, then pick tModLoader mods to inject or attach directly.</string>
-    <string name="awg_card_target_title">1 · Target Server</string>
+    <string name="awg_card_target_title">Target Server</string>
     <string name="awg_card_target_subtitle">Choose which server receives the customized world and mod selection</string>
     <string name="awg_no_servers">No server profiles yet. Create a server first so Terra AWG has a Worlds folder to import into.</string>
     <string name="awg_has_wld_suffix">(has .wld)</string>
     <string name="awg_version_mismatch">Version mismatch: %1$s runs %2$s. Recommended track is %3$s.</string>
     <string name="awg_server_running_warning">%1$s is currently running. Stop the server before overwriting its world file.</string>
-    <string name="awg_card_presets_title">2 · World Presets</string>
+    <string name="awg_card_presets_title">World Presets</string>
     <string name="awg_card_presets_subtitle">Pick a themed Terra AWG world style (including Bridges, Buried, Downfall, Microcosm, Mountaineer &amp; Webbed)</string>
-    <string name="awg_card_world_title">3 · Customize Base World</string>
+    <string name="awg_card_world_title">Customize Base World</string>
     <string name="awg_card_world_subtitle">[world] — Name, seed, size (or custom W × H), difficulty, evil &amp; starter home</string>
     <string name="awg_world_name_label">World Name (in-game)</string>
     <string name="awg_seed_label">Seed (blank = RANDOM)</string>
@@ -637,7 +637,7 @@
     <string name="awg_world_evil">World Evil</string>
     <string name="awg_starter_home">Starter Home at Spawn</string>
     <string name="awg_starter_home_subtitle">Generate a ready-to-use base right at spawn (home = true)</string>
-    <string name="awg_card_variations_title">4 · Variations &amp; Secret Seeds</string>
+    <string name="awg_card_variations_title">Variations &amp; Secret Seeds</string>
     <string name="awg_card_variations_subtitle">[variation] — Mix biome layouts, spawn rules, modifiers, and secret seeds freely</string>
     <string name="awg_biome_layout">Biome Layout</string>
     <string name="awg_spawn_location">Spawn Location</string>
@@ -666,7 +666,7 @@
     <string name="awg_aether_layout">Aether Layout</string>
     <string name="awg_loot_randomizer">Loot Randomizer</string>
     <string name="awg_connected_teleporters">Connected Teleporters</string>
-    <string name="awg_card_mods_title">5 · Pick Mods for This World (%1$s selected)</string>
+    <string name="awg_card_mods_title">Pick Mods for This World (%1$s selected)</string>
     <string name="awg_card_mods_subtitle">Choose mods from this server and your shared library, then optionally inject their WorldGen biomes/ores/structures onto your Terra AWG world</string>
     <string name="awg_inject_title">Inject Mod WorldGen Passes (PocketHosterAwgBridge)</string>
     <string name="awg_inject_subtitle">Runs headless tModLoader on top of the Terra AWG .wld so selected content mods generate their biomes, ores &amp; chests, then removes the bridge automatically</string>
@@ -2163,7 +2163,14 @@
     <string name="check_status_unsupported">Unsupported</string>
     <string name="check_status_not_checked">Not checked yet</string>
     <string name="check_status_limited">Passed with limitations</string>
-    <string name="readiness_no_execution_test">Dependencies were checked on this device, but the server itself has never been started here: this app has no server launcher yet. It stays Unverified until a real server run on this device succeeds.</string>
+    <string name="readiness_no_execution_test">Dependencies were checked on this device, but no server with this software version, runtime and Linux environment has started here yet. Start the server once: after one successful start (the console shows the server started) it becomes Ready.</string>
+    <string name="readiness_server_started_here">Server started on this device</string>
+    <string name="readiness_server_started_here_detail">Version %1$s with runtime %2$s reached the started state on this device.</string>
+    <string name="readiness_runtime_proven_by_server_start">A server started here with .NET %1$s, so .NET runs in this Linux environment.</string>
+    <string name="compat_status_verified_on_device">Verified on this device</string>
+    <string name="rec_why_verified_on_device">Verified on this device: %1$s %2$s started here with %3$s %4$s on %5$s.</string>
+    <string name="instov_verified_on_device">Verified on this device: version %1$s started here with %2$s %3$s on %4$s.</string>
+    <string name="hostlog_verified_on_device">Verified on this device: %1$s %2$s with %3$s %4$s on %5$s reached the started state.</string>
     <string name="readiness_this_device_runs_arm64_v8a">This device runs arm64-v8a (%1$s).</string>
     <string name="readiness_this_device_runs_armeabi_v7a">This device runs armeabi-v7a (%1$s).</string>
     <string name="readiness_this_device_reports_only_arm64">This device reports %1$s; only arm64-v8a and armeabi-v7a are supported.</string>
@@ -3114,6 +3121,25 @@
     <string name="aawg_card_map_title">World Map Preview</string>
     <string name="aawg_card_map_subtitle">Hidden by default to avoid spoilers</string>
 
+    <!-- Terra AWG step-by-step wizard (Android AndroidAwgScreen.kt, PC DesktopAwgTab.kt) -->
+    <string name="awg_step_review_title">Review &amp; Generate</string>
+    <string name="awg_step_review_subtitle">Check your choices, then generate the world and import it into the server.</string>
+    <string name="awg_step_hint_server">Choose a target server to continue.</string>
+    <string name="awg_step_hint_name">Enter a world name to continue.</string>
+    <string name="awg_step_hint_size">Custom size must be %1$s–%2$s wide and %3$s–%4$s tall.</string>
+    <string name="awg_review_summary_title">Your choices</string>
+    <string name="awg_review_server">Server</string>
+    <string name="awg_review_engine">Engine</string>
+    <string name="awg_review_preset">Preset</string>
+    <string name="awg_review_preset_custom">Custom</string>
+    <string name="awg_review_seed_random">Random</string>
+    <string name="awg_review_yes">Yes</string>
+    <string name="awg_review_no">No</string>
+    <string name="awg_review_none">None</string>
+    <string name="awg_review_mods">Mods</string>
+    <string name="awg_review_mods_selected">%1$s selected</string>
+    <string name="awg_review_mods_inject">Inject mod WorldGen</string>
+
     <!-- Android Terra AWG engine (AndroidAwgConfig.kt, AndroidAwgRunner.kt) -->
     <string name="aawg_default_world_name">Terra AWG World</string>
     <string name="aawg_binary_not_packaged">Native Terra AWG binary (%1$s) is not packaged in this APK. Install a CI release APK built with NDK support.</string>
@@ -3454,4 +3480,17 @@
     <!-- iOS engine console, notification and relay messages -->
     <string name="shared_iosl_mono_did_not_start">The Mono runtime did not start</string>
 
+    <!-- Live CPU usage of the running server (console, next to RAM) -->
+    <string name="cpu_usage_device" formatted="false">CPU %1$s% of device</string>
+    <string name="cpu_usage_device_android">CPU %1$d%% of device</string>
+    <string name="cpu_usage_measuring">CPU …</string>
+
+    <!-- World to load (several .wld files in the world folder) -->
+    <string name="world_pick_title">World to load</string>
+    <string name="world_pick_desc">This server's world folder has several worlds. Pick the one the server loads when it starts.</string>
+    <string name="world_pick_default">Default: %1$s.wld (from the world name)</string>
+    <string name="world_pick_details">%1$s · changed %2$s</string>
+    <string name="world_pick_missing">The chosen world %1$s.wld is no longer in the world folder, so the server loads %2$s.wld.</string>
+    <string name="world_pick_summary">Loads %1$s.wld</string>
+    <string name="repo_invalid_world_file">Invalid world file name</string>
 </resources>

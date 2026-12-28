@@ -526,4 +526,11 @@
 
     <string name="app_settings_subtitle">Runtimes, appearance &amp; community</string>
     <string name="app_tml_missing_body">This server needs a tModLoader server package. Install one from Settings → Installations, then press Start again.</string>
+    <string name="world_pick_title">Мир для загрузки</string>
+    <string name="world_pick_desc">В папке мира этого сервера несколько миров. Выберите, какой из них сервер загрузит при запуске.</string>
+    <string name="world_pick_default">По умолчанию: %1$s.wld (по названию мира)</string>
+    <string name="world_pick_details">%1$s · изменён %2$s</string>
+    <string name="world_pick_missing">Выбранного мира %1$s.wld больше нет в папке мира, поэтому сервер загрузит %2$s.wld.</string>
+    <string name="world_pick_summary">Загружается %1$s.wld</string>
+    <string name="repo_invalid_world_file">Недопустимое имя файла мира</string>
 </resources>

@@ -15,6 +15,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSFileCreationDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeDirectory
@@ -24,6 +25,7 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.posix.memcpy
 
@@ -141,6 +143,11 @@ object DarwinFs {
 
     /** When the file at [path] was created, or null. */
     fun creationDate(path: String): NSDate? = fm.attributesOfItemAtPath(path, null)?.get(NSFileCreationDate) as? NSDate
+
+    /** When the file at [path] last changed, in epoch milliseconds, or null. */
+    fun modifiedMs(path: String): Long? =
+        (fm.attributesOfItemAtPath(path, null)?.get(NSFileModificationDate) as? NSDate)
+            ?.let { (it.timeIntervalSince1970 * 1000.0).toLong() }
 
     fun copy(from: String, to: String): Boolean = fm.copyItemAtPath(from, toPath = to, error = null)
 

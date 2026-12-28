@@ -277,6 +277,7 @@ fun CreateServerScreen(
                     distroPackages = installs.distroPackages,
                     packageInstallAvailable = installs.packageInstall is ProotAvailability.Available,
                     packageInstallUnavailableReason = (installs.packageInstall as? ProotAvailability.Unavailable)?.reason,
+                    serverExecutions = installs.serverExecutions,
                 ),
             )
         }

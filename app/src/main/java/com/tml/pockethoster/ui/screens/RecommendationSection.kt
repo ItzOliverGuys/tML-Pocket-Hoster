@@ -93,7 +93,7 @@ internal fun RecommendationSection(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                CompatStatusChip(r.status)
+                CompatStatusChip(r.status, verifiedOnDevice = r.verifiedOnDevice != null)
             }
             // One line: version, runtime, Linux. The details live in the docs, not on screen.
             Text(
@@ -134,7 +134,11 @@ internal fun RecommendationSection(
 }
 
 @Composable
-internal fun CompatStatusChip(status: CompatStatus) {
+internal fun CompatStatusChip(
+    status: CompatStatus,
+    /** True when a server of this configuration started on this device: labelled "Verified on this device". */
+    verifiedOnDevice: Boolean = false,
+) {
     val (container, content) = when (status) {
         CompatStatus.VERIFIED, CompatStatus.SUPPORTED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         CompatStatus.UNSUPPORTED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
@@ -147,7 +151,7 @@ internal fun CompatStatusChip(status: CompatStatus) {
         border = if (container == Color.Transparent) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
     ) {
         Text(
-            text = status.label,
+            text = if (verifiedOnDevice && status == CompatStatus.VERIFIED) stringResource(R.string.compat_status_verified_on_device) else status.label,
             style = MaterialTheme.typography.labelMedium,
             color = content,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

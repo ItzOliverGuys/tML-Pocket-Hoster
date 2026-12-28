@@ -40,6 +40,12 @@ data class WorldSettings(
     val seed: String,
     val maxPlayers: Int,
     val port: Int,
+    /**
+     * The world file to load, as its file name without ".wld" (e.g. "Calamity" for
+     * `Calamity.wld`), chosen in Server settings when the world folder holds several worlds.
+     * Null loads the world named after [worldName], as before. See [WorldFileChoice].
+     */
+    val selectedWorldFile: String? = null,
 )
 
 data class ServerAutomationConfig(
