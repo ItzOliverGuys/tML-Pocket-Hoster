@@ -626,16 +626,18 @@ def write_enabled_json(mods_dir: Path, mod_ids: List[str]) -> None:
 
 def parse_mod_load_audit(lines: List[str], server_log_lines: List[str]) -> Dict[str, Any]:
     """Audits mod loading using the parent server.log (when present, immune to SubworldLibrary child stdout) + stdout."""
-    use_server_log = any("Finding Mods..." in l for l in server_log_lines)
+    # Use 'Constructing Mods...' (logged strictly ONCE per mod-load pass; tML logs 'Finding Mods...'
+    # twice per clean startup — once in ModOrganizer.FindMods() and again in ModLoader.Load()).
+    use_server_log = any("[tML]: Constructing Mods..." in l for l in server_log_lines)
     primary = server_log_lines if use_server_log else lines
 
     if use_server_log:
-        find_indices = [i for i, l in enumerate(primary) if "[tML]: Finding Mods..." in l]
+        cycle_indices = [i for i, l in enumerate(primary) if "[tML]: Constructing Mods..." in l]
     else:
-        find_indices = [i for i, l in enumerate(primary) if l.strip() == "Finding Mods..."]
+        cycle_indices = [i for i, l in enumerate(primary) if l.strip() == "Constructing Mods..."]
 
-    reload_cycles = max(0, len(find_indices) - 1)
-    final_slice = primary[find_indices[-1]:] if find_indices else primary
+    reload_cycles = max(0, len(cycle_indices) - 1)
+    final_slice = primary[cycle_indices[-1]:] if cycle_indices else primary
 
     finalized_mods: List[str] = []
     seen_finalized = set()
@@ -878,7 +880,7 @@ def evaluate_run(
     bridge_settled = extract_matching(s2_lines, "[AWG Bridge] Settled modded liquids cleanly before saving.")
     bridge_tiles = extract_matching(s2_lines, "[AWG Bridge] Modded tiles placed by mod:")
     bridge_chests = extract_matching(s2_lines, "[AWG Bridge] Verified ")
-    bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated ")
+    bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated failure in pass ")
 
     s2_mod_audit = parse_mod_load_audit(s2_lines, s2_server_log_lines)
     s3_mod_audit = parse_mod_load_audit(s3_lines, s3_server_log_lines) if test_server_boot else None
@@ -892,6 +894,7 @@ def evaluate_run(
         )
     ) if test_server_boot else False
 
+    seed_match = next((m.group(1) for l in s2_lines if (m := re.search(r"Creating world - Seed:\s*([^,]+),", l))), "")
     nre_s2 = [l for l in s2_lines if "NullReferenceException" in l or "Object reference not set" in l]
     s2_save_errors = [
         l for l in (s2_lines + s2_server_log_lines)
@@ -1049,6 +1052,7 @@ def evaluate_run(
         "case_name": preset_label,
         "world_size": world_size,
         "dimensions": f"{width}x{height}",
+        "seed": seed_match,
         "awg_overrides": ",".join(f"{k}={v}" for k, v in awg_overrides.items()),
         "passed": passed,
         "mod_count": len(installed_mods),

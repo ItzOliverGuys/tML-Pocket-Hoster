@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.GameContent.Generation;
 using Terraria.ID;
 using Terraria.IO;
@@ -78,6 +79,10 @@ namespace PocketHosterAwgBridge
         private static volatile bool _loadingBaseAwgWorld;
         private static bool _netHookInstalled;
         private static bool _placeTileHookInstalled;
+        private static bool _tileFrameHookInstalled;
+
+        [ThreadStatic]
+        private static int _tileFrameDepth;
         private static bool _genWorldHookInstalled;
         private static bool _subworldHookInstalled;
         private static bool _hasExistingTemple;
@@ -114,6 +119,8 @@ namespace PocketHosterAwgBridge
             _netHookInstalled = true;
             On_WorldGen.PlaceTile += GuardPlaceTileBoundsDuringAwg;
             _placeTileHookInstalled = true;
+            On_WorldGen.TileFrame += GuardTileFrameRecursionDuringAwg;
+            _tileFrameHookInstalled = true;
             TryInstallGenerateWorldOrderHook();
             TrySuppressSubworldPreloadDuringAwg();
         }
@@ -137,6 +144,11 @@ namespace PocketHosterAwgBridge
             {
                 On_WorldGen.PlaceTile -= GuardPlaceTileBoundsDuringAwg;
                 _placeTileHookInstalled = false;
+            }
+            if (_tileFrameHookInstalled)
+            {
+                On_WorldGen.TileFrame -= GuardTileFrameRecursionDuringAwg;
+                _tileFrameHookInstalled = false;
             }
         }
 
@@ -396,6 +408,38 @@ namespace PocketHosterAwgBridge
             return orig(i, j, Type, mute, forced, plr, style);
         }
 
+        private static void GuardTileFrameRecursionDuringAwg(
+            On_WorldGen.orig_TileFrame orig,
+            int i,
+            int j,
+            bool resetFrame,
+            bool noBreak)
+        {
+            if (!_inAwgWorldGen)
+            {
+                orig(i, j, resetFrame, noBreak);
+                return;
+            }
+
+            if (i < 1 || i >= Main.maxTilesX - 1 || j < 1 || j >= Main.maxTilesY - 1)
+                return;
+
+            // Break infinite TileFrame <-> CheckModTile / Check3x2 recursion cycles during
+            // heavy multi-mod WorldGen (e.g. Calamity Abyss + NoxusBoss/Split/StarlightRiver).
+            if (_tileFrameDepth >= 24)
+                return;
+
+            _tileFrameDepth++;
+            try
+            {
+                orig(i, j, resetFrame, noBreak);
+            }
+            finally
+            {
+                _tileFrameDepth--;
+            }
+        }
+
         private static void SuppressSendDataDuringWorldGen(
             On_NetMessage.orig_SendData orig,
             int msgType,
@@ -519,6 +563,7 @@ namespace PocketHosterAwgBridge
                 SettleAllLiquidsCleanly();
                 ReframeSolidTilesSafely();
                 SanitizeChestsAndSigns();
+                SanitizeTileEntities();
                 SanitizeSpawnAndTownNpcs();
 
                 if (_isolatedFailures.Count > 0)
@@ -760,6 +805,69 @@ namespace PocketHosterAwgBridge
             catch (Exception ex)
             {
                 LogWarn($"[AWG Bridge] Chest/sign integrity check warning: {ex.Message}");
+            }
+        }
+
+        private void SanitizeTileEntities()
+        {
+            // When multiple content mods overlap structures during WorldGen (e.g. SOTS overwriting
+            // a Calamity Bio-Lab), a ModTileEntity can be left behind in TileEntity.ByID after its
+            // anchor tile is wiped. On world reload, TileIO.LoadTileEntities calls IsTileValidForEntity
+            // which can throw NullReferenceException and abort WorldFile.LoadWorld().
+            // Validate every TileEntity before saving and prune any orphaned or throwing entries.
+            try
+            {
+                int w = Main.maxTilesX;
+                int h = Main.maxTilesY;
+                int validCount = 0;
+                int prunedCount = 0;
+
+                lock (TileEntity.EntityCreationLock)
+                {
+                    var snapshot = TileEntity.ByID.Values.ToList();
+                    foreach (TileEntity te in snapshot)
+                    {
+                        if (te == null)
+                            continue;
+
+                        int x = te.Position.X;
+                        int y = te.Position.Y;
+                        bool valid = x >= 0 && x < w && y >= 0 && y < h && Main.tile[x, y].HasTile;
+
+                        if (valid && te is ModTileEntity mte)
+                        {
+                            try
+                            {
+                                valid = mte.IsTileValidForEntity(x, y);
+                            }
+                            catch
+                            {
+                                valid = false;
+                            }
+                        }
+
+                        if (!valid)
+                        {
+                            TileEntity.ByID.Remove(te.ID);
+                            if (TileEntity.ByPosition.TryGetValue(te.Position, out TileEntity atPos) && ReferenceEquals(atPos, te))
+                                TileEntity.ByPosition.Remove(te.Position);
+                            prunedCount++;
+                        }
+                        else
+                        {
+                            validCount++;
+                        }
+                    }
+                }
+
+                if (prunedCount > 0 || validCount > 0)
+                {
+                    LogInfo($"[AWG Bridge] Verified {validCount} valid tile entities (pruned {prunedCount} orphaned/invalid tile entities).");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Tile entity sanitization warning: {ex.Message}");
             }
         }
 
@@ -1208,8 +1316,9 @@ namespace PocketHosterAwgBridge
             SetGenVar("rockLayerLow", Math.Max(Main.worldSurface + 50.0, Main.rockLayer - 30.0));
             SetGenVar("rockLayerHigh", Main.rockLayer + 30.0);
             SetGenVar("waterLine", (int)Main.rockLayer);
-            int defaultLavaLine = (int)((Main.rockLayer + Math.Max(Main.rockLayer + 100.0, underworldTopY)) * 0.5);
-            SetGenVar("lavaLine", lavaStartY < underworldTopY ? Math.Clamp(lavaStartY, (int)Main.rockLayer + 50, underworldTopY) : defaultLavaLine);
+            int safeLavaMax = Math.Max((int)Main.rockLayer + 120, underworldTopY - 120);
+            int defaultLavaLine = (int)((Main.rockLayer + Math.Max(Main.rockLayer + 100.0, safeLavaMax)) * 0.5);
+            SetGenVar("lavaLine", lavaStartY < safeLavaMax ? Math.Clamp(lavaStartY, (int)Main.rockLayer + 60, safeLavaMax) : defaultLavaLine);
             SetGenVar("worldMinTileY", 40);
             SetGenVar("worldMaxTileY", h - 40);
 
@@ -1495,6 +1604,7 @@ namespace PocketHosterAwgBridge
             SetGenVar("jungleMinX", jungleMinX);
             SetGenVar("jungleMaxX", jungleMaxX);
             SetGenVar("jungleOriginX", (jungleMinX + jungleMaxX) / 2);
+            SetGenVar("jungleHut", TileID.RichMahogany);
             SetGenVar("numMCaves", 0);
             SetGenVar("mCaveX", new int[30]);
             SetGenVar("mCaveY", new int[30]);
