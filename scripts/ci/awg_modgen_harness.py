@@ -3,18 +3,25 @@
 End-to-end GitHub Actions emulator for tML-Pocket-Hoster's Terra AWG + Mod WorldGen pipeline.
 
 Runs the exact same 3-stage pipeline as Android/Desktop on ubuntu-latest without building an APK:
-  Stage 1: Terra AWG v1.6.1 generates a custom base .wld + base map PNG
+  Stage 1: Terra AWG v1.6.1 generates a custom base .wld + base map PNG (with optional INI overrides)
   Stage 2: Headless tModLoader.dll -server with PocketHosterAwgBridge.tmod + PocketHoster.NetCompat.dll
            (+ PocketHoster.Net10Runtime.dll) + optional hide_android.so injects selected mods'
            GenPasses & PostWorldGen(), settles liquids, and renders modded-preview.png
   Stage 3: Strips PocketHosterAwgBridge.tmod and boots the generated .wld + .twld as a normal
            dedicated server to verify clean world load, SubworldLibrary, and zero crash/reload loops.
 
-Outputs both `summary.md` and structured `summary.json` so parallel matrix runs can be
-aggregated into a single combined report.
+Strict universal verification gates:
+  - Every requested mod reaches Finalizing Content in both Stage 2 and Stage 3 (zero reloads/skips)
+  - Zero isolated GenPass failures or NullReferenceExceptions during WorldGen
+  - Complete Stage 2 & Stage 3 world load (Loading world data: 100%, PreWorldGen, liquid settle,
+    non-empty .twld, intact .wld size, zero Stage 3 fallback/recreation)
+  - GenVars sanity (surface, dungeon, snow, jungle, desert bounds)
+  - Biome creation verification (total modded tiles, per-mod tile floor for worldgen content mods,
+    chest survival ratio, and modded-preview.png decode/dimension/void-corruption inspection)
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -29,18 +36,20 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 PRESETS: Dict[str, List[str]] = {
-    "net10-compat": [
-        "2760520795",  # Particle Library (v3.3+ targets .NET 10 + log4net 3.3)
+    "01-net10-compat": [
+        "2760520795",  # Particle Library (.NET 10 / log4net 3.3 / ExtensionMarkerAttribute)
         "2909886416",  # Thorium Mod
     ],
-    "medium-stars-starlight": [
-        "2790924965",  # Structure Helper (required by Starlight River)
-        "2785100219",  # Subworld Library (required by The Stars Above)
-        "2909886416",  # Thorium Mod
-        "2563862309",  # The Stars Above
-        "2984622072",  # Starlight River
+    "02-calamity-infernum": [
+        "2824688072",  # Calamity Mod
+        "2824688266",  # Calamity Mod Music
+        "3222493606",  # Luminance
+        "2785100219",  # Subworld Library
+        "3459129920",  # Calamity Mod Infernum Mode
+        "2838015851",  # Catalyst Mod
+        "3241967932",  # Calamity: Hunt of the Old God
     ],
-    "heavy-calamity": [
+    "03-heavy-calamity-mega": [
         "2824688072",  # Calamity Mod
         "2824688266",  # Calamity Mod Music
         "2909886416",  # Thorium Mod
@@ -55,7 +64,7 @@ PRESETS: Dict[str, List[str]] = {
         "2790924965",  # Structure Helper
         "3703340292",  # Split
     ],
-    "heavy-non-calamity": [
+    "04-heavy-non-calamity": [
         "2790924965",  # Structure Helper
         "2785100219",  # Subworld Library
         "2909886416",  # Thorium Mod
@@ -64,13 +73,82 @@ PRESETS: Dict[str, List[str]] = {
         "2563862309",  # The Stars Above
         "3703340292",  # Split
     ],
+    "05-redemption-pack": [
+        "2776422822",  # Impact Library (CollisionLib)
+        "2760520795",  # Particle Library (.NET 10)
+        "2790924965",  # Structure Helper
+        "2893332653",  # Mod of Redemption
+        "2909886416",  # Thorium Mod
+    ],
+    "06-sots-calamity-qol": [
+        "2843112914",  # Secrets of the Shadows
+        "2824688072",  # Calamity Mod
+        "2909886416",  # Thorium Mod
+        "2908170107",  # SerousCommonLib
+        "2563309347",  # Magic Storage
+        "2599842771",  # AlchemistNPC Lite
+    ],
+    "07-spirit-fables-spooky": [
+        "2790924965",  # Structure Helper
+        "3449158983",  # Spirit Reforged
+        "3449156562",  # Calamity Fables
+        "2833852432",  # Spooky Mod
+        "2909886416",  # Thorium Mod
+    ],
+    "08-remnants-overhaul": [
+        "2790924965",  # Structure Helper
+        "2785100219",  # Subworld Library
+        "3696148536",  # Remnants
+        "3449158983",  # Spirit Reforged
+        "2909886416",  # Thorium Mod
+        "2563862309",  # The Stars Above
+    ],
+    "09-awg-shattered-stress": [
+        "2790924965",  # Structure Helper
+        "2785100219",  # Subworld Library
+        "2909886416",  # Thorium Mod
+        "2563862309",  # The Stars Above
+        "2984622072",  # Starlight River
+    ],
+    "10-awg-patches-stress": [
+        "2824688072",  # Calamity Mod
+        "2909886416",  # Thorium Mod
+        "2908170107",  # SerousCommonLib
+        "2563309347",  # Magic Storage
+        "2599842771",  # AlchemistNPC Lite
+        "2570931073",  # Fargo's Mutant Mod
+    ],
+}
+
+# Content mods guaranteed to place main-overworld modded tiles during WorldGen.
+# Pure library, QOL, music, or subworld-only mods are intentionally excluded to avoid false positives.
+EXPECTED_WORLDGEN_TILE_MODS: Dict[str, int] = {
+    "ThoriumMod": 200,
+    "CalamityMod": 500,
+    "InfernumMode": 200,
+    "StarlightRiver": 200,
+    "Spooky": 200,
+    "Split": 100,
+    "Redemption": 200,
+    "SOTS": 200,
+    "SpiritReforged": 200,
+    "CalamityFables": 100,
+    "Remnants": 200,
 }
 
 # (width, height, autocreate_code, stage2_timeout_sec, stage3_timeout_sec)
 WORLD_SIZES: Dict[str, Tuple[int, int, int, int, int]] = {
     "small": (4200, 1200, 1, 420, 240),
     "medium": (6400, 1800, 2, 540, 300),
-    "large": (8400, 2400, 3, 720, 360),
+    "large": (8400, 2400, 3, 780, 360),
+}
+
+DIFFICULTY_CODES: Dict[str, int] = {
+    "classic": 0,
+    "normal": 0,
+    "expert": 1,
+    "master": 2,
+    "journey": 3,
 }
 
 
@@ -137,11 +215,26 @@ def pick_best_tmod(item_dir: Path) -> Optional[Path]:
     return tmods[0]
 
 
+def parse_awg_overrides(raw: str) -> Dict[str, str]:
+    overrides: Dict[str, str] = {}
+    for item in raw.split(","):
+        part = item.strip()
+        if not part or "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if k and v:
+            overrides[k] = v
+    return overrides
+
+
 def download_workshop_mods(
     workshop_ids: List[str],
     steamcmd_bin: Path,
     cache_dir: Path,
     mods_dir: Path,
+    case_key: str = "",
 ) -> List[Dict[str, str]]:
     mods_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -161,8 +254,14 @@ def download_workshop_mods(
             missing_ids.append(wid)
 
     if missing_ids:
+        if case_key:
+            jitter = int(hashlib.sha256(case_key.encode("utf-8")).hexdigest()[:4], 16) % 13
+            if jitter > 0:
+                print(f"[Harness] Staggering steamcmd login by {jitter}s for parallel burst safety...", flush=True)
+                time.sleep(jitter)
+
         print(f"[Harness] Downloading {len(missing_ids)} Workshop mod(s) via steamcmd: {', '.join(missing_ids)}", flush=True)
-        for attempt in range(1, 4):
+        for attempt in range(1, 5):
             cmd = [str(steamcmd_bin), "+force_install_dir", str(cache_dir), "+login", "anonymous"]
             for wid in missing_ids:
                 cmd += ["+workshop_download_item", "1281930", wid]
@@ -175,9 +274,13 @@ def download_workshop_mods(
             ]
             if not still_missing:
                 break
-            print(f"[Harness] steamcmd attempt {attempt} (rc={proc.returncode}) still missing: {still_missing}", flush=True)
+            backoff = min(30, 5 * attempt)
+            print(
+                f"[Harness] steamcmd attempt {attempt}/4 (rc={proc.returncode}) still missing {still_missing}; retrying in {backoff}s...",
+                flush=True,
+            )
             missing_ids = still_missing
-            time.sleep(4)
+            time.sleep(backoff)
 
     installed: List[Dict[str, str]] = []
     seen_names = set()
@@ -207,13 +310,15 @@ def download_workshop_mods(
     return installed
 
 
-def update_ini_key(text: str, key: str, value: str) -> str:
+def update_ini_key(text: str, key: str, value: str, only_if_present: bool = False) -> Tuple[str, bool]:
     pattern = re.compile(rf"(?im)^\s*{re.escape(key)}\s*=.*$")
     line = f"{key} = {value}"
     if pattern.search(text):
-        return pattern.sub(line, text, count=1)
+        return pattern.sub(line, text, count=1), True
+    if only_if_present:
+        return text, False
     sep = "" if (not text or text.endswith("\n")) else "\n"
-    return f"{text}{sep}{line}\n"
+    return f"{text}{sep}{line}\n", True
 
 
 def run_stage1_terra_awg(
@@ -222,6 +327,7 @@ def run_stage1_terra_awg(
     width: int,
     height: int,
     world_name: str,
+    awg_overrides: Dict[str, str],
     log_path: Path,
 ) -> Tuple[Path, Optional[Path], float]:
     stage_dir.mkdir(parents=True, exist_ok=True)
@@ -237,15 +343,33 @@ def run_stage1_terra_awg(
 
     default_ini = next((p for p in [terra_awg_dir / "terra-awg.ini", exe.parent / "terra-awg.ini"] if p.is_file()), None)
     ini_text = default_ini.read_text(encoding="utf-8", errors="replace") if default_ini else ""
-    ini_text = update_ini_key(ini_text, "name", world_name)
-    ini_text = update_ini_key(ini_text, "width", str(width))
-    ini_text = update_ini_key(ini_text, "height", str(height))
-    ini_text = update_ini_key(ini_text, "mode", "classic")
-    ini_text = update_ini_key(ini_text, "seed", "RANDOM")
-    ini_text = update_ini_key(ini_text, "map", "true")
+    has_template = bool(ini_text.strip())
+
+    core_settings = {
+        "name": world_name,
+        "width": str(width),
+        "height": str(height),
+        "mode": awg_overrides.get("mode", "classic"),
+        "seed": awg_overrides.get("seed", "RANDOM"),
+        "map": "true",
+    }
+    for k, v in core_settings.items():
+        ini_text, _ = update_ini_key(ini_text, k, v, only_if_present=False)
+
+    applied_extra = []
+    for k, v in awg_overrides.items():
+        if k.lower() in {"name", "width", "height", "mode", "seed", "map"}:
+            continue
+        ini_text, applied = update_ini_key(ini_text, k, v, only_if_present=has_template)
+        if applied:
+            applied_extra.append(f"{k}={v}")
+        else:
+            print(f"[Harness] Note: INI key '{k}' not present in terra-awg v1.6.1 template; skipped.", flush=True)
+
     (stage_dir / "terra-awg.ini").write_text(ini_text, encoding="utf-8")
 
-    print(f"[Harness] Stage 1: Running {exe} ({width}x{height})...", flush=True)
+    extra_label = f" ({', '.join(applied_extra)})" if applied_extra else ""
+    print(f"[Harness] Stage 1: Running {exe} ({width}x{height}, mode={core_settings['mode']}){extra_label}...", flush=True)
     t0 = time.monotonic()
     with log_path.open("w", encoding="utf-8") as log_fp:
         proc = subprocess.Popen(
@@ -399,12 +523,456 @@ def write_enabled_json(mods_dir: Path, mod_ids: List[str]) -> None:
     (mods_dir / "enabled.json").write_text(json.dumps(mod_ids, indent=2) + "\n", encoding="utf-8")
 
 
+# ==============================================================================
+# Strict Universal Verification Functions
+# ==============================================================================
+
+def parse_mod_load_audit(lines: List[str], server_log_lines: List[str]) -> Dict[str, Any]:
+    """Audits mod loading across stdout + server.log to catch silent skips, disables, and reloads."""
+    find_indices = [i for i, l in enumerate(lines) if l.strip() == "Finding Mods..."]
+    reload_cycles = max(0, len(find_indices) - 1)
+    final_slice = lines[find_indices[-1]:] if find_indices else lines
+
+    finalized_mods: List[str] = []
+    seen_finalized = set()
+    for l in final_slice:
+        m = re.match(r"^\s*Finalizing Content:\s+(.+?)\s+v\d+", l)
+        if m:
+            name = m.group(1).strip()
+            if name.lower() != "tmodloader" and name.lower() not in seen_finalized:
+                seen_finalized.add(name.lower())
+                finalized_mods.append(name)
+
+    combined = lines + server_log_lines
+    disabled_mods = set()
+    skip_reasons: List[str] = []
+    seen_reasons = set()
+
+    def add_reason(msg: str) -> None:
+        key = msg.strip()
+        if key and key not in seen_reasons and len(skip_reasons) < 12:
+            seen_reasons.add(key)
+            skip_reasons.append(key)
+
+    for l in combined:
+        if m := re.search(r"An error occurred while loading ([A-Za-z0-9_]+)", l):
+            disabled_mods.add(m.group(1))
+            add_reason(l)
+        elif m := re.search(r"Disabling Mod:\s*([A-Za-z0-9_ ]+)", l):
+            disabled_mods.add(m.group(1).strip())
+            add_reason(l)
+        elif "have been automatically disabled" in l:
+            add_reason(l)
+        elif re.search(r"(Missing mod:|Could not find mod|requires mod|was built for tModLoader|This mod requires)", l, re.IGNORECASE):
+            add_reason(l)
+
+    return {
+        "reload_cycles": reload_cycles,
+        "finalized_mods": finalized_mods,
+        "finalized_count": len(finalized_mods),
+        "disabled_mods": sorted(disabled_mods),
+        "skip_reasons": skip_reasons,
+    }
+
+
+def parse_per_mod_tiles(tile_line: str) -> Dict[str, int]:
+    """Parses '[AWG Bridge] Modded tiles placed by mod: ThoriumMod=69015, CalamityMod=120000'."""
+    out: Dict[str, int] = {}
+    prefix = "[AWG Bridge] Modded tiles placed by mod:"
+    if prefix not in tile_line:
+        return out
+    body = tile_line.split(prefix, 1)[1].strip()
+    for part in body.split(","):
+        p = part.strip()
+        if "=" not in p:
+            continue
+        k, v = p.split("=", 1)
+        k = k.strip()
+        try:
+            out[k] = int(v.strip())
+        except ValueError:
+            pass
+    return out
+
+
+def parse_chest_stats(chest_line: str) -> Optional[Tuple[int, int, int]]:
+    """Parses '[AWG Bridge] Verified 139 valid chests (pruned 1 orphaned chests, 0 signs).'."""
+    m = re.search(r"Verified\s+(\d+)\s+valid chests\s*\(pruned\s+(\d+)\s+orphaned chests,\s*(\d+)\s+signs\)", chest_line)
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), int(m.group(3))
+
+
+def parse_genvars(genvars_line: str) -> Optional[Dict[str, Any]]:
+    """Parses '[AWG Bridge] Reconstructed GenVars: size=..., surface=[..], ...'."""
+    m = re.search(
+        r"size=(\d+)x(\d+),\s*surface=\[(\d+)\.\.(\d+)\],\s*islands=(\d+),\s*"
+        r"dungeon=\[(\d+)\.\.(\d+),(\d+)\.\.(\d+)\]\s*\(side=(-?\d+)\),\s*"
+        r"snow=\[(\d+)\.\.(\d+),(\d+)\.\.(\d+)\],\s*jungle=\[(\d+)\.\.(\d+)\],\s*"
+        r"shimmer=\((\d+),(\d+)\),\s*desert=\{X:(-?\d+)\s+Y:(-?\d+)\s+Width:(\d+)\s+Height:(\d+)\}",
+        genvars_line,
+    )
+    if not m:
+        return None
+    return {
+        "width": int(m.group(1)),
+        "height": int(m.group(2)),
+        "surface_min": int(m.group(3)),
+        "surface_max": int(m.group(4)),
+        "islands": int(m.group(5)),
+        "dungeon_x0": int(m.group(6)),
+        "dungeon_x1": int(m.group(7)),
+        "dungeon_y0": int(m.group(8)),
+        "dungeon_y1": int(m.group(9)),
+        "dungeon_side": int(m.group(10)),
+        "snow_x0": int(m.group(11)),
+        "snow_x1": int(m.group(12)),
+        "jungle_x0": int(m.group(15)),
+        "jungle_x1": int(m.group(16)),
+        "desert_w": int(m.group(21)),
+        "desert_h": int(m.group(22)),
+    }
+
+
+def inspect_map_png(png_path: Path, expected_w: int, expected_h: int) -> Dict[str, Any]:
+    """Verifies modded-preview.png dimensions, decode health, color richness, and absence of void wipes."""
+    info: Dict[str, Any] = {
+        "ok": False,
+        "width": 0,
+        "height": 0,
+        "black_pct": 0.0,
+        "underground_solid_pct": 0.0,
+        "distinct_colors": 0,
+        "error": "",
+    }
+    if not png_path.is_file() or png_path.stat().st_size < 64:
+        info["error"] = "modded-preview.png missing or empty"
+        return info
+
+    # Fast PNG signature + IHDR check (works even without Pillow)
+    with png_path.open("rb") as fp:
+        hdr = fp.read(24)
+    if len(hdr) < 24 or hdr[:8] != b"\x89PNG\r\n\x1a\n" or hdr[12:16] != b"IHDR":
+        info["error"] = "modded-preview.png has invalid PNG/IHDR header"
+        return info
+    w, h = struct.unpack(">II", hdr[16:24])
+    info["width"] = w
+    info["height"] = h
+    if w != expected_w or h != expected_h:
+        info["error"] = f"modded-preview.png dimensions {w}x{h} != expected {expected_w}x{expected_h}"
+        return info
+
+    try:
+        from PIL import Image
+    except ImportError:
+        info["ok"] = True
+        info["underground_solid_pct"] = -1.0
+        return info
+
+    try:
+        with Image.open(png_path) as im:
+            rgb = im.convert("RGB")
+            if rgb.size != (expected_w, expected_h):
+                info["error"] = f"Decoded PNG size {rgb.size} != {(expected_w, expected_h)}"
+                return info
+
+            # Downsample uniformly (every 4th pixel) for fast, low-RAM audit (~1M pixels -> ~65k samples)
+            px = rgb.load()
+            step_x = max(1, expected_w // 420)
+            step_y = max(1, expected_h // 120)
+            total_samples = 0
+            black_samples = 0
+            ug_samples = 0
+            ug_non_bg = 0
+            ug_y0 = int(expected_h * 0.35)
+            ug_y1 = int(expected_h * 0.85)
+            colors = set()
+
+            # AwgBridgeSystem background RGB constants (sky, dirt-bg, rock-bg)
+            bg_set = {(155, 209, 255), (98, 70, 52), (74, 74, 78)}
+
+            for y in range(0, expected_h, step_y):
+                in_ug = ug_y0 <= y <= ug_y1
+                for x in range(0, expected_w, step_x):
+                    c = px[x, y]
+                    total_samples += 1
+                    colors.add(c)
+                    if c == (0, 0, 0):
+                        black_samples += 1
+                    if in_ug:
+                        ug_samples += 1
+                        if c not in bg_set and c != (0, 0, 0):
+                            ug_non_bg += 1
+
+            black_pct = (100.0 * black_samples / max(1, total_samples))
+            ug_solid_pct = (100.0 * ug_non_bg / max(1, ug_samples))
+            info["black_pct"] = round(black_pct, 2)
+            info["underground_solid_pct"] = round(ug_solid_pct, 1)
+            info["distinct_colors"] = len(colors)
+
+            if black_pct > 5.0:
+                info["error"] = f"modded-preview.png has {black_pct:.1f}% pure-black corrupted/void pixels"
+                return info
+            if len(colors) < 12:
+                info["error"] = f"modded-preview.png has only {len(colors)} distinct colors (blank/corrupted render)"
+                return info
+            if ug_solid_pct < 20.0:
+                info["error"] = f"Underground solid/wall coverage collapsed to {ug_solid_pct:.1f}% (possible biome wipe/void)"
+                return info
+
+            info["ok"] = True
+            return info
+    except Exception as ex:
+        info["error"] = f"Failed to decode modded-preview.png: {ex}"
+        return info
+
+
+def evaluate_run(
+    *,
+    preset_label: str,
+    world_size: str,
+    width: int,
+    height: int,
+    awg_overrides: Dict[str, str],
+    installed_mods: List[Dict[str, str]],
+    base_wld: Path,
+    target_wld: Path,
+    target_twld: Path,
+    modded_png: Path,
+    s1_elapsed: float,
+    s2_elapsed: float,
+    s2_rc: int,
+    s2_lines: List[str],
+    s2_server_log_lines: List[str],
+    s2_fatal: Optional[str],
+    test_server_boot: bool,
+    s3_elapsed: float,
+    s3_rc: Optional[int],
+    s3_lines: List[str],
+    s3_server_log_lines: List[str],
+    s3_fatal: Optional[str],
+) -> Dict[str, Any]:
+    """Runs all strict universal verification gates and returns structured summary_data."""
+
+    def extract_matching(lines: List[str], prefix: str) -> List[str]:
+        return [l for l in lines if prefix in l]
+
+    selected_mod_names = [m["name"] for m in installed_mods]
+    netcompat_lines = sorted(set(extract_matching(s2_lines + s3_lines, "[PocketHoster.NetCompat]")))
+    bridge_disabled_vanilla = extract_matching(s2_lines, "[AWG Bridge] Disabled ")
+    bridge_genvars = extract_matching(s2_lines, "[AWG Bridge] Reconstructed GenVars:")
+    bridge_preworldgen = extract_matching(s2_lines, "[AWG Bridge] Re-ran SystemLoader.PreWorldGen()")
+    bridge_settled = extract_matching(s2_lines, "[AWG Bridge] Settled modded liquids cleanly before saving.")
+    bridge_tiles = extract_matching(s2_lines, "[AWG Bridge] Modded tiles placed by mod:")
+    bridge_chests = extract_matching(s2_lines, "[AWG Bridge] Verified ")
+    bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated ")
+
+    s2_mod_audit = parse_mod_load_audit(s2_lines, s2_server_log_lines)
+    s3_mod_audit = parse_mod_load_audit(s3_lines, s3_server_log_lines) if test_server_boot else None
+
+    s2_loaded_100 = any("Loading world data: 100%" in l for l in s2_lines)
+    s3_loaded_100 = any("Loading world data: 100%" in l for l in s3_lines) if test_server_boot else False
+
+    nre_s2 = [l for l in s2_lines if "NullReferenceException" in l or "Object reference not set" in l]
+    s2_save_errors = [
+        l for l in (s2_lines + s2_server_log_lines)
+        if re.search(r"(Failed to render post-mod map preview|WorldFile\.SaveWorld|SaveWorldData.*Exception|PostWorldGen.*Exception)", l)
+    ]
+
+    s3_world_errors: List[str] = []
+    if test_server_boot:
+        for l in s3_lines:
+            if re.search(
+                r"(Load failed|No backup found|Creating world - Seed:|Error loading world|"
+                r"NullReferenceException|Object reference not set|EndOfStreamException|InvalidDataException)",
+                l,
+                re.IGNORECASE,
+            ):
+                s3_world_errors.append(l)
+
+    per_mod_tiles = parse_per_mod_tiles(bridge_tiles[-1]) if bridge_tiles else {}
+    total_modded_tiles = sum(per_mod_tiles.values())
+    chest_stats = parse_chest_stats(bridge_chests[-1]) if bridge_chests else None
+    genvars_parsed = parse_genvars(bridge_genvars[-1]) if bridge_genvars else None
+    map_audit = inspect_map_png(modded_png, width, height)
+
+    base_wld_bytes = base_wld.stat().st_size if base_wld.is_file() else 0
+    final_wld_bytes = target_wld.stat().st_size if target_wld.is_file() else 0
+    final_twld_bytes = target_twld.stat().st_size if target_twld.is_file() else 0
+
+    failures: List[str] = []
+
+    # --- Gate 1: Stage 2 Fatal & Mod Loading ---
+    if s2_fatal:
+        failures.append(f"Stage 2 fatal: {s2_fatal}")
+    expected_s2_mods = len(selected_mod_names) + 1  # selected mods + PocketHosterAwgBridge
+    if s2_mod_audit["disabled_mods"]:
+        failures.append(f"Stage 2 mod(s) disabled/failed: {', '.join(s2_mod_audit['disabled_mods'])}")
+    if s2_mod_audit["reload_cycles"] > 0:
+        failures.append(f"Stage 2 triggered {s2_mod_audit['reload_cycles']} unexpected mod reload cycle(s)")
+    if s2_mod_audit["finalized_count"] < expected_s2_mods:
+        failures.append(
+            f"Stage 2 only finalized {s2_mod_audit['finalized_count']}/{expected_s2_mods} expected mod(s) "
+            f"(finalized: {', '.join(s2_mod_audit['finalized_mods']) or 'none'})"
+        )
+    if s2_mod_audit["skip_reasons"] and not s2_mod_audit["disabled_mods"]:
+        failures.append(f"Stage 2 mod skip/dependency warning: {s2_mod_audit['skip_reasons'][0]}")
+
+    # --- Gate 2: Stage 2 Full World Load & Finalization ---
+    if not bridge_disabled_vanilla:
+        failures.append("PocketHosterAwgBridge did not execute (no 'Disabled N vanilla passes' log)")
+    if not s2_loaded_100:
+        failures.append("Stage 2 never completed 'Loading world data: 100%' on Terra AWG base world")
+    if not bridge_preworldgen:
+        failures.append("Stage 2 did not re-run SystemLoader.PreWorldGen()")
+    if not bridge_settled:
+        failures.append("Stage 2 did not finish 'Settled modded liquids cleanly before saving.'")
+    if bridge_isolated:
+        failures.append(f"Stage 2 had {len(bridge_isolated)} isolated GenPass failure(s) (partial/broken biome pass): {bridge_isolated[0]}")
+    if nre_s2:
+        failures.append(f"Stage 2 had {len(nre_s2)} NullReferenceException(s)")
+    if s2_save_errors:
+        failures.append(f"Stage 2 save/render error: {s2_save_errors[0]}")
+
+    # --- Gate 3: Output World & .twld Integrity ---
+    if final_wld_bytes == 0:
+        failures.append("Stage 2 did not produce a non-empty .wld file")
+    elif base_wld_bytes > 0 and final_wld_bytes < int(base_wld_bytes * 0.65):
+        failures.append(
+            f"Final .wld shrank abnormally ({final_wld_bytes / 1048576:.2f} MB vs base {base_wld_bytes / 1048576:.2f} MB)"
+        )
+    if final_twld_bytes == 0:
+        failures.append("Stage 2 did not produce a non-empty .twld modded world data file")
+
+    # --- Gate 4: Chest Survival ---
+    if chest_stats is None:
+        failures.append("Stage 2 did not report chest integrity verification")
+    else:
+        valid_chests, pruned_chests, _pruned_signs = chest_stats
+        total_chests = valid_chests + pruned_chests
+        if valid_chests < 20:
+            failures.append(f"Too few valid chests survived WorldGen ({valid_chests} valid, {pruned_chests} pruned)")
+        elif total_chests > 0 and (pruned_chests / total_chests) > 0.40:
+            failures.append(
+                f"Excessive chest destruction: pruned {pruned_chests}/{total_chests} ({100.0 * pruned_chests / total_chests:.1f}%) chests"
+            )
+
+    # --- Gate 5: GenVars Sanity ---
+    if genvars_parsed is None:
+        failures.append("Stage 2 did not log parseable Reconstructed GenVars")
+    else:
+        is_shattered = awg_overrides.get("shattered", "").lower() == "true"
+        is_patches = awg_overrides.get("biomes", "").lower() == "patches"
+        min_surf_floor = 50 if is_shattered else 80
+        if genvars_parsed["surface_min"] < min_surf_floor or genvars_parsed["surface_max"] <= genvars_parsed["surface_min"]:
+            failures.append(
+                f"Suspicious GenVars surface bounds [{genvars_parsed['surface_min']}..{genvars_parsed['surface_max']}]"
+            )
+        if genvars_parsed["dungeon_x1"] <= genvars_parsed["dungeon_x0"]:
+            failures.append("GenVars failed to detect Dungeon X span")
+        if genvars_parsed["snow_x1"] <= genvars_parsed["snow_x0"]:
+            failures.append("GenVars failed to detect Snow biome X span")
+        if genvars_parsed["jungle_x1"] <= genvars_parsed["jungle_x0"]:
+            failures.append("GenVars failed to detect Jungle biome X span")
+        if not is_patches and genvars_parsed["desert_w"] > int(width * 0.65):
+            failures.append(
+                f"GenVars desert width ({genvars_parsed['desert_w']}) exceeded 65% of world width ({width})"
+            )
+
+    # --- Gate 6: Biome Creation (Modded Tiles + Map PNG Integrity) ---
+    expected_present = {
+        m: EXPECTED_WORLDGEN_TILE_MODS[m]
+        for m in selected_mod_names
+        if m in EXPECTED_WORLDGEN_TILE_MODS
+    }
+    if expected_present and total_modded_tiles < 500:
+        failures.append(f"Total modded tiles placed is too low ({total_modded_tiles}, expected >=500)")
+
+    # Case-insensitive lookup for placed tile counts
+    placed_lower = {k.lower(): (k, v) for k, v in per_mod_tiles.items()}
+    missing_biome_mods = []
+    for mod_name, min_tiles in expected_present.items():
+        actual = placed_lower.get(mod_name.lower(), (mod_name, 0))[1]
+        if actual < min_tiles:
+            missing_biome_mods.append(f"{mod_name}={actual} (<{min_tiles})")
+    if missing_biome_mods:
+        failures.append(f"WorldGen content mod(s) failed to place expected biome/structure tiles: {', '.join(missing_biome_mods)}")
+
+    if not map_audit["ok"]:
+        failures.append(f"Map preview integrity check failed: {map_audit['error']}")
+
+    # --- Gate 7: Stage 3 Normal Server Boot & Full World Load ---
+    if test_server_boot:
+        assert s3_mod_audit is not None
+        if s3_fatal:
+            failures.append(f"Stage 3 boot fatal: {s3_fatal}")
+        if s3_mod_audit["disabled_mods"]:
+            failures.append(f"Stage 3 mod(s) disabled/failed: {', '.join(s3_mod_audit['disabled_mods'])}")
+        if s3_mod_audit["reload_cycles"] > 0:
+            failures.append(f"Stage 3 triggered {s3_mod_audit['reload_cycles']} unexpected mod reload cycle(s)")
+        if s3_mod_audit["finalized_count"] < len(selected_mod_names):
+            failures.append(
+                f"Stage 3 only finalized {s3_mod_audit['finalized_count']}/{len(selected_mod_names)} expected mod(s)"
+            )
+        if not s3_loaded_100:
+            failures.append("Stage 3 normal server boot never completed 'Loading world data: 100%'")
+        if s3_world_errors:
+            failures.append(f"Stage 3 world load error: {s3_world_errors[0]}")
+        if not any(is_server_ready(l) for l in s3_lines):
+            failures.append(f"Stage 3 normal server boot never reached 'Listening on port' (rc={s3_rc})")
+
+    passed = not failures
+    wld_mb = round(final_wld_bytes / 1048576.0, 2)
+    twld_kb = final_twld_bytes // 1024
+    png_kb = (modded_png.stat().st_size // 1024) if modded_png.is_file() else 0
+
+    return {
+        "case_name": preset_label,
+        "world_size": world_size,
+        "dimensions": f"{width}x{height}",
+        "awg_overrides": ",".join(f"{k}={v}" for k, v in awg_overrides.items()),
+        "passed": passed,
+        "mod_count": len(installed_mods),
+        "mods": installed_mods,
+        "s2_finalized_mods": s2_mod_audit["finalized_count"],
+        "s2_expected_mods": expected_s2_mods,
+        "s3_finalized_mods": s3_mod_audit["finalized_count"] if s3_mod_audit else 0,
+        "s3_expected_mods": len(selected_mod_names) if test_server_boot else 0,
+        "s2_loaded_100": s2_loaded_100,
+        "s3_loaded_100": s3_loaded_100,
+        "stage1_sec": round(s1_elapsed, 1),
+        "stage2_sec": round(s2_elapsed, 1),
+        "stage2_rc": s2_rc,
+        "stage3_tested": bool(test_server_boot),
+        "stage3_sec": round(s3_elapsed, 1),
+        "stage3_rc": s3_rc,
+        "wld_mb": wld_mb,
+        "twld_kb": twld_kb,
+        "modded_png_kb": png_kb,
+        "total_modded_tiles": total_modded_tiles,
+        "per_mod_tiles": per_mod_tiles,
+        "chest_valid": chest_stats[0] if chest_stats else 0,
+        "chest_pruned": chest_stats[1] if chest_stats else 0,
+        "map_audit": map_audit,
+        "bridge_vanilla_skip": bridge_disabled_vanilla[-1] if bridge_disabled_vanilla else "",
+        "genvars": bridge_genvars[-1] if bridge_genvars else "",
+        "modded_tiles": bridge_tiles[-1] if bridge_tiles else "",
+        "chests": bridge_chests[-1] if bridge_chests else "",
+        "isolated_warnings": bridge_isolated[:10],
+        "netcompat_redirects": netcompat_lines,
+        "disabled_mods_s2": s2_mod_audit["disabled_mods"],
+        "disabled_mods_s3": s3_mod_audit["disabled_mods"] if s3_mod_audit else [],
+        "failures": failures,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--case-name", default="")
-    parser.add_argument("--preset", default="medium-stars-starlight")
+    parser.add_argument("--preset", default="01-net10-compat")
     parser.add_argument("--workshop-ids", default="")
     parser.add_argument("--world-size", default="small", choices=list(WORLD_SIZES.keys()))
+    parser.add_argument("--awg-overrides", default="")
     parser.add_argument("--terra-awg-dir", required=True)
     parser.add_argument("--tml-dir", required=True)
     parser.add_argument("--bridge-tmod", required=True)
@@ -435,32 +1003,33 @@ def main() -> int:
         workshop_ids = PRESETS[args.preset]
         preset_label = args.case_name or args.preset
 
+    awg_overrides = parse_awg_overrides(args.awg_overrides)
     width, height, autocreate_code, stage2_timeout, stage3_timeout = WORLD_SIZES[args.world_size]
+    difficulty_code = DIFFICULTY_CODES.get(awg_overrides.get("mode", "classic").lower(), 0)
     safe_case = re.sub(r"[^A-Za-z0-9_]+", "_", preset_label).strip("_") or "CI_AWG_Test"
     world_name = f"CI_{safe_case}"[:32]
 
-    # 1. Download Workshop mods
     installed_mods = download_workshop_mods(
         workshop_ids=workshop_ids,
         steamcmd_bin=Path(args.steamcmd),
         cache_dir=Path(args.mod_cache_dir),
         mods_dir=mods_dir,
+        case_key=preset_label,
     )
     selected_mod_names = [m["name"] for m in installed_mods]
 
-    # 2. Stage 1: Terra AWG v1.6.1
     base_wld, base_png, s1_elapsed = run_stage1_terra_awg(
         terra_awg_dir=Path(args.terra_awg_dir),
         stage_dir=stage1_dir,
         width=width,
         height=height,
         world_name=world_name,
+        awg_overrides=awg_overrides,
         log_path=out_dir / "stage1-awg.log",
     )
     if base_png and base_png.is_file():
         shutil.copy2(base_png, out_dir / "base-preview.png")
 
-    # 3. Stage 2: Headless Mod WorldGen via PocketHosterAwgBridge.tmod
     bridge_dest = mods_dir / "PocketHosterAwgBridge.tmod"
     shutil.copy2(Path(args.bridge_tmod), bridge_dest)
     write_enabled_json(mods_dir, selected_mod_names + ["PocketHosterAwgBridge"])
@@ -477,7 +1046,7 @@ def main() -> int:
             f"modpath={mods_dir}",
             f"autocreate={autocreate_code}",
             f"worldname={world_name}",
-            "difficulty=0",
+            f"difficulty={difficulty_code}",
             "maxplayers=1",
             "port=17779",
             "ip=127.0.0.1",
@@ -517,16 +1086,18 @@ def main() -> int:
     s2_elapsed = time.monotonic() - t2_start
 
     tml_server_log = Path(args.tml_dir) / "tModLoader-Logs" / "server.log"
+    s2_server_log_lines: List[str] = []
     if tml_server_log.is_file():
         shutil.copy2(tml_server_log, out_dir / "stage2-tml-server.log")
+        s2_server_log_lines = tml_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
 
     if bridge_dest.exists():
         bridge_dest.unlink()
     write_enabled_json(mods_dir, selected_mod_names)
 
-    # 4. Stage 3: Normal server boot check (optional)
     s3_rc = None
     s3_lines: List[str] = []
+    s3_server_log_lines: List[str] = []
     s3_fatal: Optional[str] = None
     s3_elapsed = 0.0
     if args.test_server_boot and s2_fatal is None and target_wld.is_file():
@@ -559,92 +1130,54 @@ def main() -> int:
         s3_elapsed = time.monotonic() - t3_start
         if tml_server_log.is_file():
             shutil.copy2(tml_server_log, out_dir / "stage3-tml-server.log")
+            s3_server_log_lines = tml_server_log.read_text(encoding="utf-8", errors="replace").splitlines()
 
     if target_wld.is_file():
         shutil.copy2(target_wld, out_dir / target_wld.name)
     if target_twld.is_file():
         shutil.copy2(target_twld, out_dir / target_twld.name)
 
-    def extract_matching(lines: List[str], prefix: str) -> List[str]:
-        return [l for l in lines if prefix in l]
-
-    netcompat_lines = sorted(set(extract_matching(s2_lines + s3_lines, "[PocketHoster.NetCompat]")))
-    bridge_disabled_vanilla = extract_matching(s2_lines, "[AWG Bridge] Disabled ")
-    bridge_genvars = extract_matching(s2_lines, "[AWG Bridge] Reconstructed GenVars:")
-    bridge_tiles = extract_matching(s2_lines, "[AWG Bridge] Modded tiles placed by mod:")
-    bridge_chests = extract_matching(s2_lines, "[AWG Bridge] Verified ")
-    bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated ")
-    disabled_mods_s2 = sorted(set(
-        m.group(1) for l in s2_lines
-        if (m := re.search(r"An error occurred while loading ([A-Za-z0-9_]+)", l))
-    ))
-    disabled_mods_s3 = sorted(set(
-        m.group(1) for l in s3_lines
-        if (m := re.search(r"An error occurred while loading ([A-Za-z0-9_]+)", l))
-    ))
-    nre_s2 = [l for l in s2_lines if "NullReferenceException" in l or "Object reference not set" in l]
-
-    failures: List[str] = []
-    if s2_fatal:
-        failures.append(f"Stage 2 fatal: {s2_fatal}")
-    if not target_wld.is_file() or target_wld.stat().st_size == 0:
-        failures.append("Stage 2 did not produce a non-empty .wld file")
-    if not bridge_disabled_vanilla:
-        failures.append("PocketHosterAwgBridge did not execute (no 'Disabled N vanilla passes' log)")
-    if not modded_png.is_file() or modded_png.stat().st_size == 0:
-        failures.append("modded-preview.png was not rendered")
-    if disabled_mods_s2:
-        failures.append(f"Mod(s) auto-disabled during Stage 2: {', '.join(disabled_mods_s2)}")
-    if nre_s2:
-        failures.append(f"Stage 2 had {len(nre_s2)} NullReferenceException(s)")
-    if args.test_server_boot:
-        if s3_fatal:
-            failures.append(f"Stage 3 boot fatal: {s3_fatal}")
-        elif not any(is_server_ready(l) for l in s3_lines):
-            failures.append(f"Stage 3 normal server boot never reached 'Listening on port' (rc={s3_rc})")
-        if disabled_mods_s3:
-            failures.append(f"Mod(s) auto-disabled during Stage 3 boot: {', '.join(disabled_mods_s3)}")
-
-    passed = not failures
-    wld_mb = round(target_wld.stat().st_size / 1048576.0, 2) if target_wld.is_file() else 0.0
-    twld_kb = (target_twld.stat().st_size // 1024) if target_twld.is_file() else 0
-    png_kb = (modded_png.stat().st_size // 1024) if modded_png.is_file() else 0
-
-    summary_data: Dict[str, Any] = {
-        "case_name": preset_label,
-        "world_size": args.world_size,
-        "dimensions": f"{width}x{height}",
-        "passed": passed,
-        "mod_count": len(installed_mods),
-        "mods": installed_mods,
-        "stage1_sec": round(s1_elapsed, 1),
-        "stage2_sec": round(s2_elapsed, 1),
-        "stage2_rc": s2_rc,
-        "stage3_tested": bool(args.test_server_boot),
-        "stage3_sec": round(s3_elapsed, 1),
-        "stage3_rc": s3_rc,
-        "wld_mb": wld_mb,
-        "twld_kb": twld_kb,
-        "modded_png_kb": png_kb,
-        "bridge_vanilla_skip": bridge_disabled_vanilla[-1] if bridge_disabled_vanilla else "",
-        "genvars": bridge_genvars[-1] if bridge_genvars else "",
-        "modded_tiles": bridge_tiles[-1] if bridge_tiles else "",
-        "chests": bridge_chests[-1] if bridge_chests else "",
-        "isolated_warnings": bridge_isolated[:10],
-        "netcompat_redirects": netcompat_lines,
-        "disabled_mods_s2": disabled_mods_s2,
-        "disabled_mods_s3": disabled_mods_s3,
-        "failures": failures,
-    }
+    summary_data = evaluate_run(
+        preset_label=preset_label,
+        world_size=args.world_size,
+        width=width,
+        height=height,
+        awg_overrides=awg_overrides,
+        installed_mods=installed_mods,
+        base_wld=base_wld,
+        target_wld=target_wld,
+        target_twld=target_twld,
+        modded_png=modded_png,
+        s1_elapsed=s1_elapsed,
+        s2_elapsed=s2_elapsed,
+        s2_rc=s2_rc,
+        s2_lines=s2_lines,
+        s2_server_log_lines=s2_server_log_lines,
+        s2_fatal=s2_fatal,
+        test_server_boot=bool(args.test_server_boot),
+        s3_elapsed=s3_elapsed,
+        s3_rc=s3_rc,
+        s3_lines=s3_lines,
+        s3_server_log_lines=s3_server_log_lines,
+        s3_fatal=s3_fatal,
+    )
     (out_dir / "summary.json").write_text(json.dumps(summary_data, indent=2) + "\n", encoding="utf-8")
+
+    passed = summary_data["passed"]
+    map_audit = summary_data["map_audit"]
+    map_note = (
+        f"`{map_audit['width']}x{map_audit['height']}` ({map_audit['underground_solid_pct']}% UG solid, {map_audit['distinct_colors']} colors)"
+        if map_audit["ok"]
+        else f"FAILED ({map_audit['error']})"
+    )
 
     summary_lines = [
         f"## AWG + Mod WorldGen CI Emulation: `{preset_label}` ({'PASSED' if passed else 'FAILED'})",
         "",
-        f"- **World Size:** `{args.world_size}` (`{width}x{height}`)",
-        f"- **Timings:** Stage 1 `{s1_elapsed:.1f}s` | Stage 2 `{s2_elapsed:.1f}s` (rc `{s2_rc}`)"
-        + (f" | Stage 3 Boot `{s3_elapsed:.1f}s` (rc `{s3_rc}`)" if args.test_server_boot else ""),
-        f"- **Output World:** `{target_wld.name}` ({wld_mb:.2f} MB) + `.twld` ({twld_kb} KB) | Preview: `modded-preview.png` ({png_kb} KB)",
+        f"- **World Size:** `{args.world_size}` (`{width}x{height}`)" + (f" · **AWG Overrides:** `{args.awg_overrides}`" if args.awg_overrides else ""),
+        f"- **Timings:** Stage 1 `{s1_elapsed:.1f}s` | Stage 2 `{s2_elapsed:.1f}s` (rc `{s2_rc}`) | Stage 3 Boot `{s3_elapsed:.1f}s` (rc `{s3_rc}`)",
+        f"- **Strict Checks:** Mods S2 `{summary_data['s2_finalized_mods']}/{summary_data['s2_expected_mods']}` · S3 `{summary_data['s3_finalized_mods']}/{summary_data['s3_expected_mods']}` · World Load S2=`{summary_data['s2_loaded_100']}` / S3=`{summary_data['s3_loaded_100']}` · Chests `{summary_data['chest_valid']}` valid (`{summary_data['chest_pruned']}` pruned) · Map {map_note}",
+        f"- **Output World:** `{target_wld.name}` ({summary_data['wld_mb']:.2f} MB) + `.twld` ({summary_data['twld_kb']} KB) | Preview: `modded-preview.png` ({summary_data['modded_png_kb']} KB)",
         "",
         "### Tested Mods",
         "| Mod | Version | Built For tML | Workshop ID | Size |",
@@ -656,22 +1189,22 @@ def main() -> int:
         )
 
     summary_lines += ["", "### Diagnostics"]
-    for label, bucket in [
-        ("Bridge Vanilla Skip", bridge_disabled_vanilla[-1:]),
-        ("Reconstructed GenVars", bridge_genvars[-1:]),
-        ("Modded Tiles Placed", bridge_tiles[-1:]),
-        ("Chest Integrity", bridge_chests[-1:]),
-        ("Isolated Pass Warnings", bridge_isolated[:5]),
-        ("NetCompat Redirects", netcompat_lines),
+    for label, val in [
+        ("Bridge Vanilla Skip", [summary_data["bridge_vanilla_skip"]] if summary_data["bridge_vanilla_skip"] else []),
+        ("Reconstructed GenVars", [summary_data["genvars"]] if summary_data["genvars"] else []),
+        ("Modded Tiles Placed", [summary_data["modded_tiles"]] if summary_data["modded_tiles"] else []),
+        ("Chest Integrity", [summary_data["chests"]] if summary_data["chests"] else []),
+        ("Isolated Pass Failures", summary_data["isolated_warnings"][:5]),
+        ("NetCompat Redirects", summary_data["netcompat_redirects"]),
     ]:
-        if bucket:
+        if val:
             summary_lines.append(f"- **{label}:**")
-            for item in bucket:
+            for item in val:
                 summary_lines.append(f"  - `{item}`")
 
-    if failures:
+    if summary_data["failures"]:
         summary_lines += ["", "### Failures"]
-        for f in failures:
+        for f in summary_data["failures"]:
             summary_lines.append(f"- {f}")
 
     summary_md = "\n".join(summary_lines) + "\n"

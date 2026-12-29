@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aggregates summary.json outputs from all parallel AWG CI matrix jobs into one report."""
+"""Aggregates summary.json outputs from all parallel AWG CI matrix jobs into one dashboard."""
 
 import argparse
 import json
@@ -33,16 +33,28 @@ def main() -> int:
                 "case_name": jf.parent.name,
                 "world_size": "?",
                 "dimensions": "?",
+                "awg_overrides": "",
                 "passed": False,
                 "mod_count": 0,
+                "s2_finalized_mods": 0,
+                "s2_expected_mods": 0,
+                "s3_finalized_mods": 0,
+                "s3_expected_mods": 0,
+                "s2_loaded_100": False,
+                "s3_loaded_100": False,
                 "stage2_sec": 0.0,
                 "stage3_sec": 0.0,
                 "wld_mb": 0.0,
                 "twld_kb": 0,
+                "chest_valid": 0,
+                "chest_pruned": 0,
+                "map_audit": {"ok": False, "error": "unparseable summary"},
                 "modded_tiles": "",
                 "netcompat_redirects": [],
                 "failures": [f"Could not parse {jf}: {ex}"],
             })
+
+    results.sort(key=lambda r: str(r.get("case_name", "")))
 
     total = len(results)
     passed_count = sum(1 for r in results if r.get("passed"))
@@ -50,19 +62,26 @@ def main() -> int:
     overall = "ALL PASSED" if (total > 0 and failed_count == 0) else "FAILURES DETECTED"
 
     lines = [
-        f"# Parallel AWG + Mod WorldGen Report — {overall} ({passed_count}/{total})",
+        f"# 10-Way Parallel AWG + Mod WorldGen Report — {overall} ({passed_count}/{total})",
         "",
-        "| Suite | Size | Mods | Status | Stage 2 | Stage 3 | World (`.wld`/`.twld`) | Modded Tiles Placed |",
-        "| --- | --- | ---: | --- | ---: | ---: | --- | --- |",
+        "| Suite | Size / Layout | Status | Loaded (S2/S3) | World (`.wld`/`.twld`) | Chests | Map Audit | Modded Tiles Placed |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in results:
         status = "PASS" if r.get("passed") else "FAIL"
-        s3 = f"{r.get('stage3_sec', 0)}s" if r.get("stage3_tested") else "skip"
         world_str = f"{r.get('wld_mb', 0):.2f} MB / {r.get('twld_kb', 0)} KB"
         tiles = short_tiles(r.get("modded_tiles", ""))
+        ovr = f" · `{r['awg_overrides']}`" if r.get("awg_overrides") else ""
+        s2_m = f"{r.get('s2_finalized_mods', 0)}/{r.get('s2_expected_mods', 0)}"
+        s3_m = f"{r.get('s3_finalized_mods', 0)}/{r.get('s3_expected_mods', 0)}" if r.get("stage3_tested") else "skip"
+        s2_ok = "100%" if r.get("s2_loaded_100") else "ERR"
+        s3_ok = ("100%" if r.get("s3_loaded_100") else "ERR") if r.get("stage3_tested") else "skip"
+        chests = f"{r.get('chest_valid', 0)} ({r.get('chest_pruned', 0)} pruned)"
+        ma = r.get("map_audit") or {}
+        map_str = f"OK ({ma.get('underground_solid_pct', '?')}% UG)" if ma.get("ok") else "FAIL"
         lines.append(
-            f"| `{r.get('case_name')}` | `{r.get('world_size')}` ({r.get('dimensions')}) | {r.get('mod_count', 0)} | "
-            f"**{status}** | {r.get('stage2_sec', 0)}s | {s3} | {world_str} | `{tiles}` |"
+            f"| `{r.get('case_name')}` | `{r.get('world_size')}` ({r.get('dimensions')}){ovr} | "
+            f"**{status}** | `{s2_m}` ({s2_ok}) / `{s3_m}` ({s3_ok}) | {world_str} | {chests} | {map_str} | `{tiles}` |"
         )
 
     lines += ["", "## Per-Suite Diagnostics"]
@@ -78,7 +97,7 @@ def main() -> int:
             for nc in r["netcompat_redirects"]:
                 lines.append(f"  - `{nc}`")
         if r.get("isolated_warnings"):
-            lines.append(f"- **Isolated Pass Warnings ({len(r['isolated_warnings'])}):**")
+            lines.append(f"- **Isolated Pass Failures ({len(r['isolated_warnings'])}):**")
             for w in r["isolated_warnings"]:
                 lines.append(f"  - `{w}`")
         if r.get("failures"):

@@ -1,4 +1,4 @@
-name: Emulate AWG + Mod WorldGen (Parallel CI Matrix)
+name: Emulate AWG + Mod WorldGen (10-Way Parallel CI Matrix)
 
 on:
   push:
@@ -8,10 +8,11 @@ on:
       suite:
         description: 'Parallel test suite to run simultaneously'
         type: choice
-        default: 'all-parallel'
+        default: '10-way-parallel'
         options:
-          - all-parallel
+          - 10-way-parallel
           - heavy-parallel
+          - layout-stress
           - quick-parallel
           - custom
       workshop_ids:
@@ -26,6 +27,10 @@ on:
           - small
           - medium
           - large
+      awg_overrides:
+        description: 'Optional comma-separated terra-awg.ini overrides (e.g. mode=expert,shattered=true)'
+        type: string
+        default: ''
       test_server_boot:
         description: 'Also boot generated .wld/.twld without bridge to verify normal server startup'
         type: boolean
@@ -47,63 +52,54 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Plan parallel test matrix
+      - name: Plan 10-way parallel test matrix
         id: plan
         env:
-          INPUT_SUITE: ${{ inputs.suite || 'all-parallel' }}
+          INPUT_SUITE: ${{ inputs.suite || '10-way-parallel' }}
           INPUT_WORKSHOP_IDS: ${{ inputs.workshop_ids || '' }}
           INPUT_WORLD_SIZE: ${{ inputs.world_size || 'large' }}
+          INPUT_AWG_OVERRIDES: ${{ inputs.awg_overrides || '' }}
         run: |
           python3 - <<'PY'
           import json, os
 
-          suite = os.environ.get("INPUT_SUITE", "all-parallel").strip() or "all-parallel"
+          suite = os.environ.get("INPUT_SUITE", "10-way-parallel").strip() or "10-way-parallel"
           custom_ids = os.environ.get("INPUT_WORKSHOP_IDS", "").strip()
           custom_size = os.environ.get("INPUT_WORLD_SIZE", "large").strip() or "large"
+          custom_ovr = os.environ.get("INPUT_AWG_OVERRIDES", "").strip()
 
-          ALL_CASES = [
-              {
-                  "case_name": "net10-compat",
-                  "preset": "net10-compat",
-                  "world_size": "small",
-                  "workshop_ids": "",
-              },
-              {
-                  "case_name": "medium-stars-starlight",
-                  "preset": "medium-stars-starlight",
-                  "world_size": "medium",
-                  "workshop_ids": "",
-              },
-              {
-                  "case_name": "heavy-calamity",
-                  "preset": "heavy-calamity",
-                  "world_size": "large",
-                  "workshop_ids": "",
-              },
-              {
-                  "case_name": "heavy-non-calamity",
-                  "preset": "heavy-non-calamity",
-                  "world_size": "large",
-                  "workshop_ids": "",
-              },
+          TEN_CASES = [
+              {"case_name": "01-net10-compat",         "preset": "01-net10-compat",         "world_size": "small",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "02-calamity-infernum",    "preset": "02-calamity-infernum",    "world_size": "large",  "awg_overrides": "mode=expert,evil=crimson",  "workshop_ids": ""},
+              {"case_name": "03-heavy-calamity-mega",  "preset": "03-heavy-calamity-mega",  "world_size": "large",  "awg_overrides": "mode=expert,evil=corruption","workshop_ids": ""},
+              {"case_name": "04-heavy-non-calamity",   "preset": "04-heavy-non-calamity",   "world_size": "large",  "awg_overrides": "mode=master",               "workshop_ids": ""},
+              {"case_name": "05-redemption-pack",      "preset": "05-redemption-pack",      "world_size": "large",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "06-sots-calamity-qol",    "preset": "06-sots-calamity-qol",    "world_size": "large",  "awg_overrides": "mode=expert",               "workshop_ids": ""},
+              {"case_name": "07-spirit-fables-spooky", "preset": "07-spirit-fables-spooky", "world_size": "medium", "awg_overrides": "mode=expert",               "workshop_ids": ""},
+              {"case_name": "08-remnants-overhaul",    "preset": "08-remnants-overhaul",    "world_size": "large",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "09-awg-shattered-stress", "preset": "09-awg-shattered-stress", "world_size": "medium", "awg_overrides": "mode=expert,shattered=true","workshop_ids": ""},
+              {"case_name": "10-awg-patches-stress",   "preset": "10-awg-patches-stress",   "world_size": "medium", "awg_overrides": "mode=master,biomes=patches","workshop_ids": ""},
           ]
 
           if suite == "custom" or custom_ids:
               selected = [{
                   "case_name": "custom-run",
-                  "preset": "net10-compat",
+                  "preset": "01-net10-compat",
                   "world_size": custom_size,
+                  "awg_overrides": custom_ovr,
                   "workshop_ids": custom_ids,
               }]
           elif suite == "heavy-parallel":
-              selected = [c for c in ALL_CASES if c["case_name"].startswith("heavy-")]
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"02", "03", "04", "05", "06"}]
+          elif suite == "layout-stress":
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"08", "09", "10"}]
           elif suite == "quick-parallel":
-              selected = [c for c in ALL_CASES if not c["case_name"].startswith("heavy-")]
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"01", "07"}]
           else:
-              selected = ALL_CASES
+              selected = TEN_CASES
 
           payload = json.dumps({"include": selected}, separators=(",", ":"))
-          print("Selected parallel matrix:", payload)
+          print(f"Selected {len(selected)} parallel matrix job(s):", payload)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fp:
               fp.write(f"matrix={payload}\n")
           PY
@@ -218,9 +214,10 @@ jobs:
     name: Emulate ${{ matrix.case_name }} (${{ matrix.world_size }})
     needs: prepare-toolchain
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix: ${{ fromJson(needs.prepare-toolchain.outputs.matrix) }}
 
     steps:
@@ -236,7 +233,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update -qq
-          sudo apt-get install -y -qq lib32gcc-s1 libpng16-16t64 || sudo apt-get install -y -qq lib32gcc-s1 libpng16-16
+          sudo apt-get install -y -qq lib32gcc-s1 python3-pil libpng16-16t64 || sudo apt-get install -y -qq lib32gcc-s1 python3-pil libpng16-16
 
       - name: Download shared CI toolchain
         uses: actions/download-artifact@v8
@@ -270,10 +267,10 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /tmp/steam-mods
-          key: steam-mods-v2-${{ matrix.case_name }}-${{ matrix.workshop_ids }}
+          key: steam-mods-v3-${{ matrix.case_name }}-${{ matrix.workshop_ids }}
           restore-keys: |
-            steam-mods-v2-${{ matrix.case_name }}-
-            steam-mods-v2-
+            steam-mods-v3-${{ matrix.case_name }}-
+            steam-mods-v3-
 
       - name: Run 3-stage AWG + Mod WorldGen + Boot Emulation (${{ matrix.case_name }})
         run: |
@@ -291,6 +288,7 @@ jobs:
             --preset "${{ matrix.preset }}" \
             --workshop-ids "${{ matrix.workshop_ids }}" \
             --world-size "${{ matrix.world_size }}" \
+            --awg-overrides "${{ matrix.awg_overrides }}" \
             --terra-awg-dir /tmp/awg-toolchain/terra-awg \
             --tml-dir /tmp/tml \
             --bridge-tmod /tmp/awg-toolchain/PocketHosterAwgBridge.tmod \
@@ -315,7 +313,7 @@ jobs:
           if-no-files-found: warn
 
   aggregate-report:
-    name: Combined Parallel Results Dashboard
+    name: Combined 10-Way Parallel Results Dashboard
     needs: emulate-matrix
     if: always()
     runs-on: ubuntu-latest
