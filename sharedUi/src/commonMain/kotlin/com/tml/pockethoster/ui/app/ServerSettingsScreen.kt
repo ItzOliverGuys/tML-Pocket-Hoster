@@ -117,6 +117,7 @@ import com.tml.pockethoster.ui.model.SettingsGroup
 import com.tml.pockethoster.ui.model.SettingsRow
 import com.tml.pockethoster.ui.navigation.MainTab
 import com.tml.pockethoster.ui.res.*
+import com.tml.pockethoster.ui.resString
 import org.jetbrains.compose.resources.stringResource
 
 /**

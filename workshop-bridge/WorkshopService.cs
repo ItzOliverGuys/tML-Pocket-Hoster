@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -645,7 +644,7 @@ internal static class WorkshopService
             throw new InvalidDataException("Workshop manifest chunk layout does not match file size");
 
         // Keep peak memory safely inside the 160-192 MiB .NET GC cap by bounding prefetch concurrency
-        // and pooling chunk arrays via ArrayPool<byte>.Shared.
+        // and using exact chunk-sized arrays compatible with SteamKit2's DownloadDepotChunkAsync.
         int prefetchWindow = maxChunkLen > 4 * 1024 * 1024 ? 2 : 3;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
         var inFlight = new Queue<(DepotManifest.ChunkData Chunk, Task<(byte[] Buffer, int Written)> Task)>();
@@ -656,64 +655,33 @@ internal static class WorkshopService
             return Task.Run(async () =>
             {
                 int chunkLen = checked((int)chunk.UncompressedLength);
-                var rented = ArrayPool<byte>.Shared.Rent(chunkLen);
-                try
-                {
-                    int written = await servers.FetchAsync(depot,
-                        (server, auth) => cdn.DownloadDepotChunkAsync(depot, chunk, server, rented, depotKey, cdnAuthToken: auth), ct);
-                    if (written != chunkLen)
-                        throw new InvalidDataException("Short Steam CDN chunk read");
-                    return (rented, written);
-                }
-                catch
-                {
-                    ArrayPool<byte>.Shared.Return(rented);
-                    throw;
-                }
+                var buf = new byte[chunkLen];
+                int written = await servers.FetchAsync(depot,
+                    (server, auth) => cdn.DownloadDepotChunkAsync(depot, chunk, server, buf, depotKey, cdnAuthToken: auth), ct);
+                if (written != chunkLen)
+                    throw new InvalidDataException("Short Steam CDN chunk read");
+                return (buf, written);
             }, ct);
         }
 
-        try
+        while (nextIndex < orderedChunks.Length && inFlight.Count < prefetchWindow)
         {
-            while (nextIndex < orderedChunks.Length && inFlight.Count < prefetchWindow)
+            var ch = orderedChunks[nextIndex++];
+            inFlight.Enqueue((ch, StartChunk(ch)));
+        }
+
+        while (inFlight.Count > 0)
+        {
+            var (_, task) = inFlight.Dequeue();
+            var (buf, written) = await task;
+            await destination.WriteAsync(buf.AsMemory(0, written), ct);
+            hash.AppendData(buf, 0, written);
+            onChunkProgress(written);
+
+            if (nextIndex < orderedChunks.Length)
             {
                 var ch = orderedChunks[nextIndex++];
                 inFlight.Enqueue((ch, StartChunk(ch)));
-            }
-
-            while (inFlight.Count > 0)
-            {
-                var (_, task) = inFlight.Dequeue();
-                var (buf, written) = await task;
-                try
-                {
-                    await destination.WriteAsync(buf.AsMemory(0, written), ct);
-                    hash.AppendData(buf, 0, written);
-                    onChunkProgress(written);
-                }
-                finally
-                {
-                    ArrayPool<byte>.Shared.Return(buf);
-                }
-
-                if (nextIndex < orderedChunks.Length)
-                {
-                    var ch = orderedChunks[nextIndex++];
-                    inFlight.Enqueue((ch, StartChunk(ch)));
-                }
-            }
-        }
-        finally
-        {
-            // Return any already-completed prefetched buffers if an error/cancellation occurred.
-            while (inFlight.Count > 0)
-            {
-                var (_, pending) = inFlight.Dequeue();
-                _ = pending.ContinueWith(t =>
-                {
-                    if (t.IsCompletedSuccessfully)
-                        ArrayPool<byte>.Shared.Return(t.Result.Buffer);
-                }, TaskScheduler.Default);
             }
         }
 
