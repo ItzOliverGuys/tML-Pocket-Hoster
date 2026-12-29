@@ -92,6 +92,8 @@ def main() -> int:
             lines.append(f"- **GenVars:** `{r['genvars']}`")
         if r.get("chests"):
             lines.append(f"- **Chests:** `{r['chests']}`")
+        if r.get("tile_entities"):
+            lines.append(f"- **Tile Entities:** `{r['tile_entities']}`")
         if r.get("netcompat_redirects"):
             lines.append(f"- **NetCompat Redirects ({len(r['netcompat_redirects'])}):**")
             for nc in r["netcompat_redirects"]:

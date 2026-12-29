@@ -81,8 +81,17 @@ namespace PocketHosterAwgBridge
         private static bool _placeTileHookInstalled;
         private static bool _tileFrameHookInstalled;
 
+        private const int MaxTileFrameDepth = 10;
+        private const int MaxTileFrameVisits = 64;
+
         [ThreadStatic]
         private static int _tileFrameDepth;
+
+        [ThreadStatic]
+        private static int _tileFrameVisitCount;
+
+        [ThreadStatic]
+        private static long[] _tileFrameVisited;
         private static bool _genWorldHookInstalled;
         private static bool _subworldHookInstalled;
         private static bool _hasExistingTemple;
@@ -424,10 +433,42 @@ namespace PocketHosterAwgBridge
             if (i < 1 || i >= Main.maxTilesX - 1 || j < 1 || j >= Main.maxTilesY - 1)
                 return;
 
-            // Break infinite TileFrame <-> CheckModTile / Check3x2 recursion cycles during
-            // heavy multi-mod WorldGen (e.g. Calamity Abyss + NoxusBoss/Split/StarlightRiver).
-            if (_tileFrameDepth >= 24)
+            // Break BOTH direct cycles (A -> B -> A) AND exponential branching cascades
+            // (which turn depth-only limits into O(b^d) hangs) with a zero-allocation
+            // per-thread visited coordinate set + strict 64-visit / 10-depth budget.
+            if (_tileFrameDepth >= MaxTileFrameDepth)
                 return;
+
+            bool isRoot = _tileFrameDepth == 0;
+            long[] visited = _tileFrameVisited;
+            if (visited == null)
+            {
+                visited = new long[MaxTileFrameVisits];
+                _tileFrameVisited = visited;
+            }
+
+            if (isRoot)
+            {
+                _tileFrameVisitCount = 0;
+            }
+            else if (_tileFrameVisitCount >= MaxTileFrameVisits)
+            {
+                return;
+            }
+
+            long key = ((long)i << 32) | (uint)j;
+            int count = _tileFrameVisitCount;
+            for (int k = 0; k < count; k++)
+            {
+                if (visited[k] == key)
+                    return;
+            }
+
+            if (count < MaxTileFrameVisits)
+            {
+                visited[count] = key;
+                _tileFrameVisitCount = count + 1;
+            }
 
             _tileFrameDepth++;
             try
@@ -437,6 +478,11 @@ namespace PocketHosterAwgBridge
             finally
             {
                 _tileFrameDepth--;
+                if (_tileFrameDepth <= 0)
+                {
+                    _tileFrameDepth = 0;
+                    _tileFrameVisitCount = 0;
+                }
             }
         }
 

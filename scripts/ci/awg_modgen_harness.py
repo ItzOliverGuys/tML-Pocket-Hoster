@@ -879,7 +879,8 @@ def evaluate_run(
     bridge_preworldgen = extract_matching(s2_lines, "[AWG Bridge] Re-ran SystemLoader.PreWorldGen()")
     bridge_settled = extract_matching(s2_lines, "[AWG Bridge] Settled modded liquids cleanly before saving.")
     bridge_tiles = extract_matching(s2_lines, "[AWG Bridge] Modded tiles placed by mod:")
-    bridge_chests = extract_matching(s2_lines, "[AWG Bridge] Verified ")
+    bridge_chests = [l for l in s2_lines if "[AWG Bridge] Verified " in l and "valid chests" in l]
+    bridge_tile_entities = [l for l in s2_lines if "[AWG Bridge] Verified " in l and "valid tile entities" in l]
     bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated failure in pass ")
 
     s2_mod_audit = parse_mod_load_audit(s2_lines, s2_server_log_lines)
@@ -1081,6 +1082,7 @@ def evaluate_run(
         "genvars": bridge_genvars[-1] if bridge_genvars else "",
         "modded_tiles": bridge_tiles[-1] if bridge_tiles else "",
         "chests": bridge_chests[-1] if bridge_chests else "",
+        "tile_entities": bridge_tile_entities[-1] if bridge_tile_entities else "",
         "isolated_warnings": bridge_isolated[:10],
         "netcompat_redirects": netcompat_lines,
         "disabled_mods_s2": s2_mod_audit["disabled_mods"],
@@ -1317,6 +1319,7 @@ def main() -> int:
         ("Reconstructed GenVars", [summary_data["genvars"]] if summary_data["genvars"] else []),
         ("Modded Tiles Placed", [summary_data["modded_tiles"]] if summary_data["modded_tiles"] else []),
         ("Chest Integrity", [summary_data["chests"]] if summary_data["chests"] else []),
+        ("Tile Entities", [summary_data["tile_entities"]] if summary_data.get("tile_entities") else []),
         ("Isolated Pass Failures", summary_data["isolated_warnings"][:5]),
         ("NetCompat Redirects", summary_data["netcompat_redirects"]),
     ]:
