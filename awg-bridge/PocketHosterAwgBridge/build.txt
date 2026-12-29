@@ -1,5 +1,5 @@
 displayName = Pocket Hoster AWG Bridge
 author = tML Pocket Hoster
-version = 0.2.8
+version = 0.2.9
 side = Server
 includeSource = false
