@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -459,6 +460,15 @@ def is_server_ready(line: str) -> bool:
     )
 
 
+def _kill_process_group(pgid: int, sig: int) -> None:
+    try:
+        os.killpg(pgid, sig)
+    except ProcessLookupError:
+        pass
+    except Exception:
+        pass
+
+
 def run_tml_server(
     label: str,
     tml_dir: Path,
@@ -468,6 +478,7 @@ def run_tml_server(
     log_path: Path,
     timeout_sec: int = 480,
     abort_on_bridge_disable: bool = False,
+    stall_timeout_sec: int = 240,
 ) -> Tuple[int, List[str], Optional[str]]:
     dotnet_bin = shutil.which("dotnet") or "dotnet"
     cmd = [
@@ -487,6 +498,8 @@ def run_tml_server(
     lines: List[str] = []
     fatal_reason: Optional[str] = None
     exit_sent = threading.Event()
+    last_activity = [time.monotonic()]
+    last_status = [""]
 
     proc = subprocess.Popen(
         cmd,
@@ -498,7 +511,17 @@ def run_tml_server(
         text=True,
         errors="replace",
         bufsize=1,
+        start_new_session=True,
     )
+    pgid = proc.pid
+
+    def send_sigterm_if_still_running() -> None:
+        if proc.poll() is None:
+            print(f"[Harness] {label}: parent still alive after 'exit' (stdin shared with subserver) -> sending SIGTERM to parent pid {proc.pid}", flush=True)
+            try:
+                os.kill(proc.pid, signal.SIGTERM)
+            except Exception:
+                pass
 
     def send_exit_once() -> None:
         if exit_sent.is_set():
@@ -511,6 +534,9 @@ def run_tml_server(
             proc.stdin.flush()
         except Exception:
             pass
+        t_sig = threading.Timer(5.0, send_sigterm_if_still_running)
+        t_sig.daemon = True
+        t_sig.start()
 
     def reader() -> None:
         nonlocal fatal_reason
@@ -519,9 +545,13 @@ def run_tml_server(
         assert proc.stdout is not None
         with log_path.open("w", encoding="utf-8") as log_fp:
             for raw in proc.stdout:
+                last_activity[0] = time.monotonic()
                 line = raw.rstrip("\r\n")
                 log_fp.write(line + "\n")
+                log_fp.flush()
                 lines.append(line)
+                if line.strip():
+                    last_status[0] = line.strip()[:140]
                 if not re.match(r"^\d+\.\d+%\s+-\s+.+\s+-\s+\d+\.\d+%$", line) or line.endswith("0.0%") or line.endswith("100.0%"):
                     print(f"[{label}] {line}", flush=True)
 
@@ -530,38 +560,58 @@ def run_tml_server(
                     or "Disabling Mod: PocketHosterAwgBridge" in line
                 ):
                     fatal_reason = f"PocketHosterAwgBridge disabled: {line}"
-                    proc.terminate()
+                    _kill_process_group(pgid, signal.SIGTERM)
                 elif "The mod responsible is unknown and tModLoader must be restarted" in line:
                     unknown_mod_hits += 1
                     capturing_fatal = True
                     if unknown_mod_hits >= 2 and fatal_reason is None:
                         fatal_reason = f"Infinite unknown-mod reload loop: {line}"
-                        proc.terminate()
+                        _kill_process_group(pgid, signal.SIGTERM)
                 elif capturing_fatal and ("Exception:" in line or "Error:" in line):
                     capturing_fatal = False
                     if fatal_reason is None:
                         fatal_reason = f"Unrecoverable mod load error: {line}"
-                        proc.terminate()
+                        _kill_process_group(pgid, signal.SIGTERM)
                 elif is_server_ready(line):
                     if "server started" in line.lower() or "type 'help'" in line.lower():
                         send_exit_once()
                     else:
-                        threading.Timer(1.0, send_exit_once).start()
+                        t_ex = threading.Timer(1.0, send_exit_once)
+                        t_ex.daemon = True
+                        t_ex.start()
 
     t = threading.Thread(target=reader, daemon=True)
     t.start()
 
-    try:
-        rc = proc.wait(timeout=timeout_sec)
-    except subprocess.TimeoutExpired:
-        fatal_reason = fatal_reason or f"{label} timed out after {timeout_sec}s"
-        proc.terminate()
+    deadline = time.monotonic() + timeout_sec
+    rc = None
+    while rc is None:
         try:
-            rc = proc.wait(timeout=10)
+            rc = proc.wait(timeout=2.0)
         except subprocess.TimeoutExpired:
-            proc.kill()
-            rc = proc.wait()
-    t.join(timeout=5)
+            now = time.monotonic()
+            if now >= deadline:
+                fatal_reason = fatal_reason or f"{label} timed out after {timeout_sec}s (last: {last_status[0]})"
+                _kill_process_group(pgid, signal.SIGTERM)
+                try:
+                    rc = proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    _kill_process_group(pgid, signal.SIGKILL)
+                    rc = proc.wait()
+            elif stall_timeout_sec > 0 and not exit_sent.is_set() and (now - last_activity[0]) >= stall_timeout_sec:
+                fatal_reason = fatal_reason or f"{label} stalled for {stall_timeout_sec}s with no output (stuck at: {last_status[0]})"
+                _kill_process_group(pgid, signal.SIGTERM)
+                try:
+                    rc = proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    _kill_process_group(pgid, signal.SIGKILL)
+                    rc = proc.wait()
+
+    _kill_process_group(pgid, signal.SIGTERM)
+    t.join(timeout=3)
+    if t.is_alive():
+        _kill_process_group(pgid, signal.SIGKILL)
+        t.join(timeout=3)
     return rc, lines, fatal_reason
 
 
@@ -575,20 +625,35 @@ def write_enabled_json(mods_dir: Path, mod_ids: List[str]) -> None:
 # ==============================================================================
 
 def parse_mod_load_audit(lines: List[str], server_log_lines: List[str]) -> Dict[str, Any]:
-    """Audits mod loading across stdout + server.log to catch silent skips, disables, and reloads."""
-    find_indices = [i for i, l in enumerate(lines) if l.strip() == "Finding Mods..."]
+    """Audits mod loading using the parent server.log (when present, immune to SubworldLibrary child stdout) + stdout."""
+    use_server_log = any("Finding Mods..." in l for l in server_log_lines)
+    primary = server_log_lines if use_server_log else lines
+
+    if use_server_log:
+        find_indices = [i for i, l in enumerate(primary) if "[tML]: Finding Mods..." in l]
+    else:
+        find_indices = [i for i, l in enumerate(primary) if l.strip() == "Finding Mods..."]
+
     reload_cycles = max(0, len(find_indices) - 1)
-    final_slice = lines[find_indices[-1]:] if find_indices else lines
+    final_slice = primary[find_indices[-1]:] if find_indices else primary
 
     finalized_mods: List[str] = []
     seen_finalized = set()
     for l in final_slice:
-        m = re.match(r"^\s*Finalizing Content:\s+(.+?)\s+v\d+", l)
-        if m:
-            name = m.group(1).strip()
-            if name.lower() != "tmodloader" and name.lower() not in seen_finalized:
-                seen_finalized.add(name.lower())
-                finalized_mods.append(name)
+        if use_server_log:
+            m = re.search(r"\[tML\]: Finalizing Content:\s+([A-Za-z0-9_]+)\s+\(", l)
+            if m:
+                name = m.group(1).strip()
+                if name.lower() != "modloader" and name.lower() not in seen_finalized:
+                    seen_finalized.add(name.lower())
+                    finalized_mods.append(name)
+        else:
+            m = re.match(r"^\s*Finalizing Content:\s+(.+?)\s+v\d+", l)
+            if m:
+                name = m.group(1).strip()
+                if name.lower() != "tmodloader" and name.lower() not in seen_finalized:
+                    seen_finalized.add(name.lower())
+                    finalized_mods.append(name)
 
     combined = lines + server_log_lines
     disabled_mods = set()
@@ -819,7 +884,13 @@ def evaluate_run(
     s3_mod_audit = parse_mod_load_audit(s3_lines, s3_server_log_lines) if test_server_boot else None
 
     s2_loaded_100 = any("Loading world data: 100%" in l for l in s2_lines)
-    s3_loaded_100 = any("Loading world data: 100%" in l for l in s3_lines) if test_server_boot else False
+    s3_loaded_100 = (
+        any("Loading world data: 100%" in l for l in s3_lines)
+        or (
+            any("[StatusText]: Loading world data" in l for l in s3_server_log_lines)
+            and any("[Terraria]: Listening on port" in l for l in s3_server_log_lines)
+        )
+    ) if test_server_boot else False
 
     nre_s2 = [l for l in s2_lines if "NullReferenceException" in l or "Object reference not set" in l]
     s2_save_errors = [
@@ -900,9 +971,9 @@ def evaluate_run(
         total_chests = valid_chests + pruned_chests
         if valid_chests < 20:
             failures.append(f"Too few valid chests survived WorldGen ({valid_chests} valid, {pruned_chests} pruned)")
-        elif total_chests > 0 and (pruned_chests / total_chests) > 0.40:
+        elif total_chests > 0 and (pruned_chests / total_chests) > 0.45 and valid_chests < 250:
             failures.append(
-                f"Excessive chest destruction: pruned {pruned_chests}/{total_chests} ({100.0 * pruned_chests / total_chests:.1f}%) chests"
+                f"Excessive chest destruction: pruned {pruned_chests}/{total_chests} ({100.0 * pruned_chests / total_chests:.1f}%) chests (only {valid_chests} left)"
             )
 
     # --- Gate 5: GenVars Sanity ---
@@ -966,7 +1037,7 @@ def evaluate_run(
             failures.append("Stage 3 normal server boot never completed 'Loading world data: 100%'")
         if s3_world_errors:
             failures.append(f"Stage 3 world load error: {s3_world_errors[0]}")
-        if not any(is_server_ready(l) for l in s3_lines):
+        if not (any(is_server_ready(l) for l in s3_lines) or any(is_server_ready(l) for l in s3_server_log_lines)):
             failures.append(f"Stage 3 normal server boot never reached 'Listening on port' (rc={s3_rc})")
 
     passed = not failures

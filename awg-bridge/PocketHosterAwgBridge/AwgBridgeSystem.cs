@@ -646,9 +646,12 @@ namespace PocketHosterAwgBridge
 
         private void ReframeSolidTilesSafely()
         {
-            // Non-destructive framing pass on modded solid tiles and their immediate neighbors so
-            // modded biomes blend smoothly with Terra AWG terrain without breaking multi-tile structures
-            // or spending tens of seconds reframing untouched vanilla tiles.
+            // Non-destructive framing pass on modded solid tiles and their immediate neighbors.
+            // Uses direct WorldGen.TileFrame(x, y, resetFrame: false, noBreak: true) with
+            // WorldGen.noTileActions = true so we never cascade into neighboring frame-important
+            // multi-tiles (Check3x2 / TileLoader.CheckModTile), preventing recursive StackOverflow.
+            bool prevNoTileActions = WorldGen.noTileActions;
+            WorldGen.noTileActions = true;
             try
             {
                 int w = Main.maxTilesX;
@@ -674,7 +677,7 @@ namespace PocketHosterAwgBridge
 
                         if (touchesModTile)
                         {
-                            WorldGen.SquareTileFrame(x, y, false);
+                            WorldGen.TileFrame(x, y, resetFrame: false, noBreak: true);
                             framed++;
                         }
                     }
@@ -684,6 +687,10 @@ namespace PocketHosterAwgBridge
             catch (Exception ex)
             {
                 LogWarn($"[AWG Bridge] Solid tile framing warning: {ex.Message}");
+            }
+            finally
+            {
+                WorldGen.noTileActions = prevNoTileActions;
             }
         }
 
@@ -1144,7 +1151,8 @@ namespace PocketHosterAwgBridge
                         continue;
 
                     ushort t = tile.TileType;
-                    if (t == TileID.SnowBlock || t == TileID.IceBlock || t == TileID.BreakableIce)
+                    if (y >= Math.Max(60, realSurfaceMinY - 15) &&
+                        (t == TileID.SnowBlock || t == TileID.IceBlock || t == TileID.BreakableIce))
                     {
                         snowCols[bin]++;
                         if (y < snowColMinY[bin]) snowColMinY[bin] = y;
@@ -1307,28 +1315,84 @@ namespace PocketHosterAwgBridge
             int dungeonColorIdx = dungeonBrick == TileID.GreenDungeonBrick ? 1
                 : (dungeonBrick == TileID.PinkDungeonBrick ? 2 : 0);
 
-            int dCenterX = (dMinX + dMaxX) / 2;
-            int dCenterY = Math.Clamp((dMinY + dMaxY) / 2, dMinY + 20, Math.Max(dMinY + 20, dMaxY - 20));
-            int[] dRoomX = new int[30];
-            int[] dRoomY = new int[30];
-            int[] dRoomSize = new int[30];
-            int[] dRoomL = new int[30];
-            int[] dRoomR = new int[30];
-            int[] dRoomT = new int[30];
-            int[] dRoomB = new int[30];
-            dRoomX[0] = dCenterX;
-            dRoomY[0] = dCenterY;
-            dRoomSize[0] = Math.Clamp(Math.Min(dMaxX - dMinX, dMaxY - dMinY) / 4, 15, 60);
-            dRoomL[0] = dMinX;
-            dRoomR[0] = dMaxX;
-            dRoomT[0] = dMinY;
-            dRoomB[0] = dMaxY;
+            // Clamp dungeon bounds safely away from world borders (mods scan +/-200 tiles around dMinX/dMaxX)
+            int safeEdgeX = Math.Min(360, Math.Max(160, w / 12));
+            dMinX = Math.Clamp(dMinX, safeEdgeX, Math.Max(safeEdgeX + 60, w - safeEdgeX - 80));
+            dMaxX = Math.Clamp(dMaxX, dMinX + 60, w - safeEdgeX);
+            dMinY = Math.Clamp(dMinY, Math.Max(60, realSurfaceMinY - 40), Math.Max(120, underworldTopY - 120));
+            dMaxY = Math.Clamp(dMaxY, dMinY + 80, Math.Max(dMinY + 80, underworldTopY - 40));
+
+            int[] dRoomX = new int[1000];
+            int[] dRoomY = new int[1000];
+            int[] dRoomSize = new int[1000];
+            int[] dRoomL = new int[1000];
+            int[] dRoomR = new int[1000];
+            int[] dRoomT = new int[1000];
+            int[] dRoomB = new int[1000];
+            int numDRooms = 0;
+
+            int stepDR = 28;
+            for (int ry = dMinY + 40; ry < dMaxY - 40 && numDRooms < 16; ry += stepDR)
+            {
+                for (int rx = dMinX + 30; rx < dMaxX - 30 && numDRooms < 16; rx += stepDR)
+                {
+                    Tile rt = Main.tile[rx, ry];
+                    if (rt.HasTile)
+                        continue;
+                    if (rt.WallType != WallID.BlueDungeonUnsafe &&
+                        rt.WallType != WallID.GreenDungeonUnsafe &&
+                        rt.WallType != WallID.PinkDungeonUnsafe &&
+                        rt.WallType != WallID.BlueDungeonSlabUnsafe &&
+                        rt.WallType != WallID.GreenDungeonSlabUnsafe &&
+                        rt.WallType != WallID.PinkDungeonSlabUnsafe &&
+                        rt.WallType != WallID.BlueDungeonTileUnsafe &&
+                        rt.WallType != WallID.GreenDungeonTileUnsafe &&
+                        rt.WallType != WallID.PinkDungeonTileUnsafe)
+                        continue;
+
+                    bool tooClose = false;
+                    for (int k = 0; k < numDRooms; k++)
+                    {
+                        if (Math.Abs(dRoomX[k] - rx) < 48 && Math.Abs(dRoomY[k] - ry) < 48)
+                        {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (tooClose)
+                        continue;
+
+                    int sz = 20;
+                    dRoomX[numDRooms] = rx;
+                    dRoomY[numDRooms] = ry;
+                    dRoomSize[numDRooms] = sz;
+                    dRoomL[numDRooms] = Math.Max(dMinX, rx - sz);
+                    dRoomR[numDRooms] = Math.Min(dMaxX, rx + sz);
+                    dRoomT[numDRooms] = Math.Max(dMinY, ry - sz);
+                    dRoomB[numDRooms] = Math.Min(dMaxY, ry + sz);
+                    numDRooms++;
+                }
+            }
+            if (numDRooms == 0)
+            {
+                int dCenterX = (dMinX + dMaxX) / 2;
+                int dCenterY = Math.Clamp((dMinY + dMaxY) / 2, dMinY + 20, Math.Max(dMinY + 20, dMaxY - 20));
+                int sz = Math.Clamp(Math.Min(dMaxX - dMinX, dMaxY - dMinY) / 4, 15, 45);
+                dRoomX[0] = dCenterX;
+                dRoomY[0] = dCenterY;
+                dRoomSize[0] = sz;
+                dRoomL[0] = Math.Max(dMinX, dCenterX - sz);
+                dRoomR[0] = Math.Min(dMaxX, dCenterX + sz);
+                dRoomT[0] = Math.Max(dMinY, dCenterY - sz);
+                dRoomB[0] = Math.Min(dMaxY, dCenterY + sz);
+                numDRooms = 1;
+            }
 
             SetGenVar("dMinX", dMinX);
             SetGenVar("dMaxX", dMaxX);
             SetGenVar("dMinY", dMinY);
             SetGenVar("dMaxY", dMaxY);
-            SetGenVar("numDRooms", 1);
+            SetGenVar("numDRooms", numDRooms);
             SetGenVar("dRoomX", dRoomX);
             SetGenVar("dRoomY", dRoomY);
             SetGenVar("dRoomSize", dRoomSize);
@@ -1407,6 +1471,8 @@ namespace PocketHosterAwgBridge
                     snowMaxRow[y] = snowMaxX;
                 }
             }
+            snowMinY = Math.Clamp(snowMinY, Math.Max(60, realSurfaceMinY - 10), Math.Max(120, underworldTopY - 150));
+            snowMaxY = Math.Clamp(snowMaxY, snowMinY + 120, Math.Max(snowMinY + 120, underworldTopY - 40));
             SetGenVar("snowOriginLeft", snowMinX);
             SetGenVar("snowOriginRight", snowMaxX);
             SetGenVar("snowTop", snowMinY);
@@ -1414,16 +1480,24 @@ namespace PocketHosterAwgBridge
             SetGenVar("snowMinX", snowMinRow);
             SetGenVar("snowMaxX", snowMaxRow);
 
-            // Jungle bounds from main jungle cluster
+            // Jungle bounds from main jungle cluster — clamped safely inside ocean margins so
+            // mods scanning wide radii around [jungleMinX..jungleMaxX] (e.g. VernalPass) never OOB.
+            int biomeSafeMarginX = Math.Min(380, Math.Max(leftBeachEnd + 20, w / 12));
+            int biomeSafeRightX = Math.Max(biomeSafeMarginX + 200, Math.Min(rightBeachStart - 20, w - biomeSafeMarginX));
             int jungleMinX, jungleMaxX;
             if (!FindMainBiomeSpanX(jungleCols, binWidth, w, minBinHits: 8, maxGapBins: 4, out jungleMinX, out jungleMaxX))
             {
                 jungleMinX = dungeonSide < 0 ? (int)(w * 0.62) : (int)(w * 0.18);
                 jungleMaxX = jungleMinX + w / 5;
             }
+            jungleMinX = Math.Clamp(jungleMinX, biomeSafeMarginX, Math.Max(biomeSafeMarginX, biomeSafeRightX - 200));
+            jungleMaxX = Math.Clamp(jungleMaxX, Math.Min(jungleMinX + 200, biomeSafeRightX), biomeSafeRightX);
             SetGenVar("jungleMinX", jungleMinX);
             SetGenVar("jungleMaxX", jungleMaxX);
             SetGenVar("jungleOriginX", (jungleMinX + jungleMaxX) / 2);
+            SetGenVar("numMCaves", 0);
+            SetGenVar("mCaveX", new int[30]);
+            SetGenVar("mCaveY", new int[30]);
 
             _hasExistingTemple = templeMinX < templeMaxX && templeMinY < templeMaxY &&
                 (templeMaxX - templeMinX) >= 30 && (templeMaxY - templeMinY) >= 20;
@@ -1480,32 +1554,32 @@ namespace PocketHosterAwgBridge
             SetGenVar("desertHiveHigh", desertRect.Top);
             SetGenVar("desertHiveLow", desertRect.Bottom);
 
-            // Protect core landmarks in GenVars.structures (Spawn, Dungeon, Temple, Shimmer, Islands, Pyramid)
+            // Protect core landmarks tightly in GenVars.structures (Spawn, Dungeon, Temple, Shimmer, Islands, Pyramid)
             var structures = new StructureMap();
-            structures.AddProtectedStructure(new Rectangle(Main.spawnTileX - 50, Main.spawnTileY - 45, 100, 90), 8);
-            structures.AddProtectedStructure(new Rectangle(dMinX, dMinY, Math.Max(1, dMaxX - dMinX), Math.Max(1, dMaxY - dMinY)), 8);
+            structures.AddProtectedStructure(new Rectangle(Main.spawnTileX - 30, Main.spawnTileY - 25, 60, 50), 4);
+            structures.AddProtectedStructure(new Rectangle(dMinX, dMinY, Math.Max(1, dMaxX - dMinX), Math.Max(1, dMaxY - dMinY)), 4);
             if (templeMinX < templeMaxX && templeMinY < templeMaxY)
             {
                 structures.AddProtectedStructure(
-                    new Rectangle(templeMinX, templeMinY, templeMaxX - templeMinX, templeMaxY - templeMinY), 10);
+                    new Rectangle(templeMinX, templeMinY, templeMaxX - templeMinX, templeMaxY - templeMinY), 6);
             }
             if (shimmerMinX < shimmerMaxX && shimmerMinY < shimmerMaxY)
             {
                 structures.AddProtectedStructure(
                     new Rectangle(
-                        Math.Max(0, shimmerMinX - 20),
-                        Math.Max(0, shimmerMinY - 20),
-                        (shimmerMaxX - shimmerMinX) + 40,
-                        (shimmerMaxY - shimmerMinY) + 40),
-                    8);
+                        Math.Max(0, shimmerMinX - 10),
+                        Math.Max(0, shimmerMinY - 10),
+                        (shimmerMaxX - shimmerMinX) + 20,
+                        (shimmerMaxY - shimmerMinY) + 20),
+                    4);
             }
             for (int i = 0; i < islandCount; i++)
             {
-                structures.AddProtectedStructure(islandRects[i], 6);
+                structures.AddProtectedStructure(islandRects[i], 4);
             }
             if (numPyr > 0)
             {
-                structures.AddProtectedStructure(new Rectangle(pyrMinX, pyrMinY, pyrMaxX - pyrMinX, pyrMaxY - pyrMinY), 6);
+                structures.AddProtectedStructure(new Rectangle(pyrMinX, pyrMinY, pyrMaxX - pyrMinX, pyrMaxY - pyrMinY), 4);
             }
             SetGenVar("structures", structures);
 
