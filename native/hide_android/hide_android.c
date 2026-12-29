@@ -127,6 +127,40 @@ static int is_hidden_at(int dirfd, const char *path) {
     return is_hidden(path);
 }
 
+/*
+ * Under Android PRoot, /proc/self/exe resolves to the host's libproot-loader.so, which is not
+ * mounted inside the guest rootfs. Mods such as SubworldLibrary spawn child subservers via
+ * Environment.ProcessPath / Process.MainModule.FileName, hitting ENOENT on libproot-loader.so.
+ * When HIDE_ANDROID_EXE (e.g. "/opt/dotnet/dotnet") is set and the kernel reports proot-loader,
+ * rewrite /proc/self/exe reads and direct execve() of libproot-loader.so to HIDE_ANDROID_EXE.
+ */
+static const char *get_override_exe(void) {
+    const char *exe = getenv("HIDE_ANDROID_EXE");
+    return (exe && exe[0] == '/') ? exe : NULL;
+}
+
+static int is_self_exe_path(const char *path) {
+    if (!path || path[0] != '/') return 0;
+    char norm[MAX_PATH_LEN];
+    if (!normalise(path, norm, sizeof norm)) return 0;
+    if (strcmp(norm, "/proc/self/exe") == 0 || strcmp(norm, "/proc/thread-self/exe") == 0) {
+        return 1;
+    }
+    char pid_exe[64];
+    snprintf(pid_exe, sizeof pid_exe, "/proc/%d/exe", (int)getpid());
+    return strcmp(norm, pid_exe) == 0;
+}
+
+static int target_is_proot_loader(const char *target, size_t len) {
+    static const char needle[] = "proot-loader";
+    const size_t nlen = sizeof(needle) - 1;
+    if (!target || len < nlen) return 0;
+    for (size_t i = 0; i + nlen <= len; i++) {
+        if (memcmp(target + i, needle, nlen) == 0) return 1;
+    }
+    return 0;
+}
+
 /* Looks up the next definition of `name` (normally glibc's) once; `fn_t` is its pointer type. */
 #define REAL(name, fn_t)                                                \
     static fn_t real_##name;                                            \
@@ -383,29 +417,90 @@ ssize_t readlink(const char *path, char *buf, size_t size) {
     HIDE_OR(is_hidden(path));
     REAL(readlink, readlink_fn);
     if (!real_readlink) { errno = ENOSYS; return -1; }
-    return real_readlink(path, buf, size);
+    ssize_t n = real_readlink(path, buf, size);
+    if (n > 0 && is_self_exe_path(path)) {
+        const char *exe = get_override_exe();
+        if (exe && target_is_proot_loader(buf, (size_t)n)) {
+            size_t elen = strlen(exe);
+            size_t copy = elen < size ? elen : size;
+            memcpy(buf, exe, copy);
+            return (ssize_t)copy;
+        }
+    }
+    return n;
 }
 
 ssize_t readlinkat(int dirfd, const char *path, char *buf, size_t size) {
     HIDE_OR(is_hidden_at(dirfd, path));
     REAL(readlinkat, readlinkat_fn);
     if (!real_readlinkat) { errno = ENOSYS; return -1; }
-    return real_readlinkat(dirfd, path, buf, size);
+    ssize_t n = real_readlinkat(dirfd, path, buf, size);
+    if (n > 0 && is_self_exe_path(path)) {
+        const char *exe = get_override_exe();
+        if (exe && target_is_proot_loader(buf, (size_t)n)) {
+            size_t elen = strlen(exe);
+            size_t copy = elen < size ? elen : size;
+            memcpy(buf, exe, copy);
+            return (ssize_t)copy;
+        }
+    }
+    return n;
 }
 
 typedef char *(*realpath_fn)(const char *, char *);
 typedef char *(*canonicalize_fn)(const char *);
+typedef int (*execve_fn)(const char *, char *const[], char *const[]);
 
 char *realpath(const char *path, char *resolved) {
     if (is_hidden(path)) { errno = ENOENT; return NULL; }
     REAL(realpath, realpath_fn);
     if (!real_realpath) { errno = ENOSYS; return NULL; }
-    return real_realpath(path, resolved);
+    char *out = real_realpath(path, resolved);
+    if (out && is_self_exe_path(path)) {
+        const char *exe = get_override_exe();
+        if (exe && target_is_proot_loader(out, strlen(out))) {
+            if (resolved) {
+                size_t elen = strlen(exe);
+                if (elen < MAX_PATH_LEN) {
+                    memcpy(resolved, exe, elen + 1);
+                    return resolved;
+                }
+            } else {
+                char *dup = strdup(exe);
+                if (dup) {
+                    free(out);
+                    return dup;
+                }
+            }
+        }
+    }
+    return out;
 }
 
 char *canonicalize_file_name(const char *path) {
     if (is_hidden(path)) { errno = ENOENT; return NULL; }
     REAL(canonicalize_file_name, canonicalize_fn);
     if (!real_canonicalize_file_name) { errno = ENOSYS; return NULL; }
-    return real_canonicalize_file_name(path);
+    char *out = real_canonicalize_file_name(path);
+    if (out && is_self_exe_path(path)) {
+        const char *exe = get_override_exe();
+        if (exe && target_is_proot_loader(out, strlen(out))) {
+            char *dup = strdup(exe);
+            if (dup) {
+                free(out);
+                return dup;
+            }
+        }
+    }
+    return out;
+}
+
+int execve(const char *path, char *const argv[], char *const envp[]) {
+    REAL(execve, execve_fn);
+    if (!real_execve) { errno = ENOSYS; return -1; }
+    const char *exe = get_override_exe();
+    if (exe && target_is_proot_loader(path, strlen(path))) {
+        return real_execve(exe, argv, envp);
+    }
+    return real_execve(path, argv, envp);
 }

@@ -233,6 +233,9 @@ class DesktopAwgModInjector(
                 .directory(paths.tmlDir)
                 .redirectErrorStream(true)
             pb.environment().putAll(launchSpec.envOverrides)
+            extractBundledNetCompat(File(paths.runtimesDir, "PocketHoster.NetCompat.dll"))?.let { hookDll ->
+                pb.environment()["DOTNET_STARTUP_HOOKS"] = hookDll.absolutePath
+            }
             pb.environment()[ENV_AWG_WLD] = staged.worldFile.absolutePath
             if (config.generateMapPreview) {
                 pb.environment()[ENV_MAP_OUT] = File(staged.stageDir, MODDED_PREVIEW_NAME).absolutePath
@@ -251,6 +254,7 @@ class DesktopAwgModInjector(
 
             val serverReady = AtomicBoolean(false)
             val exitSent = AtomicBoolean(false)
+            val bridgeLoadFailure = AtomicReference<String?>(null)
             val stdinCharset = DesktopLaunchBuilder.stdinCharset(paths.os)
 
             val readerThread = Thread({
@@ -261,6 +265,14 @@ class DesktopAwgModInjector(
                             val trimmed = line.orEmpty().trimEnd()
                             if (trimmed.isNotEmpty()) {
                                 onLogLine(trimmed)
+                                if (bridgeLoadFailure.get() == null && (
+                                        trimmed.contains("An error occurred while loading $BRIDGE_MOD_NAME", ignoreCase = true) ||
+                                            trimmed.contains("Disabling Mod: $BRIDGE_MOD_NAME", ignoreCase = true)
+                                        )
+                                ) {
+                                    bridgeLoadFailure.set(trimmed)
+                                    runCatching { proc.destroy() }
+                                }
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     serverReady.set(true)
                                     exitSent.set(true)
@@ -288,6 +300,10 @@ class DesktopAwgModInjector(
             }
             readerThread.join(4_000)
             activeInjectProcess.compareAndSet(proc, null)
+
+            bridgeLoadFailure.get()?.let { errLine ->
+                return AwgRunResult.Failed("PocketHosterAwgBridge failed to load: $errLine")
+            }
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
                 return AwgRunResult.Failed(resString(Res.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name))
@@ -327,6 +343,14 @@ class DesktopAwgModInjector(
             runCatching { staged.stageDir.deleteRecursively() }
         }
     }
+
+    private fun extractBundledNetCompat(destFile: File): File? = runCatching {
+        val stream = DesktopAwgModInjector::class.java.getResourceAsStream("/PocketHoster.NetCompat.dll")
+            ?: return@runCatching null
+        destFile.parentFile?.mkdirs()
+        stream.use { input -> destFile.outputStream().use { out -> input.copyTo(out) } }
+        destFile.takeIf { it.isFile && it.length() > 0L }
+    }.getOrNull()
 
     private fun extractBundledBridge(destFile: File) {
         val stream = DesktopAwgModInjector::class.java.getResourceAsStream(BRIDGE_RESOURCE_PATH)

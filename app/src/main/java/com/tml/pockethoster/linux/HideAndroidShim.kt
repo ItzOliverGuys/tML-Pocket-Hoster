@@ -17,6 +17,7 @@ import java.security.MessageDigest
 object HideAndroidShim {
     const val ASSET_PATH = "linux/hide_android.so"
     const val ASSET_PATH_ARMHF = "linux/hide_android-armhf.so"
+    const val NET_COMPAT_ASSET_PATH = "awg/PocketHoster.NetCompat.dll"
 
     fun assetPath(arch: GuestArch = GuestArch.ARM64): String = when (arch) {
         GuestArch.ARM64 -> ASSET_PATH
@@ -58,6 +59,27 @@ object HideAndroidShim {
         if (!temp.renameTo(target)) {
             temp.delete()
             throw IOException("Could not write ${target.name}")
+        }
+        return target
+    }
+
+    /**
+     * Copies the optional `PocketHoster.NetCompat.dll` startup hook next to `hide_android.so`
+     * so `.NET 9/10`-compiled mods (e.g. ParticleLibrary v3.3+, BunnyShine) load on `.NET 8`.
+     * Returns the extracted file, or null if not bundled in this build.
+     */
+    fun ensureNetCompat(targetDir: File, openAsset: () -> InputStream?): File? {
+        val bytes = openAsset()?.use { it.readBytes() } ?: return null
+        if (bytes.size < 64 || bytes[0] != 'M'.code.toByte() || bytes[1] != 'Z'.code.toByte()) return null
+        if (!targetDir.isDirectory && !targetDir.mkdirs()) return null
+        val target = File(targetDir, TmlLinuxLaunch.NET_COMPAT_FILE)
+        if (target.isFile && sha256(target.readBytes()) == sha256(bytes)) return target
+        val temp = File(targetDir, ".${TmlLinuxLaunch.NET_COMPAT_FILE}.tmp")
+        temp.writeBytes(bytes)
+        temp.setReadable(true, false)
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
         }
         return target
     }

@@ -180,6 +180,7 @@ fun AndroidAwgScreen(
     var selectedModIds by remember(selectedServerId) { mutableStateOf<Set<String>>(emptySet()) }
     var modSearch by remember { mutableStateOf("") }
     var injectModWorldGen by remember(selectedServerId) { mutableStateOf(false) }
+    var injectToggleCustomized by remember(selectedServerId) { mutableStateOf(false) }
     var skipPassesText by remember { mutableStateOf("") }
     var catalogRefreshTick by remember { mutableIntStateOf(0) }
 
@@ -205,6 +206,11 @@ fun AndroidAwgScreen(
         modCatalog = catalog
         selectedModIds = enabled
         tmlReady = ready
+        if (!injectToggleCustomized) {
+            val autoInject = bridgeBundled && ready && enabled.isNotEmpty()
+            injectModWorldGen = autoInject
+            if (autoInject) selectedTrack = AndroidAwgTrack.V1_6_1
+        }
     }
 
     val depCheck = remember(selectedModIds, modCatalog) {
@@ -864,6 +870,7 @@ fun AndroidAwgScreen(
                                         checked = injectModWorldGen,
                                         enabled = !isGenerating && bridgeBundled && tmlReady,
                                     ) { enabled ->
+                                        injectToggleCustomized = true
                                         injectModWorldGen = enabled
                                         if (enabled) selectedTrack = AndroidAwgTrack.V1_6_1
                                     }

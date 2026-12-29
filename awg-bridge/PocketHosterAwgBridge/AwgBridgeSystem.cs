@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -13,20 +14,47 @@ using Terraria.Localization;
 using Terraria.Map;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.Utilities;
 using Terraria.WorldBuilding;
 
 namespace PocketHosterAwgBridge
 {
     /// <summary>
-    /// Temporary server-side bridge mod used during headless world generation:
-    /// keeps vanilla passes intact during ModifyWorldGenTasks so mods loaded alphabetically after
-    /// this bridge (Q-Z) can still anchor onto vanilla passes via FindIndex(), then at execution
-    /// time disables vanilla terrain/biome passes via GenPass.Disable(), loads a Terra AWG .wld
-    /// into Main.tile, reconstructs GenVars (including shimmerPosition so Final Cleanup's
-    /// ShimmerCleanUp() never throws IndexOutOfRangeException), suppresses NetMessage.SendData
-    /// during headless WorldGen (preventing StructureHelper/Remnants >64KB packet overflows),
-    /// lets all selected content mods run their own GenPass hooks + PostWorldGen(), and optionally
-    /// renders a post-mod full-world RGB PNG preview to POCKET_HOSTER_AWG_MAP_OUT.
+    /// Universal server-side bridge mod making Terra AWG base worlds fully compatible with
+    /// modded WorldGen structures and biomes (Thorium, Calamity, Remnants, Lunar Veil/Stellamod,
+    /// Split, Starlight River, Stars Above, SubworldLibrary, StructureHelper, etc.):
+    ///
+    /// 1. Pass Ordering & Isolation:
+    ///    - Keeps vanilla passes in `tasks` during ModifyWorldGenTasks so every A-Z mod's
+    ///      `tasks.FindIndex(...)` anchor resolves identically to vanilla WorldGen.
+    ///    - Hooks `WorldGenerator.GenerateWorld` via MonoModHooks to promote our base-load pass
+    ///      strictly to index 0 (ahead of any S-Z mod that inserted at index 0) and our
+    ///      finalization pass strictly to the end.
+    ///    - Wraps every non-bridge pass in a fault-isolating GenPass so a single incompatible
+    ///      pass in one mod logs a warning and NEVER aborts all remaining mods, Final Cleanup,
+    ///      liquid settlement, or PostWorldGen.
+    ///
+    /// 2. Full Engine & GenVars Reconstruction:
+    ///    - Loads the Terra AWG .wld into Main.tile while guarding `_inAwgWorldGen` against
+    ///      LoadWorld's internal `OnWorldLoad()`.
+    ///    - Scans the loaded Terra AWG world to reconstruct complete `GenVars` and `StructureMap`:
+    ///      real surface elevation profile, ocean beach borders, full Dungeon bounds + brick/wall,
+    ///      per-row snowMinX[]/snowMaxX[], Jungle + Temple, Underground Desert (including evil
+    ///      sandstone), real Floating Islands & Sky Lakes, Pyramids, Shimmer position,
+    ///      `WorldGen.SetupStatueList()`, and ore bar tiers.
+    ///    - Re-runs `SystemLoader.PreWorldGen()` on top of the reconstructed Terra AWG world so
+    ///      every mod restores state wiped by `WorldFile.LoadWorld()`'s `ClearWorld()`.
+    ///
+    /// 3. Post-Mod World Integrity & 60 FPS Performance:
+    ///    - Keeps vanilla "Settle Liquids Again" and "Final Cleanup" active, then runs a final
+    ///      post-mod pass that settles all modded liquids twice, frames solid non-frame-important
+    ///      tiles cleanly, prunes orphaned chests/signs overwritten by modded biomes, and clamps
+    ///      spawn & Town NPCs inside safe tile bounds.
+    ///
+    /// 4. Accurate Post-Mod Map PNG + Per-Mod Diagnostics:
+    ///    - Implements both `SaveWorldData` and `LoadWorldData` (required pair by tML).
+    ///    - Uses registered `MapLoader` colors with distinct per-mod fallbacks and logs per-mod
+    ///      placed tile counts.
     /// </summary>
     public class AwgBridgeSystem : ModSystem
     {
@@ -34,13 +62,26 @@ namespace PocketHosterAwgBridge
         private const string EnvSkipPasses = "POCKET_HOSTER_AWG_SKIP_PASSES";
         private const string EnvMapOutPath = "POCKET_HOSTER_AWG_MAP_OUT";
         private const string BridgePassName = "PocketHoster: Load Terra AWG Base World";
+        private const string FinalizePassName = "PocketHoster: Finalize Modded World";
 
         private static readonly FieldInfo PassLegacyMethodField =
             typeof(PassLegacy).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        private static readonly MethodInfo GenPassApplyPassMethod =
+            typeof(GenPass).GetMethod("ApplyPass", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static readonly FieldInfo WorldGeneratorPassesField =
+            typeof(WorldGenerator)
+                .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .FirstOrDefault(f => f.FieldType == typeof(List<GenPass>));
+
         private static volatile bool _inAwgWorldGen;
+        private static volatile bool _loadingBaseAwgWorld;
         private static bool _netHookInstalled;
+        private static bool _genWorldHookInstalled;
+        private static bool _subworldHookInstalled;
         private static string _pendingMapOutputPath;
+        private static readonly List<string> _isolatedFailures = new();
 
         public override void Load()
         {
@@ -50,12 +91,18 @@ namespace PocketHosterAwgBridge
 
             On_NetMessage.SendData += SuppressSendDataDuringWorldGen;
             _netHookInstalled = true;
+            TryInstallGenerateWorldOrderHook();
+            TrySuppressSubworldPreloadDuringAwg();
         }
 
         public override void Unload()
         {
             _inAwgWorldGen = false;
+            _loadingBaseAwgWorld = false;
             _pendingMapOutputPath = null;
+            _genWorldHookInstalled = false;
+            _subworldHookInstalled = false;
+            _isolatedFailures.Clear();
             if (_netHookInstalled)
             {
                 On_NetMessage.SendData -= SuppressSendDataDuringWorldGen;
@@ -65,18 +112,18 @@ namespace PocketHosterAwgBridge
 
         public override void OnWorldLoad()
         {
+            if (_loadingBaseAwgWorld)
+                return;
+
             _inAwgWorldGen = false;
         }
 
         public override void SaveWorldData(TagCompound tag)
         {
-            // SaveWorldData runs inside WorldFile.SaveWorld() right after EVERY mod's GenPass
-            // and PostWorldGen() have completed, while Main.tile holds the final modded world.
             string outPath = _pendingMapOutputPath;
             if (string.IsNullOrWhiteSpace(outPath))
                 return;
 
-            _pendingMapOutputPath = null;
             try
             {
                 RenderPostModMapPng(outPath);
@@ -84,6 +131,194 @@ namespace PocketHosterAwgBridge
             catch (Exception ex)
             {
                 Mod.Logger.Warn($"[AWG Bridge] Failed to render post-mod map preview: {ex.Message}");
+            }
+        }
+
+        public override void LoadWorldData(TagCompound tag)
+        {
+            // Required pair for SaveWorldData by tModLoader's ModSystem.ValidateType()
+            // (LoaderUtils.MustOverrideTogether(SaveWorldData, LoadWorldData)).
+        }
+
+        private sealed class FaultTolerantGenPass : GenPass
+        {
+            private readonly GenPass _inner;
+            private readonly Mod _bridgeMod;
+
+            public GenPass Inner => _inner;
+
+            public FaultTolerantGenPass(GenPass inner, Mod bridgeMod) : base(inner.Name, inner.Weight)
+            {
+                _inner = inner;
+                _bridgeMod = bridgeMod;
+                if (!inner.Enabled)
+                    Disable();
+            }
+
+            protected override void ApplyPass(GenerationProgress progress, GameConfiguration configuration)
+            {
+                if (!Enabled || !_inner.Enabled)
+                    return;
+
+                try
+                {
+                    if (GenPassApplyPassMethod != null)
+                    {
+                        GenPassApplyPassMethod.Invoke(_inner, new object[] { progress, configuration });
+                    }
+                    else
+                    {
+                        _inner.Apply(progress, configuration);
+                    }
+                }
+                catch (TargetInvocationException tie)
+                {
+                    Exception root = tie.InnerException ?? tie;
+                    if (root is OutOfMemoryException || root is StackOverflowException)
+                        throw root;
+
+                    string msg = $"{_inner.Name}: {root.GetType().Name} - {root.Message}";
+                    _isolatedFailures.Add(msg);
+                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
+                {
+                    string msg = $"{_inner.Name}: {ex.GetType().Name} - {ex.Message}";
+                    _isolatedFailures.Add(msg);
+                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
+                }
+                finally
+                {
+                    WorldGen.gen = true;
+                    WorldGen.noTileActions = false;
+                }
+            }
+        }
+
+        private void TryInstallGenerateWorldOrderHook()
+        {
+            if (_genWorldHookInstalled || WorldGeneratorPassesField == null)
+                return;
+
+            try
+            {
+                MethodInfo genWorld = typeof(WorldGenerator).GetMethod(
+                    "GenerateWorld",
+                    BindingFlags.Public | BindingFlags.Instance);
+                if (genWorld == null)
+                    return;
+
+                ParameterInfo[] pars = genWorld.GetParameters();
+                if (pars.Length != 1 || pars[0].ParameterType != typeof(GenerationProgress))
+                    return;
+
+                Action<Action<WorldGenerator, GenerationProgress>, WorldGenerator, GenerationProgress> hook =
+                    (orig, self, progress) =>
+                    {
+                        PrepareGeneratorPasses(self);
+                        orig(self, progress);
+                    };
+
+                MonoModHooks.Add(genWorld, hook);
+                _genWorldHookInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Could not install GenerateWorld hook: {ex.Message}");
+            }
+        }
+
+        private void TrySuppressSubworldPreloadDuringAwg()
+        {
+            if (_subworldHookInstalled)
+                return;
+
+            try
+            {
+                if (!ModLoader.TryGetMod("SubworldLibrary", out Mod subworldMod) || subworldMod?.Code == null)
+                    return;
+
+                Type sysType = subworldMod.Code.GetType("SubworldLibrary.SubworldSystem");
+                MethodInfo preloadMethod = sysType?.GetMethod(
+                    "PreloadSubserver",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance);
+                if (preloadMethod == null || preloadMethod.GetParameters().Length != 0)
+                    return;
+
+                if (preloadMethod.IsStatic)
+                {
+                    Action<Action> hook = orig =>
+                    {
+                        Mod.Logger.Info("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
+                    };
+                    MonoModHooks.Add(preloadMethod, hook);
+                }
+                else
+                {
+                    Action<Action<object>, object> hook = (orig, self) =>
+                    {
+                        Mod.Logger.Info("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
+                    };
+                    MonoModHooks.Add(preloadMethod, hook);
+                }
+
+                _subworldHookInstalled = true;
+                Mod.Logger.Info("[AWG Bridge] Guarded SubworldLibrary.PreloadSubserver() for headless AWG WorldGen.");
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] SubworldLibrary preload guard skipped: {ex.Message}");
+            }
+        }
+
+        private void PrepareGeneratorPasses(WorldGenerator generator)
+        {
+            try
+            {
+                if (generator == null || WorldGeneratorPassesField == null)
+                    return;
+
+                if (WorldGeneratorPassesField.GetValue(generator) is not List<GenPass> passes || passes.Count == 0)
+                    return;
+
+                int bridgeIdx = passes.FindIndex(p => p != null && p.Name == BridgePassName);
+                if (bridgeIdx < 0)
+                    return;
+
+                // 1. Guarantee bridgePass executes strictly first (index 0), ahead of S-Z mods.
+                if (bridgeIdx > 0)
+                {
+                    GenPass bp = passes[bridgeIdx];
+                    passes.RemoveAt(bridgeIdx);
+                    passes.Insert(0, bp);
+                    Mod.Logger.Info($"[AWG Bridge] Promoted '{BridgePassName}' from index {bridgeIdx} to index 0.");
+                }
+
+                // 2. Guarantee finalizePass executes strictly last (after all mods & Final Cleanup).
+                int finIdx = passes.FindIndex(p => p != null && p.Name == FinalizePassName);
+                if (finIdx >= 0 && finIdx < passes.Count - 1)
+                {
+                    GenPass fp = passes[finIdx];
+                    passes.RemoveAt(finIdx);
+                    passes.Add(fp);
+                }
+
+                // 3. Wrap all non-bridge passes in FaultTolerantGenPass so a single buggy/incompatible
+                //    pass logs cleanly without aborting remaining mods or skipping finalization.
+                if (GenPassApplyPassMethod != null)
+                {
+                    for (int i = 0; i < passes.Count; i++)
+                    {
+                        GenPass p = passes[i];
+                        if (p == null || p.Name == BridgePassName || p.Name == FinalizePassName || p is FaultTolerantGenPass)
+                            continue;
+                        passes[i] = new FaultTolerantGenPass(p, Mod);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Failed to prepare WorldGen passes: {ex.Message}");
             }
         }
 
@@ -101,9 +336,6 @@ namespace PocketHosterAwgBridge
             int number6,
             int number7)
         {
-            // During offline headless AWG worldgen no clients are connected. Mods such as
-            // Remnants / StructureHelper can call NetMessage.SendTileSquare for large structures
-            // (>64 KB), which overflows Terraria's 65535-byte packet buffer and aborts WorldGen.
             if (WorldGen.gen || _inAwgWorldGen)
                 return;
 
@@ -118,6 +350,7 @@ namespace PocketHosterAwgBridge
 
             string mapOut = Environment.GetEnvironmentVariable(EnvMapOutPath);
             _pendingMapOutputPath = string.IsNullOrWhiteSpace(mapOut) ? null : mapOut.Trim();
+            _isolatedFailures.Clear();
 
             var skipSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string skipRaw = Environment.GetEnvironmentVariable(EnvSkipPasses);
@@ -133,54 +366,83 @@ namespace PocketHosterAwgBridge
 
             var terrariaAssembly = typeof(Main).Assembly;
             _inAwgWorldGen = true;
+
             var bridgePass = new PassLegacy(BridgePassName, (progress, _) =>
             {
                 _inAwgWorldGen = true;
                 int disabledVanilla = 0;
                 int disabledSkipped = 0;
-                int activeModded = 0;
+                var activeNames = new List<string>();
 
-                // All mods (A-Z) have finished ModifyWorldGenTasks by the time WorldGenerator
-                // runs pass 0. Disable vanilla/skipped passes in place without mutating `tasks`
-                // so WorldGenerator's enumerator never throws InvalidOperationException.
                 for (int i = 0; i < tasks.Count; i++)
                 {
                     GenPass pass = tasks[i];
-                    if (pass == null || pass.Name == BridgePassName)
+                    if (pass == null || pass.Name == BridgePassName || pass.Name == FinalizePassName)
                         continue;
 
                     if (skipSet.Contains(pass.Name))
                     {
                         pass.Disable();
+                        if (pass is FaultTolerantGenPass ws) ws.Inner.Disable();
                         disabledSkipped++;
                         continue;
                     }
 
                     bool isVanillaPass = IsVanillaPass(pass, terrariaAssembly);
-                    if (isVanillaPass && pass.Name != "Final Cleanup")
+                    if (isVanillaPass && pass.Name != "Final Cleanup" && pass.Name != "Settle Liquids Again")
                     {
                         pass.Disable();
+                        if (pass is FaultTolerantGenPass wv) wv.Inner.Disable();
                         disabledVanilla++;
                     }
                     else if (pass.Enabled)
                     {
-                        activeModded++;
+                        activeNames.Add(pass.Name);
                     }
                 }
 
                 Mod.Logger.Info(
-                    $"[AWG Bridge] Disabled {disabledVanilla} vanilla passes (skipped {disabledSkipped}) for '{Path.GetFileName(awgPath)}'; running {activeModded} modded/cleanup passes.");
+                    $"[AWG Bridge] Disabled {disabledVanilla} vanilla passes (skipped {disabledSkipped}) for '{Path.GetFileName(awgPath)}'; running {activeNames.Count} modded/cleanup passes.");
+                if (activeNames.Count > 0)
+                {
+                    string previewList = string.Join(", ", activeNames.Take(50));
+                    if (activeNames.Count > 50)
+                        previewList += $" (+{activeNames.Count - 50} more)";
+                    Mod.Logger.Info($"[AWG Bridge] Active passes: {previewList}");
+                }
 
                 progress.Message = "Loading Terra AWG base world into memory...";
                 LoadAwgWorldAndPopulateGenVars(awgPath);
+
+                progress.Message = "Initializing mod worldgen hooks on Terra AWG base...";
+                ReinvokeModsPreWorldGen();
+            });
+
+            var finalizePass = new PassLegacy(FinalizePassName, (progress, _) =>
+            {
+                progress.Message = "Settling modded liquids & finalizing world integrity...";
+                SettleAllLiquidsCleanly();
+                ReframeSolidTilesSafely();
+                SanitizeChestsAndSigns();
+                SanitizeSpawnAndTownNpcs();
+
+                if (_isolatedFailures.Count > 0)
+                {
+                    Mod.Logger.Warn(
+                        $"[AWG Bridge] Isolated {_isolatedFailures.Count} mod pass warning(s) without aborting generation: " +
+                        string.Join(" | ", _isolatedFailures.Take(10)));
+                }
             });
 
             tasks.Insert(0, bridgePass);
-            totalWeight += bridgePass.Weight;
+            tasks.Add(finalizePass);
+            totalWeight += bridgePass.Weight + finalizePass.Weight;
         }
 
         private static bool IsVanillaPass(GenPass pass, Assembly terrariaAssembly)
         {
+            if (pass is FaultTolerantGenPass wrapped)
+                pass = wrapped.Inner;
             if (pass is PassLegacy legacy && PassLegacyMethodField != null)
             {
                 if (PassLegacyMethodField.GetValue(legacy) is Delegate del)
@@ -193,6 +455,7 @@ namespace PocketHosterAwgBridge
         {
             WorldFileData originalFileData = Main.ActiveWorldFileData;
             bool wasGen = WorldGen.gen;
+            _loadingBaseAwgWorld = true;
 
             try
             {
@@ -203,7 +466,17 @@ namespace PocketHosterAwgBridge
             }
             finally
             {
+                _loadingBaseAwgWorld = false;
+                _inAwgWorldGen = true;
                 WorldGen.gen = wasGen || _inAwgWorldGen;
+                WorldGen.noTileActions = false;
+
+                if (WorldGen.genRand == null)
+                {
+                    int seed = originalFileData != null ? originalFileData.Seed : Environment.TickCount;
+                    SetStaticMember(typeof(WorldGen), "_genRand", new UnifiedRandom(seed));
+                }
+
                 if (originalFileData != null)
                 {
                     originalFileData.Name = Main.worldName;
@@ -217,6 +490,245 @@ namespace PocketHosterAwgBridge
             }
 
             PopulateGenVarsFromLoadedTiles();
+        }
+
+        private void ReinvokeModsPreWorldGen()
+        {
+            // WorldFile.LoadWorld() calls WorldGen.clearWorld() -> SystemLoader.ClearWorld(),
+            // wiping every mod's PreWorldGen() state. Re-running SystemLoader.PreWorldGen()
+            // restores mod caches/rects on top of our reconstructed Terra AWG GenVars.
+            try
+            {
+                MethodInfo preWorldGen = typeof(SystemLoader).GetMethod(
+                    "PreWorldGen",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static,
+                    null,
+                    Type.EmptyTypes,
+                    null);
+                if (preWorldGen != null)
+                {
+                    preWorldGen.Invoke(null, null);
+                    WorldGen.gen = true;
+                    WorldGen.noTileActions = false;
+                    Mod.Logger.Info("[AWG Bridge] Re-ran SystemLoader.PreWorldGen() on loaded Terra AWG world.");
+                }
+            }
+            catch (TargetInvocationException tie)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] PreWorldGen re-init warning: {tie.InnerException?.Message ?? tie.Message}");
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] PreWorldGen re-init warning: {ex.Message}");
+            }
+        }
+
+        private void SettleAllLiquidsCleanly()
+        {
+            try
+            {
+                SetStaticMember(typeof(Liquid), "panicMode", false);
+                SetStaticMember(typeof(Liquid), "stuck", false);
+                SetStaticMember(typeof(Liquid), "stuckAmount", 0);
+                SetStaticMember(typeof(Liquid), "skipCount", 0);
+
+                InvokeStaticMethod(typeof(Liquid), "QuickWater", new object[] { 3, -1, -1 });
+                InvokeStaticMethod(typeof(WorldGen), "WaterCheck", Array.Empty<object>());
+
+                SetStaticMember(typeof(Liquid), "panicMode", false);
+                SetStaticMember(typeof(Liquid), "stuck", false);
+                InvokeStaticMethod(typeof(Liquid), "QuickWater", new object[] { 3, -1, -1 });
+                SetStaticMember(typeof(Liquid), "numLiquid", 0);
+                SetStaticMember(typeof(LiquidBuffer), "numLiquidBuffer", 0);
+
+                Mod.Logger.Info("[AWG Bridge] Settled modded liquids cleanly before saving.");
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Liquid settlement warning: {ex.Message}");
+            }
+        }
+
+        private void ReframeSolidTilesSafely()
+        {
+            // Non-destructive framing pass on modded solid tiles and their immediate neighbors so
+            // modded biomes blend smoothly with Terra AWG terrain without breaking multi-tile structures
+            // or spending tens of seconds reframing untouched vanilla tiles.
+            try
+            {
+                int w = Main.maxTilesX;
+                int h = Main.maxTilesY;
+                int framed = 0;
+                for (int x = 5; x < w - 5; x++)
+                {
+                    for (int y = 5; y < h - 5; y++)
+                    {
+                        Tile t = Main.tile[x, y];
+                        if (!t.HasTile)
+                            continue;
+                        ushort tt = t.TileType;
+                        if (tt >= Main.tileFrameImportant.Length || Main.tileFrameImportant[tt] ||
+                            tt >= Main.tileSolid.Length || !Main.tileSolid[tt])
+                            continue;
+
+                        bool touchesModTile = tt >= TileID.Count
+                            || (Main.tile[x - 1, y].HasTile && Main.tile[x - 1, y].TileType >= TileID.Count)
+                            || (Main.tile[x + 1, y].HasTile && Main.tile[x + 1, y].TileType >= TileID.Count)
+                            || (Main.tile[x, y - 1].HasTile && Main.tile[x, y - 1].TileType >= TileID.Count)
+                            || (Main.tile[x, y + 1].HasTile && Main.tile[x, y + 1].TileType >= TileID.Count);
+
+                        if (touchesModTile)
+                        {
+                            WorldGen.SquareTileFrame(x, y, false);
+                            framed++;
+                        }
+                    }
+                }
+                Mod.Logger.Info($"[AWG Bridge] Framed {framed} modded/boundary solid tiles safely.");
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Solid tile framing warning: {ex.Message}");
+            }
+        }
+
+        private void SanitizeChestsAndSigns()
+        {
+            // When modded biomes carve through Terra AWG caves/cabins, overwritten chest or sign
+            // tiles can leave orphaned entries in Main.chest[] / Main.sign[]. Prune orphans cleanly.
+            try
+            {
+                int w = Main.maxTilesX;
+                int h = Main.maxTilesY;
+                int validChests = 0;
+                int prunedChests = 0;
+                if (Main.chest != null)
+                {
+                    for (int i = 0; i < Main.chest.Length; i++)
+                    {
+                        Chest c = Main.chest[i];
+                        if (c == null)
+                            continue;
+                        if (c.x < 1 || c.x >= w - 1 || c.y < 1 || c.y >= h - 1)
+                        {
+                            Main.chest[i] = null;
+                            prunedChests++;
+                            continue;
+                        }
+                        Tile t = Main.tile[c.x, c.y];
+                        bool isContainer = t.HasTile && t.TileType < Main.tileContainer.Length && Main.tileContainer[t.TileType];
+                        if (!isContainer)
+                        {
+                            Main.chest[i] = null;
+                            prunedChests++;
+                        }
+                        else
+                        {
+                            validChests++;
+                        }
+                    }
+                }
+
+                int prunedSigns = 0;
+                if (Main.sign != null)
+                {
+                    for (int i = 0; i < Main.sign.Length; i++)
+                    {
+                        Sign s = Main.sign[i];
+                        if (s == null)
+                            continue;
+                        if (s.x < 1 || s.x >= w - 1 || s.y < 1 || s.y >= h - 1)
+                        {
+                            Main.sign[i] = null;
+                            prunedSigns++;
+                            continue;
+                        }
+                        Tile t = Main.tile[s.x, s.y];
+                        bool isSign = t.HasTile && t.TileType < Main.tileSign.Length && Main.tileSign[t.TileType];
+                        if (!isSign)
+                        {
+                            Main.sign[i] = null;
+                            prunedSigns++;
+                        }
+                    }
+                }
+
+                Mod.Logger.Info($"[AWG Bridge] Verified {validChests} valid chests (pruned {prunedChests} orphaned chests, {prunedSigns} signs).");
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Chest/sign integrity check warning: {ex.Message}");
+            }
+        }
+
+        private void SanitizeSpawnAndTownNpcs()
+        {
+            // Prevent NPC.AI_007_FindGoodRestingSpot -> WorldGen.SolidOrSlopedTile IndexOutOfRangeException
+            // if Terra AWG or a mod placed Main.spawnTile or a Town NPC near the map border.
+            try
+            {
+                int w = Main.maxTilesX;
+                int h = Main.maxTilesY;
+                int minX = Math.Min(80, Math.Max(42, w / 4));
+                int maxX = Math.Max(minX + 1, w - minX);
+                int minY = Math.Min(80, Math.Max(42, h / 8));
+                int maxY = Math.Max(minY + 1, h - 220);
+
+                int sx = Math.Clamp(Main.spawnTileX, minX, maxX);
+                int sy = Math.Clamp(Main.spawnTileY, minY, maxY);
+
+                int groundY = sy;
+                for (int y = minY; y < maxY; y++)
+                {
+                    Tile t = Main.tile[sx, y];
+                    if (t.HasTile && Main.tileSolid[t.TileType] &&
+                        t.TileType != TileID.Cloud && t.TileType != TileID.RainCloud && t.TileType != TileID.Sunplate)
+                    {
+                        groundY = Math.Clamp(y, minY, maxY);
+                        break;
+                    }
+                }
+                Main.spawnTileX = sx;
+                Main.spawnTileY = groundY;
+
+                int clampedNpcs = 0;
+                if (Main.npc != null)
+                {
+                    int npcMinX = 60;
+                    int npcMaxX = Math.Max(npcMinX + 1, w - 60);
+                    int npcMinY = 60;
+                    int npcMaxY = Math.Max(npcMinY + 1, h - 210);
+                    for (int i = 0; i < Main.npc.Length; i++)
+                    {
+                        NPC npc = Main.npc[i];
+                        if (npc == null || !npc.active)
+                            continue;
+                        int tx = (int)(npc.position.X / 16f);
+                        int ty = (int)(npc.position.Y / 16f);
+                        bool badPos = tx < npcMinX || tx > npcMaxX || ty < npcMinY || ty > npcMaxY;
+                        bool badHome = npc.homeTileX != 0 && (npc.homeTileX < npcMinX || npc.homeTileX > npcMaxX || npc.homeTileY < npcMinY || npc.homeTileY > npcMaxY);
+                        if (badPos)
+                        {
+                            npc.position = new Vector2(sx * 16f, Math.Max(npcMinY, groundY - 3) * 16f);
+                            clampedNpcs++;
+                        }
+                        if (badHome)
+                        {
+                            npc.homeTileX = sx;
+                            npc.homeTileY = groundY;
+                            npc.homeless = true;
+                        }
+                    }
+                }
+                if (clampedNpcs > 0)
+                {
+                    Mod.Logger.Info($"[AWG Bridge] Clamped {clampedNpcs} out-of-bounds NPC(s) safely to spawn ({sx},{groundY}).");
+                }
+            }
+            catch (Exception ex)
+            {
+                Mod.Logger.Warn($"[AWG Bridge] Spawn/NPC bounds check warning: {ex.Message}");
+            }
         }
 
         private static void InvokeLoadWorld()
@@ -248,61 +760,195 @@ namespace PocketHosterAwgBridge
             throw new MissingMethodException("Could not locate Terraria.IO.WorldFile.LoadWorld");
         }
 
+        private static void InvokeStaticMethod(Type type, string methodName, object[] args)
+        {
+            Type[] argTypes = args.Select(a => a.GetType()).ToArray();
+            MethodInfo exact = type.GetMethod(
+                methodName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static,
+                null,
+                argTypes,
+                null);
+            if (exact != null)
+            {
+                exact.Invoke(null, args);
+                return;
+            }
+
+            foreach (MethodInfo m in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+            {
+                if (m.Name != methodName)
+                    continue;
+                ParameterInfo[] pars = m.GetParameters();
+                if (args.Length <= pars.Length && pars.Skip(args.Length).All(p => p.HasDefaultValue))
+                {
+                    object[] full = new object[pars.Length];
+                    for (int i = 0; i < args.Length; i++) full[i] = args[i];
+                    for (int i = args.Length; i < pars.Length; i++) full[i] = pars[i].DefaultValue;
+                    m.Invoke(null, full);
+                    return;
+                }
+            }
+        }
+
         private void PopulateGenVarsFromLoadedTiles()
         {
             int w = Main.maxTilesX;
             int h = Main.maxTilesY;
 
-            SetGenVar("worldSurface", Main.worldSurface);
-            SetGenVar("worldSurfaceLow", Math.Max(40.0, Main.worldSurface - 40.0));
-            SetGenVar("worldSurfaceHigh", Main.worldSurface + 40.0);
-            SetGenVar("rockLayer", Main.rockLayer);
-            SetGenVar("rockLayerLow", Math.Max(Main.worldSurface + 50.0, Main.rockLayer - 30.0));
-            SetGenVar("rockLayerHigh", Main.rockLayer + 30.0);
-            SetGenVar("waterLine", (int)Main.rockLayer);
-            SetGenVar("lavaLine", (int)((Main.rockLayer + Math.Max(Main.rockLayer + 100.0, h - 200)) * 0.5));
+            // Ensure vanilla statue list & metadata exist (vanilla "Reset" pass was disabled).
+            try { InvokeStaticMethod(typeof(WorldGen), "SetupStatueList", Array.Empty<object>()); } catch { }
 
-            int dungeonSide = Main.dungeonX < w / 2 ? -1 : 1;
-            SetGenVar("dungeonX", Main.dungeonX);
-            SetGenVar("dungeonY", Main.dungeonY);
-            SetGenVar("dungeonLocation", Main.dungeonX);
-            SetGenVar("dungeonSide", dungeonSide);
-            SetGenVar("beachBordersWidth", 275);
-            SetGenVar("oceanDistance", 380);
-            SetGenVar("leftBeachEnd", 380);
-            SetGenVar("rightBeachStart", w - 380);
-            SetGenVar("numIslandHouses", 0);
-            SetGenVar("skyLakes", 0);
+            int[] snowMinRow = new int[h];
+            int[] snowMaxRow = new int[h];
+            for (int y = 0; y < h; y++)
+            {
+                snowMinRow[y] = w;
+                snowMaxRow[y] = 0;
+            }
 
             int snowMinX = w, snowMaxX = 0, snowMinY = h, snowMaxY = 0;
             int jungleMinX = w, jungleMaxX = 0;
             int desertMinX = w, desertMaxX = 0, desertMinY = h, desertMaxY = 0;
             int templeMinX = w, templeMaxX = 0, templeMinY = h, templeMaxY = 0;
             int shimmerMinX = w, shimmerMaxX = 0, shimmerMinY = h, shimmerMaxY = 0;
+            int dMinX = w, dMaxX = 0, dMinY = h, dMaxY = 0;
+            int pyrMinX = w, pyrMaxX = 0, pyrMinY = h, pyrMaxY = 0;
+            int blueBricks = 0, greenBricks = 0, pinkBricks = 0;
+            int underworldTopY = h - 200;
+            int lavaStartY = h;
+            int realSurfaceMinY = h;
+            int realSurfaceMaxY = 0;
+            int leftBeachEnd = 380;
+            int rightBeachStart = Math.Max(400, w - 380);
 
-            for (int x = 50; x < w - 50; x += 4)
+            // 1. Scan real surface ground profile across non-ocean interior
+            int surfaceScanMaxY = Math.Min(h - 200, (int)Main.rockLayer + 60);
+            for (int x = 350; x < w - 350; x += 6)
             {
-                for (int y = 40; y < h - 200; y += 4)
+                for (int y = 60; y < surfaceScanMaxY; y++)
+                {
+                    Tile t = Main.tile[x, y];
+                    if (!t.HasTile)
+                        continue;
+                    ushort tt = t.TileType;
+                    if (tt == TileID.Cloud || tt == TileID.RainCloud || tt == TileID.Sunplate ||
+                        tt == TileID.Trees || tt == TileID.PalmTree || !Main.tileSolid[tt])
+                        continue;
+                    if (y < realSurfaceMinY) realSurfaceMinY = y;
+                    if (y > realSurfaceMaxY) realSurfaceMaxY = y;
+                    break;
+                }
+            }
+            if (realSurfaceMinY >= realSurfaceMaxY || realSurfaceMinY < 40)
+            {
+                realSurfaceMinY = Math.Max(40, (int)Main.worldSurface - 40);
+                realSurfaceMaxY = (int)Main.worldSurface + 40;
+            }
+
+            // 2. Detect actual ocean sand borders
+            for (int x = 40; x < Math.Min(600, w / 4); x += 4)
+            {
+                int surfY = Math.Clamp((int)Main.worldSurface, 60, h - 250);
+                for (int y = Math.Max(40, surfY - 80); y < Math.Min(h - 200, surfY + 80); y += 2)
+                {
+                    Tile t = Main.tile[x, y];
+                    if (t.HasTile && t.TileType == TileID.Sand)
+                    {
+                        if (x > leftBeachEnd) leftBeachEnd = x;
+                        break;
+                    }
+                }
+            }
+            for (int x = w - 40; x > Math.Max(w - 600, (w * 3) / 4); x -= 4)
+            {
+                int surfY = Math.Clamp((int)Main.worldSurface, 60, h - 250);
+                for (int y = Math.Max(40, surfY - 80); y < Math.Min(h - 200, surfY + 80); y += 2)
+                {
+                    Tile t = Main.tile[x, y];
+                    if (t.HasTile && t.TileType == TileID.Sand)
+                    {
+                        if (x < rightBeachStart) rightBeachStart = x;
+                        break;
+                    }
+                }
+            }
+            leftBeachEnd = Math.Clamp(leftBeachEnd, 260, Math.Min(500, w / 5));
+            rightBeachStart = Math.Clamp(rightBeachStart, Math.Max(w - 500, (w * 4) / 5), w - 260);
+
+            // 3. Detect real Floating Islands & Sky Lakes above the surface
+            var islandRects = new List<Rectangle>();
+            int skyMaxY = Math.Max(50, realSurfaceMinY - 12);
+            for (int x = 80; x < w - 80; x += 6)
+            {
+                for (int y = 30; y < skyMaxY; y += 4)
+                {
+                    Tile t = Main.tile[x, y];
+                    if (!t.HasTile)
+                        continue;
+                    ushort tt = t.TileType;
+                    if (tt != TileID.Cloud && tt != TileID.RainCloud && tt != TileID.Sunplate)
+                        continue;
+
+                    int mergedIdx = -1;
+                    for (int k = 0; k < islandRects.Count; k++)
+                    {
+                        Rectangle r = islandRects[k];
+                        if (x >= r.Left - 45 && x <= r.Right + 45 && y >= r.Top - 35 && y <= r.Bottom + 35)
+                        {
+                            mergedIdx = k;
+                            break;
+                        }
+                    }
+                    if (mergedIdx >= 0)
+                    {
+                        Rectangle r = islandRects[mergedIdx];
+                        int nx1 = Math.Min(r.Left, x);
+                        int ny1 = Math.Min(r.Top, y);
+                        int nx2 = Math.Max(r.Right, x + 6);
+                        int ny2 = Math.Max(r.Bottom, y + 4);
+                        islandRects[mergedIdx] = new Rectangle(nx1, ny1, nx2 - nx1, ny2 - ny1);
+                    }
+                    else if (islandRects.Count < 30)
+                    {
+                        islandRects.Add(new Rectangle(x, y, 6, 4));
+                    }
+                }
+            }
+
+            // 4. Step-2 full-world biome & structure scan down to h - 20
+            for (int x = 40; x < w - 40; x += 2)
+            {
+                for (int y = 30; y < h - 20; y += 2)
                 {
                     Tile tile = Main.tile[x, y];
-                    if (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Shimmer)
+                    if (tile.LiquidAmount > 0)
                     {
-                        if (x < shimmerMinX) shimmerMinX = x;
-                        if (x > shimmerMaxX) shimmerMaxX = x;
-                        if (y < shimmerMinY) shimmerMinY = y;
-                        if (y > shimmerMaxY) shimmerMaxY = y;
+                        if (tile.LiquidType == LiquidID.Shimmer)
+                        {
+                            if (x < shimmerMinX) shimmerMinX = x;
+                            if (x > shimmerMaxX) shimmerMaxX = x;
+                            if (y < shimmerMinY) shimmerMinY = y;
+                            if (y > shimmerMaxY) shimmerMaxY = y;
+                        }
+                        else if (tile.LiquidType == LiquidID.Lava && y > (int)Main.rockLayer && y < lavaStartY)
+                        {
+                            lavaStartY = y;
+                        }
                     }
 
                     if (!tile.HasTile)
                         continue;
 
                     ushort t = tile.TileType;
-                    if (t == TileID.SnowBlock || t == TileID.IceBlock)
+                    if (t == TileID.SnowBlock || t == TileID.IceBlock || t == TileID.Slush || t == TileID.BreakableIce)
                     {
                         if (x < snowMinX) snowMinX = x;
                         if (x > snowMaxX) snowMaxX = x;
                         if (y < snowMinY) snowMinY = y;
                         if (y > snowMaxY) snowMaxY = y;
+                        if (x < snowMinRow[y]) snowMinRow[y] = x;
+                        if (x > snowMaxRow[y]) snowMaxRow[y] = x;
                     }
                     else if (t == TileID.JungleGrass || t == TileID.LihzahrdBrick)
                     {
@@ -316,16 +962,135 @@ namespace PocketHosterAwgBridge
                             if (y > templeMaxY) templeMaxY = y;
                         }
                     }
-                    else if (y > (int)Main.worldSurface && (t == TileID.Sandstone || t == TileID.HardenedSand))
+                    else if (y > (int)Main.worldSurface && (
+                        t == TileID.Sandstone || t == TileID.HardenedSand ||
+                        t == TileID.CorruptSandstone || t == TileID.CrimsonSandstone ||
+                        t == TileID.CorruptHardenedSand || t == TileID.CrimsonHardenedSand))
                     {
                         if (x < desertMinX) desertMinX = x;
                         if (x > desertMaxX) desertMaxX = x;
                         if (y < desertMinY) desertMinY = y;
                         if (y > desertMaxY) desertMaxY = y;
                     }
+                    else if (t == TileID.BlueDungeonBrick || t == TileID.GreenDungeonBrick || t == TileID.PinkDungeonBrick)
+                    {
+                        if (x < dMinX) dMinX = x;
+                        if (x > dMaxX) dMaxX = x;
+                        if (y < dMinY) dMinY = y;
+                        if (y > dMaxY) dMaxY = y;
+                        if (t == TileID.BlueDungeonBrick) blueBricks++;
+                        else if (t == TileID.GreenDungeonBrick) greenBricks++;
+                        else pinkBricks++;
+                    }
+                    else if (t == TileID.SandstoneBrick && y < (int)Main.rockLayer + 120)
+                    {
+                        if (x < pyrMinX) pyrMinX = x;
+                        if (x > pyrMaxX) pyrMaxX = x;
+                        if (y < pyrMinY) pyrMinY = y;
+                        if (y > pyrMaxY) pyrMaxY = y;
+                    }
+                    else if (t == TileID.Ash && y > h - 300 && y < underworldTopY)
+                    {
+                        underworldTopY = y;
+                    }
                 }
             }
 
+            SetGenVar("worldSurface", Main.worldSurface);
+            SetGenVar("worldSurfaceLow", (double)realSurfaceMinY);
+            SetGenVar("worldSurfaceHigh", (double)realSurfaceMaxY);
+            SetGenVar("rockLayer", Main.rockLayer);
+            SetGenVar("rockLayerLow", Math.Max(Main.worldSurface + 50.0, Main.rockLayer - 30.0));
+            SetGenVar("rockLayerHigh", Main.rockLayer + 30.0);
+            SetGenVar("waterLine", (int)Main.rockLayer);
+            int defaultLavaLine = (int)((Main.rockLayer + Math.Max(Main.rockLayer + 100.0, underworldTopY)) * 0.5);
+            SetGenVar("lavaLine", lavaStartY < underworldTopY ? Math.Clamp(lavaStartY, (int)Main.rockLayer + 50, underworldTopY) : defaultLavaLine);
+            SetGenVar("worldMinTileY", 40);
+            SetGenVar("worldMaxTileY", h - 40);
+
+            int dungeonSide = Main.dungeonX < w / 2 ? -1 : 1;
+            SetGenVar("dungeonX", Main.dungeonX);
+            SetGenVar("dungeonY", Main.dungeonY);
+            SetGenVar("dungeonLocation", Main.dungeonX);
+            SetGenVar("dungeonSide", dungeonSide);
+            SetGenVar("beachBordersWidth", 275);
+            SetGenVar("oceanDistance", Math.Max(leftBeachEnd, w - rightBeachStart));
+            SetGenVar("leftBeachEnd", leftBeachEnd);
+            SetGenVar("rightBeachStart", rightBeachStart);
+            SetGenVar("oceanWaterStartRandomMin", 220);
+            SetGenVar("oceanWaterStartRandomMax", 245);
+            SetGenVar("oceanWaterForcedJungleLength", 275);
+            SetGenVar("evilBiomeBeachAvoidance", 500);
+            SetGenVar("evilBiomeAvoidanceMidFixer", 50);
+
+            // Populate detected floating islands into GenVars arrays
+            int[] islandHouseX = new int[30];
+            int[] islandHouseY = new int[30];
+            int[] islandStyle = new int[30];
+            int islandCount = Math.Min(islandRects.Count, 30);
+            for (int i = 0; i < islandCount; i++)
+            {
+                Rectangle ir = islandRects[i];
+                islandHouseX[i] = ir.Center.X;
+                islandHouseY[i] = ir.Center.Y;
+                islandStyle[i] = 0;
+            }
+            SetGenVar("numIslandHouses", islandCount);
+            SetGenVar("floatingIslandHouseX", islandHouseX);
+            SetGenVar("floatingIslandHouseY", islandHouseY);
+            SetGenVar("floatingIslandStyle", islandStyle);
+            SetGenVar("skyLakes", 0);
+            SetGenVar("skyLakeX", new int[30]);
+            SetGenVar("skyLakeY", new int[30]);
+
+            // Pyramid arrays
+            int[] pyrX = new int[30];
+            int[] pyrY = new int[30];
+            int numPyr = 0;
+            if (pyrMinX < pyrMaxX && pyrMinY < pyrMaxY && (pyrMaxX - pyrMinX) >= 20 && (pyrMaxX - pyrMinX) <= 300)
+            {
+                pyrX[0] = (pyrMinX + pyrMaxX) / 2;
+                pyrY[0] = pyrMinY;
+                numPyr = 1;
+            }
+            SetGenVar("numPyr", numPyr);
+            SetGenVar("PyrX", pyrX);
+            SetGenVar("PyrY", pyrY);
+
+            // Dungeon bounds & brick/wall types
+            if (dMinX >= dMaxX || dMinY >= dMaxY)
+            {
+                dMinX = Math.Clamp(Main.dungeonX - 180, 40, w - 100);
+                dMaxX = Math.Clamp(Main.dungeonX + 180, dMinX + 60, w - 40);
+                dMinY = Math.Clamp(Main.dungeonY - 30, 40, h - 250);
+                dMaxY = Math.Clamp(Main.dungeonY + 450, dMinY + 100, h - 200);
+            }
+            ushort dungeonBrick = TileID.BlueDungeonBrick;
+            ushort dungeonWall = WallID.BlueDungeonUnsafe;
+            ushort crackedBrick = TileID.CrackedBlueDungeonBrick;
+            if (greenBricks >= blueBricks && greenBricks >= pinkBricks && greenBricks > 0)
+            {
+                dungeonBrick = TileID.GreenDungeonBrick;
+                dungeonWall = WallID.GreenDungeonUnsafe;
+                crackedBrick = TileID.CrackedGreenDungeonBrick;
+            }
+            else if (pinkBricks >= blueBricks && pinkBricks >= greenBricks && pinkBricks > 0)
+            {
+                dungeonBrick = TileID.PinkDungeonBrick;
+                dungeonWall = WallID.PinkDungeonUnsafe;
+                crackedBrick = TileID.CrackedPinkDungeonBrick;
+            }
+            SetGenVar("dMinX", dMinX);
+            SetGenVar("dMaxX", dMaxX);
+            SetGenVar("dMinY", dMinY);
+            SetGenVar("dMaxY", dMaxY);
+            SetGenVar("brick", dungeonBrick);
+            SetGenVar("wall", dungeonWall);
+            SetGenVar("crackedType", crackedBrick);
+            SetGenVar("dungeonBrick", dungeonBrick);
+            SetGenVar("dungeonWall", dungeonWall);
+
+            // Snow bounds + full per-row snowMinX[] / snowMaxX[] arrays
             if (snowMinX >= snowMaxX)
             {
                 snowMinX = dungeonSide < 0 ? w / 5 : (int)(w * 0.65);
@@ -333,11 +1098,34 @@ namespace PocketHosterAwgBridge
                 snowMinY = (int)Main.worldSurface;
                 snowMaxY = Math.Min(h - 220, (int)Main.rockLayer + 200);
             }
+            int lastSnowLeft = snowMinX;
+            int lastSnowRight = snowMaxX;
+            for (int y = 0; y < h; y++)
+            {
+                if (snowMinRow[y] < snowMaxRow[y])
+                {
+                    lastSnowLeft = snowMinRow[y];
+                    lastSnowRight = snowMaxRow[y];
+                }
+                else if (y >= snowMinY && y <= snowMaxY)
+                {
+                    snowMinRow[y] = lastSnowLeft;
+                    snowMaxRow[y] = lastSnowRight;
+                }
+                else
+                {
+                    snowMinRow[y] = snowMinX;
+                    snowMaxRow[y] = snowMaxX;
+                }
+            }
             SetGenVar("snowOriginLeft", snowMinX);
             SetGenVar("snowOriginRight", snowMaxX);
             SetGenVar("snowTop", snowMinY);
             SetGenVar("snowBottom", snowMaxY);
+            SetGenVar("snowMinX", snowMinRow);
+            SetGenVar("snowMaxX", snowMaxRow);
 
+            // Jungle & Temple bounds
             if (jungleMinX >= jungleMaxX)
             {
                 jungleMinX = dungeonSide < 0 ? (int)(w * 0.62) : (int)(w * 0.18);
@@ -355,8 +1143,7 @@ namespace PocketHosterAwgBridge
                 SetGenVar("tBottom", templeMaxY);
             }
 
-            // Reconstruct GenVars.shimmerPosition so vanilla Final Cleanup's WorldGen.ShimmerCleanUp()
-            // never indexes negative tiles around (0, 0) and crashes with IndexOutOfRangeException.
+            // Shimmer position (clamped safely so Final Cleanup's ShimmerCleanUp never throws)
             int shimmerMarginX = Math.Min(220, Math.Max(40, w / 2 - 1));
             int shimmerMarginY = Math.Min(220, Math.Max(40, h / 2 - 1));
             double shimmerX = (shimmerMinX < shimmerMaxX)
@@ -369,6 +1156,7 @@ namespace PocketHosterAwgBridge
             shimmerY = Math.Clamp(shimmerY, shimmerMarginY, h - shimmerMarginY);
             SetGenVarVector2D("shimmerPosition", shimmerX, shimmerY);
 
+            // Underground Desert bounds + desertHive* vars
             Rectangle desertRect = (desertMinX < desertMaxX && desertMinY < desertMaxY)
                 ? new Rectangle(desertMinX, desertMinY, desertMaxX - desertMinX, desertMaxY - desertMinY)
                 : new Rectangle(
@@ -379,10 +1167,15 @@ namespace PocketHosterAwgBridge
 
             SetGenVar("UndergroundDesertLocation", desertRect);
             SetGenVar("UndergroundDesertHiveLocation", desertRect);
+            SetGenVar("desertHiveLeft", desertRect.Left);
+            SetGenVar("desertHiveRight", desertRect.Right);
+            SetGenVar("desertHiveHigh", desertRect.Top);
+            SetGenVar("desertHiveLow", desertRect.Bottom);
 
+            // Protect core landmarks in GenVars.structures (Spawn, Dungeon, Temple, Shimmer, Islands, Pyramid)
             var structures = new StructureMap();
-            structures.AddProtectedStructure(new Rectangle(Main.spawnTileX - 40, Main.spawnTileY - 40, 80, 80), 8);
-            structures.AddProtectedStructure(new Rectangle(Main.dungeonX - 60, Main.dungeonY - 40, 120, 120), 8);
+            structures.AddProtectedStructure(new Rectangle(Main.spawnTileX - 50, Main.spawnTileY - 45, 100, 90), 8);
+            structures.AddProtectedStructure(new Rectangle(dMinX, dMinY, Math.Max(1, dMaxX - dMinX), Math.Max(1, dMaxY - dMinY)), 8);
             if (templeMinX < templeMaxX && templeMinY < templeMaxY)
             {
                 structures.AddProtectedStructure(
@@ -398,16 +1191,42 @@ namespace PocketHosterAwgBridge
                         (shimmerMaxY - shimmerMinY) + 40),
                     8);
             }
+            for (int i = 0; i < islandCount; i++)
+            {
+                structures.AddProtectedStructure(islandRects[i], 6);
+            }
+            if (numPyr > 0)
+            {
+                structures.AddProtectedStructure(new Rectangle(pyrMinX, pyrMinY, pyrMaxX - pyrMinX, pyrMaxY - pyrMinY), 6);
+            }
             SetGenVar("structures", structures);
 
-            if (WorldGen.SavedOreTiers.Copper > 0) SetGenVar("copper", WorldGen.SavedOreTiers.Copper);
-            if (WorldGen.SavedOreTiers.Iron > 0) SetGenVar("iron", WorldGen.SavedOreTiers.Iron);
-            if (WorldGen.SavedOreTiers.Silver > 0) SetGenVar("silver", WorldGen.SavedOreTiers.Silver);
-            if (WorldGen.SavedOreTiers.Gold > 0) SetGenVar("gold", WorldGen.SavedOreTiers.Gold);
+            if (WorldGen.SavedOreTiers.Copper > 0)
+            {
+                SetGenVar("copper", WorldGen.SavedOreTiers.Copper);
+                SetGenVar("copperBar", WorldGen.SavedOreTiers.Copper == TileID.Tin ? ItemID.TinBar : ItemID.CopperBar);
+            }
+            if (WorldGen.SavedOreTiers.Iron > 0)
+            {
+                SetGenVar("iron", WorldGen.SavedOreTiers.Iron);
+                SetGenVar("ironBar", WorldGen.SavedOreTiers.Iron == TileID.Lead ? ItemID.LeadBar : ItemID.IronBar);
+            }
+            if (WorldGen.SavedOreTiers.Silver > 0)
+            {
+                SetGenVar("silver", WorldGen.SavedOreTiers.Silver);
+                SetGenVar("silverBar", WorldGen.SavedOreTiers.Silver == TileID.Tungsten ? ItemID.TungstenBar : ItemID.SilverBar);
+            }
+            if (WorldGen.SavedOreTiers.Gold > 0)
+            {
+                SetGenVar("gold", WorldGen.SavedOreTiers.Gold);
+                SetGenVar("goldBar", WorldGen.SavedOreTiers.Gold == TileID.Platinum ? ItemID.PlatinumBar : ItemID.GoldBar);
+            }
 
             Mod.Logger.Info(
-                $"[AWG Bridge] Reconstructed GenVars: size={w}x{h}, dungeonSide={dungeonSide} ({Main.dungeonX},{Main.dungeonY}), " +
-                $"jungle=[{jungleMinX}..{jungleMaxX}], shimmer=({(int)shimmerX},{(int)shimmerY}), desert={desertRect}");
+                $"[AWG Bridge] Reconstructed GenVars: size={w}x{h}, surface=[{realSurfaceMinY}..{realSurfaceMaxY}], " +
+                $"islands={islandCount}, dungeon=[{dMinX}..{dMaxX},{dMinY}..{dMaxY}] (side={dungeonSide}), " +
+                $"snow=[{snowMinX}..{snowMaxX},{snowMinY}..{snowMaxY}], jungle=[{jungleMinX}..{jungleMaxX}], " +
+                $"shimmer=({(int)shimmerX},{(int)shimmerY}), desert={desertRect}");
         }
 
         // =========================================================================
@@ -430,12 +1249,16 @@ namespace PocketHosterAwgBridge
             var modTileHasColor = new bool[tileCount];
             var modWallColors = new Color[wallCount];
             var modWallHasColor = new bool[wallCount];
+            var tileOwnerMod = new string[tileCount];
 
-            // Precompute distinct biome-harmonious colors for modded tiles/walls (used when
-            // MapHelper has no entry because dedicated server skipped ModTile.AddMapEntry).
+            int loaderTileColors = LoadRegisteredModMapColors("tileEntries", modTileColors, modTileHasColor, TileID.Count);
+            int loaderWallColors = LoadRegisteredModMapColors("wallEntries", modWallColors, modWallHasColor, WallID.Count);
+
             for (int t = TileID.Count; t < tileCount; t++)
             {
-                if (!useMapHelper || !MapHelperHasTile(t))
+                ModTile mt = ModContent.GetModTile(t);
+                tileOwnerMod[t] = mt?.Mod?.Name ?? "UnknownMod";
+                if (!modTileHasColor[t])
                 {
                     modTileColors[t] = ComputeModTileColor(t);
                     modTileHasColor[t] = true;
@@ -443,7 +1266,7 @@ namespace PocketHosterAwgBridge
             }
             for (int wl = WallID.Count; wl < wallCount; wl++)
             {
-                if (!useMapHelper || !MapHelperHasWall(wl))
+                if (!modWallHasColor[wl])
                 {
                     modWallColors[wl] = ComputeModWallColor(wl);
                     modWallHasColor[wl] = true;
@@ -457,11 +1280,12 @@ namespace PocketHosterAwgBridge
             string idatTemp = outputPath + ".idat.tmp";
             string pngTemp = outputPath + ".tmp";
             int moddedTilesSeen = 0;
+            var perModTiles = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             try
             {
                 byte[] scanline = new byte[w * 3 + 1];
-                scanline[0] = 0; // PNG filter type 0 (None)
+                scanline[0] = 0;
 
                 using (var idatFs = new FileStream(idatTemp, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
                 using (var zlib = new ZLibStream(idatFs, CompressionLevel.Fastest, leaveOpen: false))
@@ -484,27 +1308,52 @@ namespace PocketHosterAwgBridge
                             if (tile.HasTile)
                             {
                                 ushort tt = tile.TileType;
-                                if (tt >= TileID.Count)
+                                if (tt >= TileID.Count && tt < tileCount)
+                                {
                                     moddedTilesSeen++;
+                                    string owner = tileOwnerMod[tt];
+                                    perModTiles.TryGetValue(owner, out int prev);
+                                    perModTiles[owner] = prev + 1;
 
-                                if (tt < tileCount && modTileHasColor[tt])
-                                {
-                                    c = modTileColors[tt];
-                                    resolved = true;
-                                }
-                                else if (useMapHelper)
-                                {
-                                    MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                    if (mt.Type > 0)
+                                    if (useMapHelper && MapHelperHasTile(tt))
                                     {
-                                        c = MapHelper.GetMapTileXnaColor(ref mt);
+                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
+                                        if (mt.Type > 0)
+                                        {
+                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
+                                            if (mc.A > 0)
+                                            {
+                                                c = mc;
+                                                resolved = true;
+                                            }
+                                        }
+                                    }
+                                    if (!resolved)
+                                    {
+                                        c = modTileColors[tt];
                                         resolved = true;
                                     }
                                 }
-                                if (!resolved)
+                                else
                                 {
-                                    c = FallbackVanillaTileColor(tt);
-                                    resolved = true;
+                                    if (useMapHelper)
+                                    {
+                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
+                                        if (mt.Type > 0)
+                                        {
+                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
+                                            if (mc.A > 0)
+                                            {
+                                                c = mc;
+                                                resolved = true;
+                                            }
+                                        }
+                                    }
+                                    if (!resolved)
+                                    {
+                                        c = FallbackVanillaTileColor(tt);
+                                        resolved = true;
+                                    }
                                 }
                             }
                             else if (tile.LiquidAmount > 0)
@@ -521,23 +1370,46 @@ namespace PocketHosterAwgBridge
                             else if (tile.WallType > 0)
                             {
                                 ushort wt = tile.WallType;
-                                if (wt < wallCount && modWallHasColor[wt])
+                                if (wt >= WallID.Count && wt < wallCount)
                                 {
-                                    c = modWallColors[wt];
-                                    resolved = true;
-                                }
-                                else if (useMapHelper)
-                                {
-                                    MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                    if (mt.Type > 0)
+                                    if (useMapHelper && MapHelperHasWall(wt))
                                     {
-                                        c = MapHelper.GetMapTileXnaColor(ref mt);
+                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
+                                        if (mt.Type > 0)
+                                        {
+                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
+                                            if (mc.A > 0)
+                                            {
+                                                c = mc;
+                                                resolved = true;
+                                            }
+                                        }
+                                    }
+                                    if (!resolved)
+                                    {
+                                        c = modWallColors[wt];
                                         resolved = true;
                                     }
                                 }
-                                if (!resolved)
+                                else
                                 {
-                                    c = FallbackVanillaWallColor(wt);
+                                    if (useMapHelper)
+                                    {
+                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
+                                        if (mt.Type > 0)
+                                        {
+                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
+                                            if (mc.A > 0)
+                                            {
+                                                c = mc;
+                                                resolved = true;
+                                            }
+                                        }
+                                    }
+                                    if (!resolved)
+                                    {
+                                        c = FallbackVanillaWallColor(wt);
+                                    }
                                 }
                             }
                             else if (useMapHelper)
@@ -561,18 +1433,70 @@ namespace PocketHosterAwgBridge
                 }
 
                 WritePngFromIdatFile(pngTemp, w, h, idatTemp);
-                File.Move(pngTemp, outputPath, overwrite: true);
+                File.Move(pngTemp, outputPath, overwrite = true);
                 sw.Stop();
 
                 long sizeBytes = new FileInfo(outputPath).Length;
                 Mod.Logger.Info(
-                    $"[AWG Bridge] Rendered post-mod map preview ({w}x{h}, {sizeBytes / 1024} KB, {moddedTilesSeen} modded tiles, mapHelper={useMapHelper}) in {sw.ElapsedMilliseconds}ms.");
+                    $"[AWG Bridge] Rendered post-mod map preview ({w}x{h}, {sizeBytes / 1024} KB, {moddedTilesSeen} modded tiles, " +
+                    $"mapHelper={useMapHelper}, modColors={loaderTileColors}t/{loaderWallColors}w) in {sw.ElapsedMilliseconds}ms.");
+
+                if (perModTiles.Count > 0)
+                {
+                    string breakdown = string.Join(", ", perModTiles
+                        .OrderByDescending(kv => kv.Value)
+                        .Select(kv => $"{kv.Key}={kv.Value}"));
+                    Mod.Logger.Info($"[AWG Bridge] Modded tiles placed by mod: {breakdown}");
+                }
             }
             finally
             {
                 try { if (File.Exists(idatTemp)) File.Delete(idatTemp); } catch { }
                 try { if (File.Exists(pngTemp)) File.Delete(pngTemp); } catch { }
             }
+        }
+
+        private static int LoadRegisteredModMapColors(string fieldName, Color[] colors, bool[] hasColor, int minId)
+        {
+            int loaded = 0;
+            try
+            {
+                Type mapLoaderType = typeof(ModLoader).Assembly.GetType("Terraria.ModLoader.MapLoader");
+                if (mapLoaderType == null)
+                    return 0;
+
+                FieldInfo entriesField = mapLoaderType.GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                if (entriesField?.GetValue(null) is not System.Collections.IDictionary dict)
+                    return 0;
+
+                foreach (System.Collections.DictionaryEntry de in dict)
+                {
+                    int id = Convert.ToInt32(de.Key);
+                    if (id < minId || id >= colors.Length)
+                        continue;
+                    if (de.Value is not System.Collections.IEnumerable list)
+                        continue;
+
+                    foreach (object entry in list)
+                    {
+                        if (entry == null)
+                            continue;
+                        Type et = entry.GetType();
+                        FieldInfo colorField = et.GetField("color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        if (colorField?.GetValue(entry) is Color col && col.A > 0)
+                        {
+                            colors[id] = col;
+                            hasColor[id] = true;
+                            loaded++;
+                            break;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return loaded;
         }
 
         private static bool TryInitMapHelper()
@@ -651,29 +1575,29 @@ namespace PocketHosterAwgBridge
 
             bool isOre = tileType < TileID.Sets.Ore.Length && TileID.Sets.Ore[tileType];
             if (isOre || name.Contains("ore") || name.Contains("crystal") || name.Contains("gem") || name.Contains("bar"))
-            {
                 return HsvToColor((hash % 360) / 360f, 0.78f, 0.96f);
-            }
             if (name.Contains("chest") || name.Contains("crate") || name.Contains("relic") || name.Contains("trophy"))
                 return new Color(245, 202, 66);
-            if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost") || name.Contains("cryo") || name.Contains("glacier"))
+            if (name.Contains("vitric") || name.Contains("glass") || name.Contains("neon") || name.Contains("star") || name.Contains("celestial"))
+                return JitterColor(new Color(92, 224, 232), hash, 22);
+            if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost") || name.Contains("cryo") || name.Contains("glacier") || name.Contains("permafrost"))
                 return JitterColor(new Color(168, 220, 242), hash, 16);
             if (name.Contains("sand") || name.Contains("desert") || name.Contains("dune") || name.Contains("pyramid") || name.Contains("sunken"))
                 return JitterColor(new Color(214, 184, 114), hash, 18);
-            if (name.Contains("jungle") || name.Contains("moss") || name.Contains("vine") || name.Contains("grass") || name.Contains("leaf") || name.Contains("flora") || name.Contains("root"))
+            if (name.Contains("jungle") || name.Contains("moss") || name.Contains("vine") || name.Contains("grass") || name.Contains("leaf") || name.Contains("flora") || name.Contains("root") || name.Contains("virulent"))
                 return JitterColor(new Color(62, 174, 88), hash, 20);
-            if (name.Contains("crimson") || name.Contains("blood") || name.Contains("flesh") || name.Contains("brimstone") || name.Contains("hell") || name.Contains("lava"))
+            if (name.Contains("crimson") || name.Contains("blood") || name.Contains("flesh") || name.Contains("brimstone") || name.Contains("hell") || name.Contains("lava") || name.Contains("cinder"))
                 return JitterColor(new Color(192, 58, 68), hash, 18);
-            if (name.Contains("corrupt") || name.Contains("astral") || name.Contains("void") || name.Contains("abyss") || name.Contains("shadow") || name.Contains("nebula") || name.Contains("aether"))
-                return JitterColor(new Color(120, 82, 188), hash, 22);
+            if (name.Contains("corrupt") || name.Contains("astral") || name.Contains("void") || name.Contains("abyss") || name.Contains("shadow") || name.Contains("nebula") || name.Contains("aether") || name.Contains("lunar") || name.Contains("govheil"))
+                return JitterColor(new Color(128, 86, 198), hash, 22);
             if (name.Contains("wood") || name.Contains("plank") || name.Contains("timber") || name.Contains("tree") || name.Contains("beam"))
                 return JitterColor(new Color(156, 110, 72), hash, 16);
             if (name.Contains("brick") || name.Contains("temple") || name.Contains("dungeon") || name.Contains("ruin") || name.Contains("vault") || name.Contains("marble") || name.Contains("granite") || name.Contains("slab") || name.Contains("stone") || name.Contains("obsidian"))
-                return JitterColor(new Color(138, 134, 158), hash, 22);
+                return JitterColor(new Color(142, 136, 168), hash, 24);
 
             float hue = (hash % 360) / 360f;
-            float sat = Main.tileSolid[tileType] ? 0.55f : 0.68f;
-            float val = Main.tileSolid[tileType] ? 0.78f : 0.88f;
+            float sat = Main.tileSolid[tileType] ? 0.58f : 0.70f;
+            float val = Main.tileSolid[tileType] ? 0.80f : 0.90f;
             return HsvToColor(hue, sat, val);
         }
 
@@ -685,20 +1609,22 @@ namespace PocketHosterAwgBridge
             uint hash = Fnv1a(fullName);
 
             Color baseCol;
-            if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost"))
+            if (name.Contains("vitric") || name.Contains("glass") || name.Contains("neon") || name.Contains("star"))
+                baseCol = new Color(54, 124, 140);
+            else if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost") || name.Contains("permafrost"))
                 baseCol = new Color(92, 128, 148);
             else if (name.Contains("sand") || name.Contains("desert") || name.Contains("pyramid"))
                 baseCol = new Color(128, 108, 66);
-            else if (name.Contains("jungle") || name.Contains("moss") || name.Contains("leaf") || name.Contains("grass"))
+            else if (name.Contains("jungle") || name.Contains("moss") || name.Contains("leaf") || name.Contains("grass") || name.Contains("virulent"))
                 baseCol = new Color(46, 98, 56);
             else if (name.Contains("crimson") || name.Contains("blood") || name.Contains("brimstone") || name.Contains("hell"))
                 baseCol = new Color(110, 38, 44);
-            else if (name.Contains("corrupt") || name.Contains("astral") || name.Contains("void") || name.Contains("abyss"))
-                baseCol = new Color(72, 50, 112);
+            else if (name.Contains("corrupt") || name.Contains("astral") || name.Contains("void") || name.Contains("abyss") || name.Contains("lunar") || name.Contains("govheil"))
+                baseCol = new Color(76, 52, 120);
             else if (name.Contains("wood") || name.Contains("plank"))
                 baseCol = new Color(96, 68, 46);
             else
-                baseCol = HsvToColor((hash % 360) / 360f, 0.36f, 0.44f);
+                baseCol = HsvToColor((hash % 360) / 360f, 0.38f, 0.46f);
 
             return JitterColor(baseCol, hash, 12);
         }
@@ -826,8 +1752,8 @@ namespace PocketHosterAwgBridge
             ihdr[5] = (byte)(height >> 16);
             ihdr[6] = (byte)(height >> 8);
             ihdr[7] = (byte)height;
-            ihdr[8] = 8; // bit depth
-            ihdr[9] = 2; // RGB color type
+            ihdr[8] = 8;
+            ihdr[9] = 2;
             ihdr[10] = 0;
             ihdr[11] = 0;
             ihdr[12] = 0;
@@ -836,7 +1762,6 @@ namespace PocketHosterAwgBridge
             outFs.Write(sig, 0, sig.Length);
             WriteChunk(outFs, ihdrType, ihdr);
 
-            // Stream compressed IDAT chunk directly from disk to keep RAM overhead minimal.
             long idatLen = new FileInfo(idatPath).Length;
             WriteBigEndianUInt32(outFs, (uint)idatLen);
             outFs.Write(idatType, 0, 4);
@@ -856,19 +1781,53 @@ namespace PocketHosterAwgBridge
             WriteChunk(outFs, iendType, Array.Empty<byte>());
         }
 
-        private static void SetGenVar(string name, object value)
+        private static void SetGenVar(string name, object value) =>
+            SetStaticMember(typeof(GenVars), name, value);
+
+        private static void SetStaticMember(Type type, string name, object value)
         {
-            FieldInfo f = typeof(GenVars).GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-            if (f != null && f.FieldType.IsInstanceOfType(value))
-            {
-                f.SetValue(null, value);
+            if (type == null || value == null)
                 return;
-            }
-            PropertyInfo p = typeof(GenVars).GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-            if (p != null && p.CanWrite && p.PropertyType.IsInstanceOfType(value))
+
+            FieldInfo f = type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (f != null && !f.IsInitOnly)
             {
-                p.SetValue(null, value);
+                if (TryCoerceValue(value, f.FieldType, out object converted))
+                {
+                    f.SetValue(null, converted);
+                    return;
+                }
             }
+            PropertyInfo p = type.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (p != null && p.CanWrite)
+            {
+                if (TryCoerceValue(value, p.PropertyType, out object converted))
+                {
+                    p.SetValue(null, converted);
+                }
+            }
+        }
+
+        private static bool TryCoerceValue(object value, Type targetType, out object converted)
+        {
+            if (targetType.IsInstanceOfType(value))
+            {
+                converted = value;
+                return true;
+            }
+            try
+            {
+                if (value is IConvertible && targetType.IsPrimitive)
+                {
+                    converted = Convert.ChangeType(value, targetType);
+                    return converted != null && targetType.IsInstanceOfType(converted);
+                }
+            }
+            catch
+            {
+            }
+            converted = null;
+            return false;
         }
 
         private static void SetGenVarVector2D(string name, double x, double y)

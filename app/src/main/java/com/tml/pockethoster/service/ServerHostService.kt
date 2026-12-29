@@ -476,6 +476,11 @@ class ServerHostService : Service() {
         val shim = HideAndroidShim.ensure(File(filesDir, SHIM_DIR), targetArch) {
             runCatching { assets.open(HideAndroidShim.assetPath(targetArch)) }.getOrNull()
         }
+        val netCompat = runCatching {
+            HideAndroidShim.ensureNetCompat(shim.parentFile!!) {
+                runCatching { assets.open(HideAndroidShim.NET_COMPAT_ASSET_PATH) }.getOrNull()
+            }
+        }.getOrNull()
         val serverDir = ServerRuntimePaths.serverDir(filesDir, server.id)
         ServerRuntimePaths.migrateExistingServerModsToLibrary(filesDir)
         val modRepo = ModRepository(
@@ -507,7 +512,11 @@ class ServerHostService : Service() {
         // Automatic uses the RAM free right now, so the GC limit fits what the phone can give.
         val memoryMb = MemoryAllocation.effectiveMb(server.memoryLimitMb, freeRam, is32Bit = is32Bit)
         activeMemoryLimitMb = memoryMb
-        val invocation = TmlLinuxLaunch.build(environment, serverDir, dotnetDir, shim.parentFile!!, totalRam, memoryMb, is32Bit = is32Bit)
+        val invocation = TmlLinuxLaunch.build(
+            environment, serverDir, dotnetDir, shim.parentFile!!, totalRam, memoryMb,
+            is32Bit = is32Bit,
+            netCompatGuestPath = netCompat?.let { TmlLinuxLaunch.NET_COMPAT_GUEST_PATH },
+        )
         frpSkipped = false
         val frpSetup = prepareFrpTunnel(server, environment, installed)
         if (server.publicIp.enabled && frpSetup == null && !frpSkipped) return null

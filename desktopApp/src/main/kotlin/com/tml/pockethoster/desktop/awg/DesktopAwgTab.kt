@@ -164,6 +164,7 @@ fun DesktopAwgTab(
     var selectedModIds by remember(selectedServerId) { mutableStateOf<Set<String>>(emptySet()) }
     var modSearch by remember { mutableStateOf("") }
     var injectModWorldGen by remember(selectedServerId) { mutableStateOf(false) }
+    var injectToggleCustomized by remember(selectedServerId) { mutableStateOf(false) }
     var skipPassesText by remember { mutableStateOf("") }
     var catalogRefreshTick by remember { mutableIntStateOf(0) }
 
@@ -183,6 +184,11 @@ fun DesktopAwgTab(
         }
         modCatalog = catalog
         selectedModIds = enabled
+        if (!injectToggleCustomized) {
+            val autoInject = bridgeBundled && tmlInstalled && enabled.isNotEmpty()
+            injectModWorldGen = autoInject
+            if (autoInject) selectedTrack = AwgReleaseTrack.V1_6_1
+        }
     }
 
     val depCheck = remember(selectedModIds, modCatalog) {
@@ -841,6 +847,7 @@ fun DesktopAwgTab(
                                         checked = injectModWorldGen,
                                         enabled = !isGenerating && bridgeBundled && tmlInstalled,
                                         onCheckedChange = { enabled ->
+                                            injectToggleCustomized = true
                                             injectModWorldGen = enabled
                                             if (enabled) selectedTrack = AwgReleaseTrack.V1_6_1
                                         },

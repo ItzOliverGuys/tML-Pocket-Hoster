@@ -22,6 +22,8 @@ object TmlLinuxLaunch {
     const val SHIM_GUEST_DIR = "/opt/tml-pocket-hoster/shim"
     const val SHIM_FILE = "hide_android.so"
     const val SHIM_GUEST_PATH = "$SHIM_GUEST_DIR/$SHIM_FILE"
+    const val NET_COMPAT_FILE = "PocketHoster.NetCompat.dll"
+    const val NET_COMPAT_GUEST_PATH = "$SHIM_GUEST_DIR/$NET_COMPAT_FILE"
     const val ENTRY_DLL = "tModLoader.dll"
     const val CONFIG_FILE = "serverconfig.txt"
     const val SAVE_DIR = "SaveData"
@@ -83,11 +85,15 @@ object TmlLinuxLaunch {
         // Output goes to a pipe, not a terminal: no colours or cursor movement.
         "TERM" to "dumb",
         "LD_PRELOAD" to SHIM_GUEST_PATH,
+        // Rewrite /proc/self/exe (libproot-loader.so under PRoot) to /opt/dotnet/dotnet so mods
+        // like SubworldLibrary (Stars Above, Wrath of the Gods, Infernum) can spawn subservers.
+        HIDE_ANDROID_EXE to DotnetProbe.HOST,
         // The shim prints "[hide_android] active …" once per process, so the console proves it loaded.
         HIDE_ANDROID_DEBUG to "1",
     )
 
     const val HIDE_ANDROID_DEBUG = "HIDE_ANDROID_DEBUG"
+    const val HIDE_ANDROID_EXE = "HIDE_ANDROID_EXE"
 
     /**
      * The paths under which the kernel may name [dir] in /proc/<pid>/maps: its absolute path, its
@@ -156,11 +162,17 @@ object TmlLinuxLaunch {
         configGuestPath: String = guestPath(CONFIG_FILE),
         extraBinds: List<Bind> = emptyList(),
         extraGuestEnv: Map<String, String> = emptyMap(),
+        netCompatGuestPath: String? = null,
     ): ProotInvocation {
         val env = environment(base, serverDir, dotnetDir, shimDir).let { e ->
             if (extraBinds.isEmpty()) e else e.copy(extraBinds = e.extraBinds + extraBinds)
         }
-        val vars = guestEnv(totalRamBytes, memoryLimitMb, is32Bit) + extraGuestEnv
+        val netHookEnv = if (!netCompatGuestPath.isNullOrBlank()) {
+            mapOf("DOTNET_STARTUP_HOOKS" to netCompatGuestPath)
+        } else {
+            emptyMap()
+        }
+        val vars = guestEnv(totalRamBytes, memoryLimitMb, is32Bit) + netHookEnv + extraGuestEnv
         return ProotCommandBuilder.build(env, guestCommand(configGuestPath), vars, workDir = SERVER_GUEST_DIR)
     }
 
@@ -200,7 +212,7 @@ object TmlLinuxLaunch {
 
     /** Guest variables for the diagnostics: the server's, minus LD_PRELOAD (the script sets it per check). */
     fun diagnosticEnv(totalRamBytes: Long?, memoryLimitMb: Int?, is32Bit: Boolean = false): Map<String, String> =
-        guestEnv(totalRamBytes, memoryLimitMb, is32Bit).filterKeys { it != "LD_PRELOAD" && it != HIDE_ANDROID_DEBUG }
+        guestEnv(totalRamBytes, memoryLimitMb, is32Bit).filterKeys { it != "LD_PRELOAD" && it != HIDE_ANDROID_DEBUG && it != HIDE_ANDROID_EXE }
 
     /** True for the line glibc prints when LD_PRELOAD names a library it cannot load. */
     fun isPreloadFailure(line: String): Boolean =

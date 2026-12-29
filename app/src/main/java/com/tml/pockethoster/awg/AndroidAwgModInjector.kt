@@ -312,6 +312,11 @@ class AndroidAwgModInjector(
             val shim = HideAndroidShim.ensure(File(appContext.filesDir, SHIM_DIR), targetArch) {
                 runCatching { appContext.assets.open(HideAndroidShim.assetPath(targetArch)) }.getOrNull()
             }
+            val netCompat = runCatching {
+                HideAndroidShim.ensureNetCompat(shim.parentFile!!) {
+                    runCatching { appContext.assets.open(HideAndroidShim.NET_COMPAT_ASSET_PATH) }.getOrNull()
+                }
+            }.getOrNull()
 
             val totalRam = LinuxTools.totalRam(appContext)
             val freeRam = LinuxTools.freeRam(appContext)
@@ -340,6 +345,7 @@ class AndroidAwgModInjector(
                 configGuestPath = guestConfigPath,
                 extraBinds = listOf(Bind(staged.stageDir.absolutePath, AWG_STAGE_GUEST_DIR)),
                 extraGuestEnv = extraGuestEnv,
+                netCompatGuestPath = netCompat?.let { TmlLinuxLaunch.NET_COMPAT_GUEST_PATH },
             )
 
             onStatus(AppStrings.get(R.string.awg_injecting_mods, cleanSelected.size))
@@ -388,6 +394,7 @@ class AndroidAwgModInjector(
                 }
             }
 
+            val bridgeLoadFailure = AtomicReference<String?>(null)
             var lastProgressStage: String? = null
             var lastProgressBucket = -1
             val readerThread = Thread({
@@ -413,6 +420,14 @@ class AndroidAwgModInjector(
                                     }
                                 } else {
                                     emitLog(trimmed)
+                                    if (bridgeLoadFailure.get() == null && (
+                                            trimmed.contains("An error occurred while loading $BRIDGE_MOD_NAME", ignoreCase = true) ||
+                                                trimmed.contains("Disabling Mod: $BRIDGE_MOD_NAME", ignoreCase = true)
+                                            )
+                                    ) {
+                                        bridgeLoadFailure.set(trimmed)
+                                        runCatching { proc.destroy() }
+                                    }
                                 }
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     val lower = trimmed.lowercase(Locale.ROOT)
@@ -448,6 +463,10 @@ class AndroidAwgModInjector(
             }
             readerThread.join(4_000)
             activeInjectProcess.compareAndSet(proc, null)
+
+            bridgeLoadFailure.get()?.let { errLine ->
+                return AndroidAwgResult.Failed("PocketHosterAwgBridge failed to load: $errLine")
+            }
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
                 val tmlLogsDir = File(serverDir, "tModLoader-Logs")
