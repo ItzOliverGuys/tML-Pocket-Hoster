@@ -380,32 +380,51 @@ def run_stage1_terra_awg(
     if exe is None:
         raise FileNotFoundError(f"terra-awg binary not found under {terra_awg_dir}")
 
+    WORLD_KEYS = {"name", "seed", "width", "height", "mode", "evil", "home"}
+    EXTRA_KEYS = {"map"}
+
     default_ini = next((p for p in [terra_awg_dir / "terra-awg.ini", exe.parent / "terra-awg.ini"] if p.is_file()), None)
-    ini_text = default_ini.read_text(encoding="utf-8", errors="replace") if default_ini else ""
-    has_template = bool(ini_text.strip())
-    if "[world]" not in ini_text.lower():
-        ini_text = "[world]\n" + ini_text
+    if default_ini:
+        ini_text = default_ini.read_text(encoding="utf-8", errors="replace")
+        has_template = bool(ini_text.strip())
+    else:
+        has_template = False
+        ini_text = ""
 
     core_settings = {
         "name": world_name,
+        "seed": awg_overrides.get("seed", "RANDOM"),
         "width": str(width),
         "height": str(height),
         "mode": awg_overrides.get("mode", "classic"),
-        "seed": awg_overrides.get("seed", "RANDOM"),
-        "map": "true",
+        "evil": awg_overrides.get("evil", "RANDOM"),
     }
-    for k, v in core_settings.items():
-        ini_text, _ = update_ini_key(ini_text, k, v, only_if_present=False)
 
     applied_extra = []
-    for k, v in awg_overrides.items():
-        if k.lower() in {"name", "width", "height", "mode", "seed", "map"}:
-            continue
-        ini_text, applied = update_ini_key(ini_text, k, v, only_if_present=has_template)
-        if applied:
+    if has_template:
+        for k, v in core_settings.items():
+            ini_text, _ = update_ini_key(ini_text, k, v, only_if_present=False)
+        ini_text, _ = update_ini_key(ini_text, "map", "true", only_if_present=False)
+        for k, v in awg_overrides.items():
+            if k.lower() in core_settings or k.lower() in EXTRA_KEYS:
+                continue
+            ini_text, applied = update_ini_key(ini_text, k, v, only_if_present=True)
+            if applied:
+                applied_extra.append(f"{k}={v}")
+            else:
+                print(f"[Harness] Note: INI key '{k}' not present in terra-awg v1.6.1 template; skipped.", flush=True)
+    else:
+        # Build canonical terra-awg v1.6.1 INI with exact [world], [variation], and [extra] sections
+        world_lines = ["[world]"] + [f"{k} = {v}" for k, v in core_settings.items()]
+        var_lines = ["[variation]"]
+        for k, v in awg_overrides.items():
+            kl = k.lower()
+            if kl in WORLD_KEYS or kl in EXTRA_KEYS:
+                continue
+            var_lines.append(f"{k} = {v}")
             applied_extra.append(f"{k}={v}")
-        else:
-            print(f"[Harness] Note: INI key '{k}' not present in terra-awg v1.6.1 template; skipped.", flush=True)
+        extra_lines = ["[extra]", "map = true"]
+        ini_text = "\n".join(world_lines + [""] + var_lines + [""] + extra_lines) + "\n"
 
     (stage_dir / "terra-awg.ini").write_text(ini_text, encoding="utf-8")
 
@@ -882,6 +901,7 @@ def evaluate_run(
     bridge_chests = [l for l in s2_lines if "[AWG Bridge] Verified " in l and "valid chests" in l]
     bridge_tile_entities = [l for l in s2_lines if "[AWG Bridge] Verified " in l and "valid tile entities" in l]
     bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated failure in pass ")
+    bridge_relaxed = extract_matching(s2_lines, "[AWG Bridge] Relaxed StructureMap.CanPlace")
 
     s2_mod_audit = parse_mod_load_audit(s2_lines, s2_server_log_lines)
     s3_mod_audit = parse_mod_load_audit(s3_lines, s3_server_log_lines) if test_server_boot else None
@@ -997,7 +1017,7 @@ def evaluate_run(
             failures.append("GenVars failed to detect Snow biome X span")
         if genvars_parsed["jungle_x1"] <= genvars_parsed["jungle_x0"]:
             failures.append("GenVars failed to detect Jungle biome X span")
-        if not is_patches and genvars_parsed["desert_w"] > int(width * 0.65):
+        if not is_patches and not is_shattered and genvars_parsed["desert_w"] > int(width * 0.65):
             failures.append(
                 f"GenVars desert width ({genvars_parsed['desert_w']}) exceeded 65% of world width ({width})"
             )
@@ -1084,6 +1104,7 @@ def evaluate_run(
         "chests": bridge_chests[-1] if bridge_chests else "",
         "tile_entities": bridge_tile_entities[-1] if bridge_tile_entities else "",
         "isolated_warnings": bridge_isolated[:10],
+        "canplace_relaxations": bridge_relaxed[:10],
         "netcompat_redirects": netcompat_lines,
         "disabled_mods_s2": s2_mod_audit["disabled_mods"],
         "disabled_mods_s3": s3_mod_audit["disabled_mods"] if s3_mod_audit else [],

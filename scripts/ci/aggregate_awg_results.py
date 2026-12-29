@@ -98,6 +98,10 @@ def main() -> int:
             lines.append(f"- **NetCompat Redirects ({len(r['netcompat_redirects'])}):**")
             for nc in r["netcompat_redirects"]:
                 lines.append(f"  - `{nc}`")
+        if r.get("canplace_relaxations"):
+            lines.append(f"- **CanPlace Anti-Hang Relaxations ({len(r['canplace_relaxations'])}):**")
+            for cr in r["canplace_relaxations"]:
+                lines.append(f"  - `{cr}`")
         if r.get("isolated_warnings"):
             lines.append(f"- **Isolated Pass Failures ({len(r['isolated_warnings'])}):**")
             for w in r["isolated_warnings"]:

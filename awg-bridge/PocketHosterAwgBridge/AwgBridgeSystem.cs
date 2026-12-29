@@ -92,9 +92,35 @@ namespace PocketHosterAwgBridge
 
         [ThreadStatic]
         private static long[] _tileFrameVisited;
+        private const long MaxPassDurationMs = 150_000;
+        private const int CanPlaceSoftRelaxRejects = 40;
+        private const int CanPlaceHardRelaxRejects = 10_000;
+        private const int CanPlaceTimedRelaxRejects = 500;
+        private const long CanPlaceTimedRelaxMs = 45_000;
+
         private static bool _genWorldHookInstalled;
         private static bool _subworldHookInstalled;
+        private static bool _canPlaceHookInstalled;
+        private static bool _rngWatchdogHookInstalled;
         private static bool _hasExistingTemple;
+
+        [ThreadStatic]
+        private static Stopwatch _activePassStopwatch;
+
+        [ThreadStatic]
+        private static string _activePassName;
+
+        [ThreadStatic]
+        private static int _activePassRngCalls;
+
+        [ThreadStatic]
+        private static int _activePassCanPlaceRejects;
+
+        [ThreadStatic]
+        private static int _activePassCanPlaceSoftRelaxCount;
+
+        [ThreadStatic]
+        private static int _activePassCanPlaceHardRelaxCount;
         private static bool _hasExistingShimmer;
         private static string _pendingMapOutputPath;
         private static readonly List<string> _isolatedFailures = new();
@@ -132,6 +158,8 @@ namespace PocketHosterAwgBridge
             _tileFrameHookInstalled = true;
             TryInstallGenerateWorldOrderHook();
             TrySuppressSubworldPreloadDuringAwg();
+            TryInstallCanPlaceRelaxationHook();
+            TryInstallRngWatchdogHooks();
         }
 
         public override void Unload()
@@ -141,6 +169,8 @@ namespace PocketHosterAwgBridge
             _pendingMapOutputPath = null;
             _genWorldHookInstalled = false;
             _subworldHookInstalled = false;
+            _canPlaceHookInstalled = false;
+            _rngWatchdogHookInstalled = false;
             _isolatedFailures.Clear();
             _hasExistingTemple = false;
             _hasExistingShimmer = false;
@@ -224,6 +254,19 @@ namespace PocketHosterAwgBridge
                     return;
 
                 var sw = Stopwatch.StartNew();
+                Stopwatch prevSw = _activePassStopwatch;
+                string prevName = _activePassName;
+                int prevRng = _activePassRngCalls;
+                int prevRejects = _activePassCanPlaceRejects;
+                int prevSoft = _activePassCanPlaceSoftRelaxCount;
+                int prevHard = _activePassCanPlaceHardRelaxCount;
+
+                _activePassStopwatch = sw;
+                _activePassName = _inner.Name;
+                _activePassRngCalls = 0;
+                _activePassCanPlaceRejects = 0;
+                _activePassCanPlaceSoftRelaxCount = 0;
+                _activePassCanPlaceHardRelaxCount = 0;
                 try
                 {
                     if (GenPassApplyPassMethod != null)
@@ -258,7 +301,23 @@ namespace PocketHosterAwgBridge
                 finally
                 {
                     sw.Stop();
-                    if (sw.ElapsedMilliseconds >= 4000)
+                    int softUsed = _activePassCanPlaceSoftRelaxCount;
+                    int hardUsed = _activePassCanPlaceHardRelaxCount;
+
+                    _activePassStopwatch = prevSw;
+                    _activePassName = prevName;
+                    _activePassRngCalls = prevRng;
+                    _activePassCanPlaceRejects = prevRejects;
+                    _activePassCanPlaceSoftRelaxCount = prevSoft;
+                    _activePassCanPlaceHardRelaxCount = prevHard;
+
+                    if (softUsed > 0 || hardUsed > 0)
+                    {
+                        string relMsg = $"[AWG Bridge] Relaxed StructureMap.CanPlace in '{_inner.Name}' (soft={softUsed}, anti-hang={hardUsed}) in {sw.ElapsedMilliseconds}ms.";
+                        _bridgeMod.Logger.Info(relMsg);
+                        Console.WriteLine(relMsg);
+                    }
+                    else if (sw.ElapsedMilliseconds >= 4000)
                     {
                         string slow = $"[AWG Bridge] Pass '{_inner.Name}' completed in {sw.ElapsedMilliseconds}ms.";
                         _bridgeMod.Logger.Info(slow);
@@ -267,6 +326,138 @@ namespace PocketHosterAwgBridge
                     WorldGen.gen = true;
                     WorldGen.noTileActions = false;
                 }
+            }
+        }
+
+        private void TryInstallCanPlaceRelaxationHook()
+        {
+            if (_canPlaceHookInstalled)
+                return;
+
+            try
+            {
+                MethodInfo canPlace = typeof(StructureMap).GetMethod(
+                    "CanPlace",
+                    BindingFlags.Public | BindingFlags.Instance,
+                    null,
+                    new[] { typeof(Rectangle), typeof(int) },
+                    null);
+                if (canPlace == null)
+                    return;
+
+                Func<Func<StructureMap, Rectangle, int, bool>, StructureMap, Rectangle, int, bool> hook =
+                    (orig, self, area, padding) =>
+                    {
+                        bool ok = orig(self, area, padding);
+                        if (!_inAwgWorldGen || _activePassStopwatch == null)
+                            return ok;
+
+                        if (ok)
+                        {
+                            _activePassCanPlaceRejects = 0;
+                            return true;
+                        }
+
+                        int rejects = ++_activePassCanPlaceRejects;
+
+                        // Tier 1: After 40 consecutive rejects in a pass, drop extra structure padding to 0
+                        // so structures with limited retry budgets (e.g. Auroracle Arena) fit tight cavities.
+                        if (padding > 0 && rejects >= CanPlaceSoftRelaxRejects)
+                        {
+                            if (orig(self, area, 0))
+                            {
+                                _activePassCanPlaceSoftRelaxCount++;
+                                _activePassCanPlaceRejects = 0;
+                                return true;
+                            }
+                        }
+
+                        // Tier 2: Break infinite while(!CanPlace) placement loops cleanly while still
+                        // protecting world edges and the spawn area.
+                        if (rejects >= CanPlaceHardRelaxRejects ||
+                            (rejects >= CanPlaceTimedRelaxRejects && _activePassStopwatch.ElapsedMilliseconds >= CanPlaceTimedRelaxMs))
+                        {
+                            int w = Main.maxTilesX;
+                            int h = Main.maxTilesY;
+                            bool inBounds = area.X >= 45 && area.Y >= 45 &&
+                                area.Right <= w - 45 && area.Bottom <= h - 45;
+                            Rectangle spawnSafe = new Rectangle(Main.spawnTileX - 25, Main.spawnTileY - 25, 50, 50);
+                            if (inBounds && !area.Intersects(spawnSafe))
+                            {
+                                _activePassCanPlaceHardRelaxCount++;
+                                _activePassCanPlaceRejects = 0;
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    };
+
+                MonoModHooks.Add(canPlace, hook);
+                _canPlaceHookInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Could not hook StructureMap.CanPlace: {ex.Message}");
+            }
+        }
+
+        private void TryInstallRngWatchdogHooks()
+        {
+            if (_rngWatchdogHookInstalled)
+                return;
+
+            try
+            {
+                MethodInfo next2 = typeof(UnifiedRandom).GetMethod(
+                    "Next",
+                    BindingFlags.Public | BindingFlags.Instance,
+                    null,
+                    new[] { typeof(int), typeof(int) },
+                    null);
+                if (next2 != null)
+                {
+                    Func<Func<UnifiedRandom, int, int, int>, UnifiedRandom, int, int, int> hook2 =
+                        (orig, self, minValue, maxValue) =>
+                        {
+                            Stopwatch sw = _activePassStopwatch;
+                            if (sw != null && (++_activePassRngCalls & 0xFFFF) == 0 && sw.ElapsedMilliseconds >= MaxPassDurationMs)
+                            {
+                                throw new TimeoutException(
+                                    $"Pass '{_activePassName}' exceeded {MaxPassDurationMs / 1000}s watchdog limit (infinite placement loop broken).");
+                            }
+                            return orig(self, minValue, maxValue);
+                        };
+                    MonoModHooks.Add(next2, hook2);
+                }
+
+                MethodInfo next1 = typeof(UnifiedRandom).GetMethod(
+                    "Next",
+                    BindingFlags.Public | BindingFlags.Instance,
+                    null,
+                    new[] { typeof(int) },
+                    null);
+                if (next1 != null)
+                {
+                    Func<Func<UnifiedRandom, int, int>, UnifiedRandom, int, int> hook1 =
+                        (orig, self, maxValue) =>
+                        {
+                            Stopwatch sw = _activePassStopwatch;
+                            if (sw != null && (++_activePassRngCalls & 0xFFFF) == 0 && sw.ElapsedMilliseconds >= MaxPassDurationMs)
+                            {
+                                throw new TimeoutException(
+                                    $"Pass '{_activePassName}' exceeded {MaxPassDurationMs / 1000}s watchdog limit (infinite placement loop broken).");
+                            }
+                            return orig(self, maxValue);
+                        };
+                    MonoModHooks.Add(next1, hook1);
+                }
+
+                _rngWatchdogHookInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Could not install per-pass RNG watchdog: {ex.Message}");
             }
         }
 
@@ -1585,9 +1776,9 @@ namespace PocketHosterAwgBridge
                 snowMaxY = Math.Min(h - 220, (int)Main.rockLayer + 200);
             }
 
-            int[] snowMinRow = new int[h];
-            int[] snowMaxRow = new int[h];
-            for (int y = 0; y < h; y++)
+            int[] snowMinRow = new int[h + 1];
+            int[] snowMaxRow = new int[h + 1];
+            for (int y = 0; y <= h; y++)
             {
                 snowMinRow[y] = w;
                 snowMaxRow[y] = 0;
@@ -1608,7 +1799,7 @@ namespace PocketHosterAwgBridge
             }
             int lastSnowLeft = snowMinX;
             int lastSnowRight = snowMaxX;
-            for (int y = 0; y < h; y++)
+            for (int y = 0; y <= h; y++)
             {
                 if (snowMinRow[y] < snowMaxRow[y])
                 {
@@ -1665,6 +1856,15 @@ namespace PocketHosterAwgBridge
                 SetGenVar("tRight", templeMaxX);
                 SetGenVar("tTop", templeMinY);
                 SetGenVar("tBottom", templeMaxY);
+            }
+            else
+            {
+                int jMid = (jungleMinX + jungleMaxX) / 2;
+                int tY = Math.Clamp((int)Main.rockLayer + 120, 120, Math.Max(200, underworldTopY - 120));
+                SetGenVar("tLeft", Math.Clamp(jMid - 60, 80, w - 160));
+                SetGenVar("tRight", Math.Clamp(jMid + 60, 160, w - 80));
+                SetGenVar("tTop", tY);
+                SetGenVar("tBottom", Math.Min(underworldTopY - 40, tY + 90));
             }
 
             // Shimmer position (clamped safely so Final Cleanup's ShimmerCleanUp never throws)
