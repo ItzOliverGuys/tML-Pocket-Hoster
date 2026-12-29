@@ -40,9 +40,9 @@ class AwgWorldgenExtensionsTest {
         assertTrue("ores=all6" in env)
 
         val json = hm.toSidecarJson()
-        assertTrue(""pattern": "pockets"" in json)
-        assertTrue(""widthScale": 0.75" in json)
-        assertTrue(""protectSpawn": true" in json)
-        assertTrue(""ores": "all6"" in json)
+        assertTrue("\"pattern\": \"pockets\"" in json)
+        assertTrue("\"widthScale\": 0.75" in json)
+        assertTrue("\"protectSpawn\": true" in json)
+        assertTrue("\"ores\": \"all6\"" in json)
     }
 }
