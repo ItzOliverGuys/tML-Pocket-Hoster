@@ -88,6 +88,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.desktop.DesktopAppPlatform
 import com.tml.pockethoster.desktop.DesktopPaths
+import com.tml.pockethoster.domain.AwgHardmodeOres
+import com.tml.pockethoster.domain.AwgHardmodePattern
+import com.tml.pockethoster.domain.AwgHellShapingConfig
 import com.tml.pockethoster.domain.PublicIpConfig
 import com.tml.pockethoster.domain.ServerConfig
 import com.tml.pockethoster.domain.ServerSoftware
@@ -155,6 +158,9 @@ fun DesktopAwgTab(
     var customHeightText by remember(selectedServerId) { mutableStateOf(config.customHeight.toString()) }
     var activePreset by remember(selectedServerId) { mutableStateOf<AwgPreset?>(AwgPreset.BALANCED) }
     var autoBackup by remember { mutableStateOf(true) }
+    var showBiomeSizes by remember { mutableStateOf(false) }
+    var showHellShaping by remember { mutableStateOf(false) }
+    var showHardmodeGen by remember { mutableStateOf(false) }
     var showAdvancedMultipliers by remember { mutableStateOf(false) }
     var showIniPreview by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -197,7 +203,7 @@ fun DesktopAwgTab(
 
     // Install & generation state
     var installRevision by remember { mutableIntStateOf(0) }
-    val effectiveTrack = if (isTmlServer && injectModWorldGen) AwgReleaseTrack.V1_6_1 else selectedTrack
+    val effectiveTrack = if (isTmlServer && (injectModWorldGen || config.needsBridgePass)) AwgReleaseTrack.V1_6_1 else selectedTrack
     val trackInstalled = remember(effectiveTrack, installRevision) { awgService.isInstalled(effectiveTrack) }
     var isInstalling by remember { mutableStateOf(false) }
     var isGenerating by remember { mutableStateOf(false) }
@@ -275,7 +281,9 @@ fun DesktopAwgTab(
         } else {
             config
         }
-        val runInjection = srv.software == ServerSoftware.TMODLOADER && injectModWorldGen && selectedModIds.isNotEmpty()
+        val wantModInjection = srv.software == ServerSoftware.TMODLOADER && injectModWorldGen && selectedModIds.isNotEmpty()
+        val wantBridgeShaping = srv.software == ServerSoftware.TMODLOADER && bridgeBundled && tmlInstalled && runCfg.needsBridgePass
+        val runInjection = wantModInjection || wantBridgeShaping
         isGenerating = true
         errorText = null
         statusText = if (runInjection) {
@@ -292,7 +300,7 @@ fun DesktopAwgTab(
                     modInjector.generateAndInjectModWorld(
                         server = srv,
                         config = runCfg,
-                        selectedModIds = selectedModIds,
+                        selectedModIds = if (wantModInjection) selectedModIds else emptySet(),
                         catalog = modCatalog,
                         skipPassesCsv = skipPassesText,
                         autoBackupExisting = autoBackup,
@@ -306,8 +314,11 @@ fun DesktopAwgTab(
                         },
                     )
                 } else {
-                    if (srv.software == ServerSoftware.TMODLOADER && modCatalog.isNotEmpty()) {
-                        modInjector.applySelectedModsToServer(srv, selectedModIds, modCatalog)
+                    if (srv.software == ServerSoftware.TMODLOADER) {
+                        if (modCatalog.isNotEmpty()) {
+                            modInjector.applySelectedModsToServer(srv, selectedModIds, modCatalog)
+                        }
+                        modInjector.syncHardmodeCompanion(srv, selectedModIds, runCfg)
                     }
                     awgService.generateAndImportWorld(
                         server = srv,
@@ -836,6 +847,249 @@ fun DesktopAwgTab(
                                 }
                             }
                         }
+
+                        // Collapsible Biome & Structure Sizes card
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { showBiomeSizes = !showBiomeSizes },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stringResource(Res.string.awg_biome_sizes_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(Res.string.awg_biome_sizes_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Icon(if (showBiomeSizes) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                                    }
+                                    if (showBiomeSizes) {
+                                        AwgSliderRow(stringResource(Res.string.awg_size_snow), config.snowSize, 0.3f..2.6f, "${String.format(Locale.US, "%.2f", config.snowSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(snowSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_desert), config.desertSize, 0.3f..2.6f, "${String.format(Locale.US, "%.2f", config.desertSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(desertSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_jungle), config.jungleSize, 0.3f..2.6f, "${String.format(Locale.US, "%.2f", config.jungleSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(jungleSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_evil), config.evilSize, 0.3f..2.6f, "${String.format(Locale.US, "%.2f", config.evilSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(evilSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_ocean), config.oceanSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.oceanSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(oceanSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_ocean_caves), config.oceanCaveSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.oceanCaveSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(oceanCaveSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_dungeon), config.dungeonSize, 0.4f..2.5f, "${String.format(Locale.US, "%.2f", config.dungeonSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(dungeonSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_temple), config.templeSize, 0.4f..2.5f, "${String.format(Locale.US, "%.2f", config.templeSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(templeSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_aether), config.aetherSize, 0.4f..2.5f, "${String.format(Locale.US, "%.2f", config.aetherSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(aetherSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        if (config.biomes == AwgBiomeLayout.PATCHES) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                            AwgSliderRow(stringResource(Res.string.awg_size_patches), config.patchesSize, 0.3f..3.0f, "${String.format(Locale.US, "%.2f", config.patchesSize)}x", !isGenerating) {
+                                                activePreset = null; config = config.copy(patchesSize = (it * 10f).toInt() / 10f)
+                                            }
+                                            AwgSliderRow(stringResource(Res.string.awg_patches_humidity), config.patchesHumidity, -0.6f..0.6f, String.format(Locale.US, "%+.2f", config.patchesHumidity), !isGenerating) {
+                                                activePreset = null; config = config.copy(patchesHumidity = (it * 20f).toInt() / 20f)
+                                            }
+                                            AwgSliderRow(stringResource(Res.string.awg_patches_temp), config.patchesTemperature, -0.6f..0.6f, String.format(Locale.US, "%+.2f", config.patchesTemperature), !isGenerating) {
+                                                activePreset = null; config = config.copy(patchesTemperature = (it * 20f).toInt() / 20f)
+                                            }
+                                        }
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                        Text(stringResource(Res.string.awg_mini_biomes_header), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                        AwgSliderRow(stringResource(Res.string.awg_size_marble), config.marbleSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.marbleSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(marbleSize = (it * 20f).toInt() / 20f, marbleFreq = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_granite), config.graniteSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.graniteSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(graniteSize = (it * 20f).toInt() / 20f, graniteFreq = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_mushroom), config.glowingMushroomSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.glowingMushroomSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(glowingMushroomSize = (it * 20f).toInt() / 20f, glowingMushroomFreq = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_hives), config.hiveSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.hiveSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(hiveSize = (it * 20f).toInt() / 20f, hiveFreq = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_spiders), config.spiderNestSize, 0.3f..3.0f, "${String.format(Locale.US, "%.2f", config.spiderNestSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(spiderNestSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_size_moss), config.glowingMossSize, 0.3f..2.5f, "${String.format(Locale.US, "%.2f", config.glowingMossSize)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(glowingMossSize = (it * 20f).toInt() / 20f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_living_trees), config.livingTrees, 0f..3.0f, "${String.format(Locale.US, "%.2f", config.livingTrees)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(livingTrees = (it * 10f).toInt() / 10f)
+                                        }
+                                        AwgSliderRow(stringResource(Res.string.awg_gems), config.gems, 0.25f..3.0f, "${String.format(Locale.US, "%.2f", config.gems)}x", !isGenerating) {
+                                            activePreset = null; config = config.copy(gems = (it * 4f).toInt() / 4f)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Collapsible Underworld / Hell Shaping card
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (config.hell.isCustom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { showHellShaping = !showHellShaping },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stringResource(Res.string.awg_hell_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(Res.string.awg_hell_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Icon(if (showHellShaping) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                                    }
+                                    if (showHellShaping) {
+                                        if (!isTmlServer) {
+                                            AwgNoticeBanner(isWarning = false, text = stringResource(Res.string.awg_hell_tml_only_note))
+                                        }
+                                        val startY = config.hell.effectiveStartY(config.effectiveHeight)
+                                        AwgSliderRow(
+                                            label = stringResource(Res.string.awg_hell_height),
+                                            value = config.hell.height.toFloat(),
+                                            range = AwgHellShapingConfig.MIN_HEIGHT.toFloat()..AwgHellShapingConfig.MAX_HEIGHT.toFloat(),
+                                            display = stringResource(Res.string.awg_hell_height_value, config.hell.height, startY),
+                                            enabled = !isGenerating && isTmlServer,
+                                        ) {
+                                            activePreset = null
+                                            val snapped = ((it / 10f).toInt() * 10).coerceIn(AwgHellShapingConfig.MIN_HEIGHT, AwgHellShapingConfig.MAX_HEIGHT)
+                                            config = config.copy(hell = config.hell.copy(height = snapped))
+                                        }
+                                        val lavaDisplay = if (config.hell.lavaLevel <= 0.04f) {
+                                            stringResource(Res.string.awg_hell_lava_dry)
+                                        } else {
+                                            "${String.format(Locale.US, "%.2f", config.hell.lavaLevel)}x"
+                                        }
+                                        AwgSliderRow(
+                                            label = stringResource(Res.string.awg_hell_lava),
+                                            value = config.hell.lavaLevel,
+                                            range = 0f..1.5f,
+                                            display = lavaDisplay,
+                                            enabled = !isGenerating && isTmlServer,
+                                        ) {
+                                            activePreset = null
+                                            config = config.copy(hell = config.hell.copy(lavaLevel = (it * 20f).toInt() / 20f))
+                                        }
+                                        AwgToggleRow(
+                                            title = stringResource(Res.string.awg_hell_bridge),
+                                            subtitle = stringResource(Res.string.awg_hell_bridge_sub),
+                                            checked = config.hell.hellbridge,
+                                            enabled = !isGenerating && isTmlServer,
+                                        ) {
+                                            activePreset = null
+                                            config = config.copy(hell = config.hell.copy(hellbridge = it))
+                                        }
+                                        if (config.hell.height != AwgHellShapingConfig.VANILLA_HEIGHT) {
+                                            AwgNoticeBanner(
+                                                isWarning = false,
+                                                text = stringResource(
+                                                    Res.string.awg_hell_vanilla_zone_note,
+                                                    startY,
+                                                    (config.effectiveHeight - AwgHellShapingConfig.VANILLA_HEIGHT).coerceAtLeast(100),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Collapsible Hardmode Biome Generation card
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (config.hardmodeConfig.isCustom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { showHardmodeGen = !showHardmodeGen },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stringResource(Res.string.awg_hardmode_gen_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(Res.string.awg_hardmode_gen_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Icon(if (showHardmodeGen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                                    }
+                                    if (showHardmodeGen) {
+                                        if (!isTmlServer) {
+                                            AwgNoticeBanner(isWarning = false, text = stringResource(Res.string.awg_hell_tml_only_note))
+                                        }
+                                        val hm = config.hardmodeConfig
+                                        Text(stringResource(Res.string.awg_hm_pattern_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            AwgHardmodePattern.entries.forEach { pat ->
+                                                FilterChip(
+                                                    selected = hm.pattern == pat,
+                                                    onClick = { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(pattern = pat)) },
+                                                    enabled = !isGenerating && isTmlServer,
+                                                    label = { FitText(stringResource(pat.labelRes())) },
+                                                )
+                                            }
+                                        }
+                                        if (hm.pattern != AwgHardmodePattern.DISABLED) {
+                                            AwgSliderRow(
+                                                label = stringResource(Res.string.awg_hm_width),
+                                                value = hm.widthScale,
+                                                range = 0.3f..2.0f,
+                                                display = "${String.format(Locale.US, "%.2f", hm.widthScale)}x",
+                                                enabled = !isGenerating && isTmlServer,
+                                            ) {
+                                                activePreset = null
+                                                config = config.copy(hardmodeConfig = hm.copy(widthScale = (it * 20f).toInt() / 20f))
+                                            }
+                                            Text(stringResource(Res.string.awg_hm_protections_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_spawn), hm.protectSpawn, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectSpawn = it)) }
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_jungle), hm.protectJungle, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectJungle = it)) }
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_snow), hm.protectSnow, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectSnow = it)) }
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_desert), hm.protectDesert, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectDesert = it)) }
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_dungeon), hm.protectDungeonTemple, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectDungeonTemple = it)) }
+                                                AwgBoolChip(stringResource(Res.string.awg_hm_protect_modded), hm.protectModded, !isGenerating && isTmlServer) { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(protectModded = it)) }
+                                            }
+                                        }
+                                        Text(stringResource(Res.string.awg_hm_ores_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            AwgHardmodeOres.entries.forEach { oreMode ->
+                                                FilterChip(
+                                                    selected = hm.ores == oreMode,
+                                                    onClick = { activePreset = null; config = config.copy(hardmodeConfig = hm.copy(ores = oreMode)) },
+                                                    enabled = !isGenerating && isTmlServer,
+                                                    label = { FitText(stringResource(oreMode.labelRes())) },
+                                                )
+                                            }
+                                        }
+                                        AwgNoticeBanner(isWarning = false, text = stringResource(Res.string.awg_hm_server_only_note))
+                                    }
+                                }
+                            }
+                        }
                     }
                     AwgWizardStep.MODS -> {
                         if (selectedServer != null) {
@@ -1117,6 +1371,15 @@ fun DesktopAwgTab(
                                     AwgReviewRow(stringResource(Res.string.awg_spawn_location), stringResource(config.spawn.label))
                                     AwgReviewRow(stringResource(Res.string.awg_starter_equipment), stringResource(config.equipment.label))
                                     AwgReviewRow(stringResource(Res.string.awg_world_modifiers), modifierLabels.joinToString(", ").ifEmpty { stringResource(Res.string.awg_review_none) })
+                                    if (config.hell.isCustom) {
+                                        val hellDesc = "${config.hell.height}t (Y=${config.hell.effectiveStartY(config.effectiveHeight)}) · Lava ${String.format(Locale.US, "%.1f", config.hell.lavaLevel)}x" +
+                                            if (config.hell.hellbridge) " · Hellbridge" else ""
+                                        AwgReviewRow(stringResource(Res.string.awg_review_hell), hellDesc)
+                                    }
+                                    if (config.hardmodeConfig.isCustom) {
+                                        val hmDesc = "${stringResource(config.hardmodeConfig.pattern.labelRes())} · ${String.format(Locale.US, "%.2f", config.hardmodeConfig.widthScale)}x · ${stringResource(config.hardmodeConfig.ores.labelRes())}"
+                                        AwgReviewRow(stringResource(Res.string.awg_review_hardmode_gen), hmDesc)
+                                    }
                                 }
                                 if (AwgWizardStep.MODS in steps) {
                                     AwgReviewSection(stringResource(Res.string.awg_review_mods), enabled = !isGenerating, onEdit = { currentStep = AwgWizardStep.MODS }) {

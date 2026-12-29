@@ -116,7 +116,7 @@ class AndroidAwgModInjector(
                 ?.forEach { file ->
                     val meta = runCatching { TmodReader.readCached(file) }.getOrNull()
                     val name = meta?.name?.ifBlank { file.nameWithoutExtension } ?: file.nameWithoutExtension
-                    if (name.equals(BRIDGE_MOD_NAME, ignoreCase = true)) return@forEach
+                    if (name.equals(BRIDGE_MOD_NAME, ignoreCase = true) || name.equals(HARDMODE_MOD_NAME, ignoreCase = true)) return@forEach
                     val key = name.lowercase(Locale.ROOT)
                     if (key !in byKey) {
                         byKey[key] = AndroidAwgModCatalogItem(
@@ -143,7 +143,7 @@ class AndroidAwgModInjector(
             libraryDir = ServerRuntimePaths.sharedModsLibraryDir(appContext.filesDir),
         )
         repo.readEnabledIds()
-            .filterNot { it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filterNot { it.equals(BRIDGE_MOD_NAME, ignoreCase = true) || it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .toSet()
     }.getOrDefault(emptySet())
 
@@ -160,7 +160,7 @@ class AndroidAwgModInjector(
         val byKey = catalog.associateBy { it.modName.lowercase(Locale.ROOT) }
         val cleanIds = selectedModIds
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) && !it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         for (id in cleanIds) {
@@ -275,7 +275,7 @@ class AndroidAwgModInjector(
         val bridgeFile = File(srvModsDir, "$BRIDGE_MOD_NAME.tmod")
         val cleanSelected = selectedModIds
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) && !it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         return try {
@@ -337,6 +337,12 @@ class AndroidAwgModInjector(
             val cleanSkips = skipPassesCsv.trim()
             if (cleanSkips.isNotEmpty()) {
                 extraGuestEnv[ENV_SKIP_PASSES] = cleanSkips
+            }
+            if (config.hell.isCustom) {
+                extraGuestEnv[ENV_HELL_CONFIG] = config.hell.toBridgeEnv()
+            }
+            if (config.hardmode && config.hardmodeConfig.isCustom) {
+                extraGuestEnv[ENV_HARDMODE_CONFIG] = config.hardmodeConfig.toBridgeEnv(instant = true)
             }
 
             val invocation = TmlLinuxLaunch.build(
@@ -555,10 +561,66 @@ class AndroidAwgModInjector(
             AndroidAwgResult.Failed(t.message ?: AppStrings.get(R.string.awg_injection_failed))
         } finally {
             persistAwgLog()
-            // CRITICAL: Always strip the temporary bridge mod and restore enabled.json to ONLY user-selected mods.
+            // CRITICAL: Always strip the temporary bridge mod, sync the optional server-only Hardmode companion
+            // when custom Hardmode rules are enabled, and restore enabled.json cleanly.
             runCatching { if (bridgeFile.exists()) bridgeFile.delete() }
-            runCatching { writeEnabledJson(enabledFile, cleanSelected) }
+            val finalEnabled = runCatching {
+                syncHardmodeCompanion(server, cleanSelected, config)
+            }.getOrDefault(cleanSelected)
+            runCatching { writeEnabledJson(enabledFile, finalEnabled) }
             runCatching { staged.stageDir.deleteRecursively() }
+        }
+    }
+
+    fun isHardmodeCompanionBundled(): Boolean = runCatching {
+        appContext.assets.open(HARDMODE_ASSET_PATH).use { true }
+    }.getOrDefault(false)
+
+    /**
+     * Writes or removes `<WorldName>.hardmode.json` and stages/removes the server-only
+     * `PocketHosterHardmode.tmod` companion (`side = Server`, zero client download required).
+     * Returns the final list of mod IDs to persist in `enabled.json`.
+     */
+    fun syncHardmodeCompanion(
+        server: ServerConfig,
+        userModIds: Collection<String>,
+        config: AndroidAwgConfig,
+    ): List<String> {
+        val cleanUser = userModIds
+            .map { it.trim() }
+            .filter {
+                it.isNotEmpty() &&
+                    !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) &&
+                    !it.equals(HARDMODE_MOD_NAME, ignoreCase = true)
+            }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+
+        val worldsDir = ServerRuntimePaths.worldsDir(appContext.filesDir, server.id).apply { mkdirs() }
+        val baseName = TerrariaServerConfigGenerator.worldFileName(server)
+        val sidecarFile = File(worldsDir, "$baseName.hardmode.json")
+        val srvModsDir = ServerRuntimePaths.modsDir(appContext.filesDir, server.id).apply { mkdirs() }
+        val companionFile = File(srvModsDir, "$HARDMODE_MOD_NAME.tmod")
+
+        if (config.hardmodeConfig.isCustom) {
+            sidecarFile.writeText(config.hardmodeConfig.toSidecarJson(), Charsets.UTF_8)
+            if (isHardmodeCompanionBundled()) {
+                extractBundledAsset(HARDMODE_ASSET_PATH, companionFile)
+                val finalIds = cleanUser + HARDMODE_MOD_NAME
+                writeEnabledJson(File(srvModsDir, "enabled.json"), finalIds)
+                return finalIds
+            }
+        } else {
+            if (sidecarFile.exists()) sidecarFile.delete()
+            if (companionFile.exists()) companionFile.delete()
+        }
+        writeEnabledJson(File(srvModsDir, "enabled.json"), cleanUser)
+        return cleanUser
+    }
+
+    private fun extractBundledAsset(assetPath: String, destFile: File) {
+        destFile.parentFile?.mkdirs()
+        appContext.assets.open(assetPath).use { input ->
+            destFile.outputStream().use { out -> input.copyTo(out) }
         }
     }
 
@@ -576,12 +638,16 @@ class AndroidAwgModInjector(
     companion object {
         const val BRIDGE_MOD_NAME = "PocketHosterAwgBridge"
         const val BRIDGE_ASSET_PATH = "awg/PocketHosterAwgBridge.tmod"
+        const val HARDMODE_MOD_NAME = "PocketHosterHardmode"
+        const val HARDMODE_ASSET_PATH = "awg/PocketHosterHardmode.tmod"
         const val AWG_STAGE_GUEST_DIR = "/srv/awg-stage"
         const val INJECT_CONFIG_NAME = "awg-inject-serverconfig.txt"
         const val MODDED_PREVIEW_NAME = "modded-preview.png"
         const val ENV_AWG_WLD = "POCKET_HOSTER_AWG_WLD"
         const val ENV_SKIP_PASSES = "POCKET_HOSTER_AWG_SKIP_PASSES"
         const val ENV_MAP_OUT = "POCKET_HOSTER_AWG_MAP_OUT"
+        const val ENV_HELL_CONFIG = "POCKET_HOSTER_AWG_HELL_CONFIG"
+        const val ENV_HARDMODE_CONFIG = "POCKET_HOSTER_AWG_HARDMODE_CONFIG"
         private const val SHIM_DIR = "linux/tools/hide_android"
         private const val MIB = 1024L * 1024L
 

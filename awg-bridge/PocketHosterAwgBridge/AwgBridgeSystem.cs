@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -61,6 +62,8 @@ namespace PocketHosterAwgBridge
         private const string EnvAwgWldPath = "POCKET_HOSTER_AWG_WLD";
         private const string EnvSkipPasses = "POCKET_HOSTER_AWG_SKIP_PASSES";
         private const string EnvMapOutPath = "POCKET_HOSTER_AWG_MAP_OUT";
+        private const string EnvHellConfig = "POCKET_HOSTER_AWG_HELL_CONFIG";
+        private const string EnvHardmodeConfig = "POCKET_HOSTER_AWG_HARDMODE_CONFIG";
         private const string BridgePassName = "PocketHoster: Load Terra AWG Base World";
         private const string FinalizePassName = "PocketHoster: Finalize Modded World";
 
@@ -917,7 +920,8 @@ namespace PocketHosterAwgBridge
 
             var finalizePass = new PassLegacy(FinalizePassName, (progress, _) =>
             {
-                progress.Message = "Settling modded liquids & finalizing world integrity...";
+                progress.Message = "Applying custom Hardmode & finalizing world integrity...";
+                ApplyInstantHardmodeIfConfigured();
                 SettleAllLiquidsCleanly();
                 ReframeSolidTilesSafely();
                 SanitizeChestsAndSigns();
@@ -987,6 +991,7 @@ namespace PocketHosterAwgBridge
                 }
             }
 
+            ApplyCustomUnderworldShaping();
             PopulateGenVarsFromLoadedTiles();
         }
 
@@ -1430,6 +1435,579 @@ namespace PocketHosterAwgBridge
             spanMinX = 0;
             spanMaxX = 0;
             return false;
+        }
+
+        private static Dictionary<string, string> ParseKeyValueEnv(string envName)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string raw = Environment.GetEnvironmentVariable(envName);
+            if (string.IsNullOrWhiteSpace(raw))
+                return map;
+
+            foreach (string part in raw.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int eq = part.IndexOf('=');
+                if (eq <= 0 || eq >= part.Length - 1)
+                    continue;
+                string k = part.Substring(0, eq).Trim();
+                string v = part.Substring(eq + 1).Trim();
+                if (k.Length > 0 && v.Length > 0)
+                    map[k] = v;
+            }
+            return map;
+        }
+
+        private static bool GetKvBool(Dictionary<string, string> map, string key, bool fallback)
+        {
+            if (map.TryGetValue(key, out string raw))
+                return raw.Equals("true", StringComparison.OrdinalIgnoreCase) || raw == "1";
+            return fallback;
+        }
+
+        private static float GetKvFloat(Dictionary<string, string> map, string key, float fallback)
+        {
+            if (map.TryGetValue(key, out string raw) &&
+                float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
+                return v;
+            return fallback;
+        }
+
+        private static int GetKvInt(Dictionary<string, string> map, string key, int fallback)
+        {
+            if (map.TryGetValue(key, out string raw) &&
+                int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v))
+                return v;
+            return fallback;
+        }
+
+        private static int TryResolveTileId(params string[] names)
+        {
+            foreach (string name in names)
+            {
+                if (TileID.Search.TryGetId(name, out int id))
+                    return id;
+            }
+            return -1;
+        }
+
+        private static int TryResolveWallId(params string[] names)
+        {
+            foreach (string name in names)
+            {
+                if (WallID.Search.TryGetId(name, out int id))
+                    return id;
+            }
+            return -1;
+        }
+
+        private static bool IsProtectedLandmarkTile(Tile tile)
+        {
+            if (!tile.HasTile)
+                return false;
+            ushort tt = tile.TileType;
+            return tt == TileID.BlueDungeonBrick || tt == TileID.GreenDungeonBrick || tt == TileID.PinkDungeonBrick ||
+                   tt == TileID.CrackedBlueDungeonBrick || tt == TileID.CrackedGreenDungeonBrick || tt == TileID.CrackedPinkDungeonBrick ||
+                   tt == TileID.LihzahrdBrick || tt == TileID.Containers || tt == TileID.Containers2 ||
+                   tt == TileID.DemonAltar || tt == TileID.ShadowOrbs;
+        }
+
+        private void ApplyCustomUnderworldShaping()
+        {
+            var cfg = ParseKeyValueEnv(EnvHellConfig);
+            if (cfg.Count == 0)
+                return;
+
+            try
+            {
+                int w = Main.maxTilesX;
+                int h = Main.maxTilesY;
+                if (w < 200 || h < 500)
+                    return;
+
+                int vanillaHeight = 200;
+                int hellHeight = Math.Clamp(GetKvInt(cfg, "height", vanillaHeight), 120, Math.Min(420, h / 3));
+                float lavaLevel = Math.Clamp(GetKvFloat(cfg, "lava", 1.0f), 0.0f, 1.5f);
+                bool buildBridge = GetKvBool(cfg, "bridge", false);
+
+                if (hellHeight == vanillaHeight && Math.Abs(lavaLevel - 1.0f) < 0.03f && !buildBridge)
+                    return;
+
+                int vanillaStartY = h - vanillaHeight;
+                int targetStartY = h - hellHeight;
+                int cavernRockWall = TryResolveWallId("RocksUnsafe1", "Stone");
+                UnifiedRandom rng = WorldGen.genRand ?? new UnifiedRandom(1337);
+
+                if (hellHeight > vanillaHeight)
+                {
+                    int openBandBottom = Math.Min(h - 140, vanillaStartY + 14);
+                    for (int x = 42; x < w - 42; x++)
+                    {
+                        int wave = (int)(Math.Sin(x * 0.025) * 9.0 + Math.Cos(x * 0.07) * 4.0);
+                        int localTop = Math.Max((int)Main.rockLayer + 60, targetStartY + wave);
+                        int localOpenTop = localTop + 26;
+                        for (int y = localTop; y <= vanillaStartY + 12 && y < h - 50; y++)
+                        {
+                            Tile tile = Main.tile[x, y];
+                            if (tile.LiquidType == LiquidID.Shimmer && tile.LiquidAmount > 0)
+                                continue;
+                            if (IsProtectedLandmarkTile(tile))
+                                continue;
+
+                            if (y >= localOpenTop && y <= openBandBottom && x > 120 && x < w - 120)
+                            {
+                                if (tile.HasTile && tile.TileType != TileID.ObsidianBrick && tile.TileType != TileID.HellstoneBrick)
+                                    tile.HasTile = false;
+                                tile.WallType = 0;
+                            }
+                            else if (tile.HasTile)
+                            {
+                                ushort tt = tile.TileType;
+                                if (tt == TileID.Stone || tt == TileID.Dirt || tt == TileID.Mud ||
+                                    tt == TileID.Silt || tt == TileID.ClayBlock || tt == TileID.Sandstone ||
+                                    tt == TileID.HardenedSand || tt == TileID.SnowBlock || tt == TileID.IceBlock)
+                                {
+                                    tile.TileType = rng.Next(24) == 0 ? TileID.Hellstone : TileID.Ash;
+                                }
+                            }
+                            else if (y < localOpenTop && rng.Next(100) < 75)
+                            {
+                                tile.HasTile = true;
+                                tile.TileType = rng.Next(30) == 0 ? TileID.Hellstone : TileID.Ash;
+                            }
+                        }
+                    }
+                }
+                else if (hellHeight < vanillaHeight)
+                {
+                    for (int x = 42; x < w - 42; x++)
+                    {
+                        int wave = (int)(Math.Sin(x * 0.03) * 6.0);
+                        int localTop = Math.Min(h - 110, targetStartY + wave);
+                        for (int y = Math.Max((int)Main.rockLayer + 40, vanillaStartY - 8); y < localTop; y++)
+                        {
+                            Tile tile = Main.tile[x, y];
+                            if (IsProtectedLandmarkTile(tile))
+                                continue;
+                            if (tile.LiquidType == LiquidID.Lava)
+                                tile.LiquidAmount = 0;
+                            if (tile.HasTile && (tile.TileType == TileID.Ash || tile.TileType == TileID.Hellstone))
+                            {
+                                tile.TileType = TileID.Stone;
+                            }
+                            else if (!tile.HasTile && y < localTop - 10)
+                            {
+                                tile.HasTile = true;
+                                tile.TileType = TileID.Stone;
+                                if (tile.WallType == 0 && cavernRockWall > 0)
+                                    tile.WallType = (ushort)cavernRockWall;
+                            }
+                        }
+                    }
+                }
+
+                int effStartY = Math.Min(vanillaStartY, targetStartY);
+                if (lavaLevel <= 0.04f)
+                {
+                    for (int x = 40; x < w - 40; x++)
+                    {
+                        for (int y = effStartY; y < h - 40; y++)
+                        {
+                            Tile tile = Main.tile[x, y];
+                            if (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava)
+                                tile.LiquidAmount = 0;
+                        }
+                    }
+                }
+                else if (lavaLevel < 0.96f)
+                {
+                    int bottomBand = Math.Max(40, (h - 42) - (targetStartY + 40));
+                    int lavaHorizonY = (h - 42) - (int)(bottomBand * 0.45f * lavaLevel);
+                    for (int x = 40; x < w - 40; x++)
+                    {
+                        for (int y = effStartY; y < lavaHorizonY && y < h - 40; y++)
+                        {
+                            Tile tile = Main.tile[x, y];
+                            if (tile.LiquidAmount > 0 && tile.LiquidType == LiquidID.Lava)
+                                tile.LiquidAmount = 0;
+                        }
+                    }
+                }
+                else if (lavaLevel > 1.04f)
+                {
+                    int bottomBand = Math.Max(50, (h - 42) - (targetStartY + 35));
+                    float frac = Math.Clamp(0.45f * lavaLevel, 0.45f, 0.78f);
+                    int lavaHorizonY = Math.Max(targetStartY + 35, (h - 42) - (int)(bottomBand * frac));
+                    for (int x = 42; x < w - 42; x++)
+                    {
+                        for (int y = lavaHorizonY; y < h - 42; y++)
+                        {
+                            Tile tile = Main.tile[x, y];
+                            if (!tile.HasTile && tile.LiquidAmount < 255)
+                            {
+                                tile.LiquidType = LiquidID.Lava;
+                                tile.LiquidAmount = 255;
+                            }
+                        }
+                    }
+                }
+
+                if (buildBridge)
+                {
+                    int bridgeY = Math.Clamp(h - Math.Min(hellHeight - 45, 132), targetStartY + 32, h - 75);
+                    if (lavaLevel > 1.04f)
+                        bridgeY = Math.Max(targetStartY + 26, bridgeY - 14);
+
+                    for (int x = 55; x < w - 55; x++)
+                    {
+                        for (int dy = 1; dy <= 7; dy++)
+                        {
+                            int cy = bridgeY - dy;
+                            if (cy <= 40)
+                                continue;
+                            Tile above = Main.tile[x, cy];
+                            if (!IsProtectedLandmarkTile(above))
+                            {
+                                above.HasTile = false;
+                                if (above.LiquidType == LiquidID.Lava)
+                                    above.LiquidAmount = 0;
+                            }
+                        }
+
+                        Tile floor = Main.tile[x, bridgeY];
+                        if (!IsProtectedLandmarkTile(floor))
+                        {
+                            floor.HasTile = true;
+                            floor.TileType = TileID.ObsidianBrick;
+                            floor.Slope = 0;
+                            floor.IsHalfBlock = false;
+                            floor.LiquidAmount = 0;
+                        }
+                    }
+                }
+
+                LogInfo(
+                    $"[AWG Bridge] Applied custom Underworld shaping: height={hellHeight} (startY={targetStartY}), " +
+                    $"lava={lavaLevel:0.00}x, hellbridge={buildBridge}.");
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Custom Underworld shaping warning: {ex.Message}");
+            }
+        }
+
+        private void ApplyInstantHardmodeIfConfigured()
+        {
+            var cfg = ParseKeyValueEnv(EnvHardmodeConfig);
+            if (cfg.Count == 0 || !GetKvBool(cfg, "instant", false))
+                return;
+
+            try
+            {
+                string pattern = cfg.TryGetValue("pattern", out string p) ? p.Trim().ToLowerInvariant() : "vanilla_v";
+                float widthScale = Math.Clamp(GetKvFloat(cfg, "width", 1.0f), 0.3f, 2.0f);
+                bool protectSpawn = GetKvBool(cfg, "protectSpawn", false);
+                bool protectJungle = GetKvBool(cfg, "protectJungle", false);
+                bool protectSnow = GetKvBool(cfg, "protectSnow", false);
+                bool protectDesert = GetKvBool(cfg, "protectDesert", false);
+                bool protectDungeonTemple = GetKvBool(cfg, "protectDungeonTemple", true);
+                bool protectModded = GetKvBool(cfg, "protectModded", true);
+                string ores = cfg.TryGetValue("ores", out string o) ? o.Trim().ToLowerInvariant() : "vanilla";
+
+                Main.hardMode = true;
+                if (Main.ActiveWorldFileData != null)
+                    Main.ActiveWorldFileData.IsHardMode = true;
+
+                UnifiedRandom rng = WorldGen.genRand ?? new UnifiedRandom(Environment.TickCount);
+                if (WorldGen.SavedOreTiers.Cobalt <= 0)
+                    WorldGen.SavedOreTiers.Cobalt = rng.Next(2) == 0 ? TileID.Cobalt : TileID.Palladium;
+                if (WorldGen.SavedOreTiers.Mythril <= 0)
+                    WorldGen.SavedOreTiers.Mythril = rng.Next(2) == 0 ? TileID.Mythril : TileID.Orichalcum;
+                if (WorldGen.SavedOreTiers.Adamantite <= 0)
+                    WorldGen.SavedOreTiers.Adamantite = rng.Next(2) == 0 ? TileID.Adamantite : TileID.Titanium;
+
+                int tileCorruptJungle = TryResolveTileId("CorruptJungleGrass");
+                int tileCrimsonJungle = TryResolveTileId("CrimsonJungleGrass");
+                int tileDesertFossil = TryResolveTileId("DesertFossil");
+                int wallLihzahrd = TryResolveWallId("LihzahrdBrickUnsafe");
+                int wallStone = TryResolveWallId("Stone");
+                int wallEbonstone = TryResolveWallId("EbonstoneUnsafe");
+                int wallCrimstone = TryResolveWallId("CrimstoneUnsafe");
+                int wallPearlstone = TryResolveWallId("PearlstoneBrickUnsafe", "HallowCavernUnsafe1", "PearlstoneBrick");
+                int wallHardSand = TryResolveWallId("HardenedSand");
+                int wallCorrHardSand = TryResolveWallId("CorruptHardenedSand");
+                int wallCrimHardSand = TryResolveWallId("CrimsonHardenedSand");
+                int wallHallHardSand = TryResolveWallId("HallowHardenedSand");
+                int wallSandstone = TryResolveWallId("Sandstone");
+                int wallCorrSandstone = TryResolveWallId("CorruptSandstone");
+                int wallCrimSandstone = TryResolveWallId("CrimsonSandstone");
+                int wallHallSandstone = TryResolveWallId("HallowSandstone");
+                int wallGrass = TryResolveWallId("GrassUnsafe");
+                int wallCorrGrass = TryResolveWallId("CorruptGrassUnsafe");
+                int wallCrimGrass = TryResolveWallId("CrimsonGrassUnsafe");
+                int wallHallGrass = TryResolveWallId("HallowedGrassUnsafe");
+
+                Func<int, int, bool, bool, bool> convertAt = (x, y, isHallow, isCrimson) =>
+                {
+                    if (protectSpawn && Math.Abs(x - Main.spawnTileX) <= 140)
+                        return false;
+
+                    Tile tile = Main.tile[x, y];
+                    ushort wall = tile.WallType;
+                    bool hasTile = tile.HasTile;
+                    ushort tt = hasTile ? tile.TileType : (ushort)0;
+
+                    if (protectModded && ((hasTile && tt >= TileID.Count) || wall >= WallID.Count))
+                        return false;
+                    if (protectDungeonTemple && (IsProtectedLandmarkTile(tile) ||
+                        wall == WallID.BlueDungeonUnsafe || wall == WallID.GreenDungeonUnsafe || wall == WallID.PinkDungeonUnsafe ||
+                        wall == WallID.BlueDungeonSlabUnsafe || wall == WallID.GreenDungeonSlabUnsafe || wall == WallID.PinkDungeonSlabUnsafe ||
+                        wall == WallID.BlueDungeonTileUnsafe || wall == WallID.GreenDungeonTileUnsafe || wall == WallID.PinkDungeonTileUnsafe ||
+                        (wallLihzahrd > 0 && wall == wallLihzahrd)))
+                        return false;
+                    if (protectJungle && hasTile && (tt == TileID.JungleGrass || tt == TileID.Mud || tt == TileID.Hive || tt == TileID.CrispyHoneyBlock))
+                        return false;
+                    if (protectSnow && hasTile && (tt == TileID.SnowBlock || tt == TileID.IceBlock || tt == TileID.BreakableIce || tt == TileID.Slush))
+                        return false;
+                    if (protectDesert && hasTile && (tt == TileID.Sand || tt == TileID.HardenedSand || tt == TileID.Sandstone || (tileDesertFossil > 0 && tt == tileDesertFossil)))
+                        return false;
+
+                    bool changed = false;
+                    if (hasTile)
+                    {
+                        ushort target = tt;
+                        if (isHallow)
+                        {
+                            target = tt switch
+                            {
+                                TileID.Stone or TileID.Ebonstone or TileID.Crimstone => TileID.Pearlstone,
+                                TileID.Sand or TileID.Ebonsand or TileID.Crimsand => TileID.Pearlsand,
+                                TileID.HardenedSand or TileID.CorruptHardenedSand or TileID.CrimsonHardenedSand => TileID.HallowHardenedSand,
+                                TileID.Sandstone or TileID.CorruptSandstone or TileID.CrimsonSandstone => TileID.HallowSandstone,
+                                TileID.IceBlock or TileID.CorruptIce or TileID.FleshIce => TileID.HallowedIce,
+                                TileID.Grass or TileID.CorruptGrass or TileID.CrimsonGrass => TileID.HallowedGrass,
+                                _ => tt,
+                            };
+                        }
+                        else if (isCrimson)
+                        {
+                            if (tt == TileID.JungleGrass && tileCrimsonJungle > 0)
+                                target = (ushort)tileCrimsonJungle;
+                            else
+                                target = tt switch
+                                {
+                                    TileID.Stone or TileID.Ebonstone or TileID.Pearlstone => TileID.Crimstone,
+                                    TileID.Sand or TileID.Ebonsand or TileID.Pearlsand => TileID.Crimsand,
+                                    TileID.HardenedSand or TileID.CorruptHardenedSand or TileID.HallowHardenedSand => TileID.CrimsonHardenedSand,
+                                    TileID.Sandstone or TileID.CorruptSandstone or TileID.HallowSandstone => TileID.CrimsonSandstone,
+                                    TileID.IceBlock or TileID.CorruptIce or TileID.HallowedIce => TileID.FleshIce,
+                                    TileID.Grass or TileID.CorruptGrass or TileID.HallowedGrass => TileID.CrimsonGrass,
+                                    _ => tt,
+                                };
+                        }
+                        else
+                        {
+                            if (tt == TileID.JungleGrass && tileCorruptJungle > 0)
+                                target = (ushort)tileCorruptJungle;
+                            else
+                                target = tt switch
+                                {
+                                    TileID.Stone or TileID.Crimstone or TileID.Pearlstone => TileID.Ebonstone,
+                                    TileID.Sand or TileID.Crimsand or TileID.Pearlsand => TileID.Ebonsand,
+                                    TileID.HardenedSand or TileID.CrimsonHardenedSand or TileID.HallowHardenedSand => TileID.CorruptHardenedSand,
+                                    TileID.Sandstone or TileID.CrimsonSandstone or TileID.HallowSandstone => TileID.CorruptSandstone,
+                                    TileID.IceBlock or TileID.FleshIce or TileID.HallowedIce => TileID.CorruptIce,
+                                    TileID.Grass or TileID.CrimsonGrass or TileID.HallowedGrass => TileID.CorruptGrass,
+                                    _ => tt,
+                                };
+                        }
+                        if (target != tt)
+                        {
+                            tile.TileType = target;
+                            changed = true;
+                        }
+                    }
+
+                    if (wall > 0 && wall < WallID.Count)
+                    {
+                        int tw = wall;
+                        if (isHallow)
+                        {
+                            if (wallPearlstone > 0 && (wall == wallStone || wall == wallEbonstone || wall == wallCrimstone)) tw = wallPearlstone;
+                            else if (wallHallHardSand > 0 && (wall == wallHardSand || wall == wallCorrHardSand || wall == wallCrimHardSand)) tw = wallHallHardSand;
+                            else if (wallHallSandstone > 0 && (wall == wallSandstone || wall == wallCorrSandstone || wall == wallCrimSandstone)) tw = wallHallSandstone;
+                            else if (wallHallGrass > 0 && (wall == wallGrass || wall == wallCorrGrass || wall == wallCrimGrass)) tw = wallHallGrass;
+                        }
+                        else if (isCrimson)
+                        {
+                            if (wallCrimstone > 0 && (wall == wallStone || wall == wallEbonstone || wall == wallPearlstone)) tw = wallCrimstone;
+                            else if (wallCrimHardSand > 0 && (wall == wallHardSand || wall == wallCorrHardSand || wall == wallHallHardSand)) tw = wallCrimHardSand;
+                            else if (wallCrimSandstone > 0 && (wall == wallSandstone || wall == wallCorrSandstone || wall == wallHallSandstone)) tw = wallCrimSandstone;
+                            else if (wallCrimGrass > 0 && (wall == wallGrass || wall == wallCorrGrass || wall == wallHallGrass)) tw = wallCrimGrass;
+                        }
+                        else
+                        {
+                            if (wallEbonstone > 0 && (wall == wallStone || wall == wallCrimstone || wall == wallPearlstone)) tw = wallEbonstone;
+                            else if (wallCorrHardSand > 0 && (wall == wallHardSand || wall == wallCrimHardSand || wall == wallHallHardSand)) tw = wallCorrHardSand;
+                            else if (wallCorrSandstone > 0 && (wall == wallSandstone || wall == wallCrimSandstone || wall == wallHallSandstone)) tw = wallCorrSandstone;
+                            else if (wallCorrGrass > 0 && (wall == wallGrass || wall == wallCrimGrass || wall == wallHallGrass)) tw = wallCorrGrass;
+                        }
+                        if (tw > 0 && tw != wall)
+                        {
+                            tile.WallType = (ushort)tw;
+                            changed = true;
+                        }
+                    }
+
+                    return changed;
+                };
+
+                int converted = 0;
+                if (pattern != "disabled")
+                {
+                    int w = Main.maxTilesX;
+                    int h = Main.maxTilesY;
+                    bool hallowOnLeft = rng.Next(2) == 0;
+                    bool isCrimson = WorldGen.crimson;
+                    int baseHalfWidth = Math.Max(18, (int)(w * 0.032f * widthScale));
+
+                    if (pattern == "pockets")
+                    {
+                        int pocketRx = Math.Max(60, (int)(w * 0.055f * widthScale));
+                        int pocketRy = Math.Max(55, (int)(h * 0.11f * Math.Clamp(widthScale, 0.5f, 1.6f)));
+                        int cy = Math.Clamp((int)((Main.rockLayer + (h - 220)) * 0.48), (int)Main.worldSurface + 80, h - 260);
+                        int leftCx = Math.Clamp((int)(w * 0.27), pocketRx + 80, w / 2 - 140);
+                        int rightCx = Math.Clamp((int)(w * 0.73), w / 2 + 140, w - pocketRx - 80);
+
+                        converted += PaintAwgHardmodeOval(hallowOnLeft ? leftCx : rightCx, cy, pocketRx, pocketRy, true, isCrimson, convertAt);
+                        converted += PaintAwgHardmodeOval(hallowOnLeft ? rightCx : leftCx, cy, pocketRx, pocketRy, false, isCrimson, convertAt);
+                    }
+                    else if (pattern == "columns")
+                    {
+                        int colHalf = Math.Max(30, (int)(w * 0.028f * widthScale));
+                        int leftX = Math.Clamp((int)(w * 0.26), colHalf + 90, w / 2 - 160);
+                        int rightX = Math.Clamp((int)(w * 0.74), w / 2 + 160, w - colHalf - 90);
+
+                        converted += PaintAwgHardmodeBand(leftX, leftX, colHalf, hallowOnLeft, isCrimson, convertAt);
+                        converted += PaintAwgHardmodeBand(rightX, rightX, colHalf, !hallowOnLeft, isCrimson, convertAt);
+                    }
+                    else if (pattern == "outer_edges")
+                    {
+                        int edgeHalf = Math.Max(28, (int)(w * 0.026f * widthScale));
+                        int leftX = Math.Clamp((int)(w * 0.14), edgeHalf + 140, w / 3);
+                        int rightX = Math.Clamp((int)(w * 0.86), (w * 2) / 3, w - edgeHalf - 140);
+
+                        converted += PaintAwgHardmodeBand(leftX, leftX + (int)(w * 0.03), edgeHalf, hallowOnLeft, isCrimson, convertAt);
+                        converted += PaintAwgHardmodeBand(rightX, rightX - (int)(w * 0.03), edgeHalf, !hallowOnLeft, isCrimson, convertAt);
+                    }
+                    else
+                    {
+                        float widthMult = pattern == "narrow_v" ? 0.55f : (pattern == "wide_v" ? 1.45f : 1.0f);
+                        float spreadFrac = pattern == "narrow_v" ? 0.18f : (pattern == "wide_v" ? 0.30f : 0.24f);
+                        int halfW = Math.Max(16, (int)(baseHalfWidth * widthMult));
+                        int bottomCenter = w / 2 + rng.Next(-w / 24, w / 24 + 1);
+                        int topLeft = Math.Clamp(bottomCenter - (int)(w * spreadFrac), 160, w / 2 - 120);
+                        int topRight = Math.Clamp(bottomCenter + (int)(w * spreadFrac), w / 2 + 120, w - 160);
+
+                        converted += PaintAwgHardmodeBand(topLeft, bottomCenter - halfW / 2, halfW, hallowOnLeft, isCrimson, convertAt);
+                        converted += PaintAwgHardmodeBand(topRight, bottomCenter + halfW / 2, halfW, !hallowOnLeft, isCrimson, convertAt);
+                    }
+                }
+
+                if (ores == "auto_wof" || ores == "all6")
+                {
+                    SpawnAwgHardmodeOre(TileID.Cobalt, 0, rng);
+                    SpawnAwgHardmodeOre(TileID.Palladium, 0, rng);
+                    SpawnAwgHardmodeOre(TileID.Mythril, 1, rng);
+                    SpawnAwgHardmodeOre(TileID.Orichalcum, 1, rng);
+                    SpawnAwgHardmodeOre(TileID.Adamantite, 2, rng);
+                    SpawnAwgHardmodeOre(TileID.Titanium, 2, rng);
+                }
+
+                LogInfo($"[AWG Bridge] Applied custom Hardmode generation: pattern={pattern}, width={widthScale:0.00}x, converted={converted} tiles, ores={ores}.");
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Custom Hardmode generation warning: {ex.Message}");
+            }
+        }
+
+        private static void SpawnAwgHardmodeOre(int tileType, int tierIndex, UnifiedRandom rng)
+        {
+            int w = Main.maxTilesX;
+            int h = Main.maxTilesY;
+            double scale = w / 4200.0;
+            int veins = Math.Max(18, (int)((tierIndex == 0 ? 190.0 : (tierIndex == 1 ? 145.0 : 105.0)) * scale));
+            int minY = tierIndex == 0
+                ? Math.Max(80, (int)Main.worldSurface + 20)
+                : (tierIndex == 1 ? Math.Max(120, (int)Main.rockLayer) : Math.Max(160, (int)((Main.rockLayer + (h - 200)) * 0.5)));
+            int maxY = Math.Max(minY + 40, h - 220);
+
+            for (int k = 0; k < veins; k++)
+            {
+                int x = rng.Next(100, Math.Max(101, w - 100));
+                int y = rng.Next(minY, maxY);
+                if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.Stone)
+                {
+                    WorldGen.OreRunner(x, y, rng.Next(4, 8), rng.Next(4, 8), (ushort)tileType);
+                }
+            }
+        }
+
+        private static int PaintAwgHardmodeBand(
+            int topX, int bottomX, int halfWidth, bool isHallow, bool isCrimson,
+            Func<int, int, bool, bool, bool> convertAt)
+        {
+            int w = Main.maxTilesX;
+            int h = Main.maxTilesY;
+            int yStart = 20;
+            int yEnd = Math.Max(yStart + 50, h - 195);
+            int converted = 0;
+
+            for (int y = yStart; y < yEnd; y++)
+            {
+                float t = (float)(y - yStart) / Math.Max(1, yEnd - yStart);
+                int cx = (int)Math.Round(topX + (bottomX - topX) * t);
+                int jitter = (int)(Math.Sin(y * 0.035) * 6.0 + Math.Cos(y * 0.017) * 4.0);
+                int x0 = Math.Max(42, cx - halfWidth + jitter);
+                int x1 = Math.Min(w - 42, cx + halfWidth + jitter);
+
+                for (int x = x0; x <= x1; x++)
+                {
+                    if (convertAt(x, y, isHallow, isCrimson))
+                        converted++;
+                }
+            }
+            return converted;
+        }
+
+        private static int PaintAwgHardmodeOval(
+            int cx, int cy, int rx, int ry, bool isHallow, bool isCrimson,
+            Func<int, int, bool, bool, bool> convertAt)
+        {
+            int w = Main.maxTilesX;
+            int h = Main.maxTilesY;
+            int x0 = Math.Max(45, cx - rx);
+            int x1 = Math.Min(w - 45, cx + rx);
+            int y0 = Math.Max(45, cy - ry);
+            int y1 = Math.Min(h - 205, cy + ry);
+            int converted = 0;
+            double invRx2 = 1.0 / Math.Max(1, rx * rx);
+            double invRy2 = 1.0 / Math.Max(1, ry * ry);
+
+            for (int x = x0; x <= x1; x++)
+            {
+                double dx2 = (x - cx) * (double)(x - cx) * invRx2;
+                for (int y = y0; y <= y1; y++)
+                {
+                    double dy2 = (y - cy) * (double)(y - cy) * invRy2;
+                    if (dx2 + dy2 <= 1.0 + 0.08 * Math.Sin(x * 0.06 + y * 0.04))
+                    {
+                        if (convertAt(x, y, isHallow, isCrimson))
+                            converted++;
+                    }
+                }
+            }
+            return converted;
         }
 
         private void PopulateGenVarsFromLoadedTiles()
