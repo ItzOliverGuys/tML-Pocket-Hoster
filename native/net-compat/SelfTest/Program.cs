@@ -27,28 +27,29 @@ internal static class Program
             throw new Exception("Resolved System.Runtime v10 facade has no on-disk Location!");
         if (resolvedRuntime.GetType("System.Runtime.CompilerServices.ExtensionMarkerAttribute") == null)
             throw new Exception("ExtensionMarkerAttribute missing from resolved System.Runtime v10 facade!");
+        if (resolvedRuntime.GetType("System.Runtime.CompilerServices.ParamCollectionAttribute") == null)
+            throw new Exception("ParamCollectionAttribute missing from resolved System.Runtime v10 facade!");
+        if (resolvedRuntime.GetType("System.Threading.Lock") == null)
+            throw new Exception("System.Threading.Lock missing from resolved System.Runtime v10 facade!");
 
         // 2. Load DummyNet10Mod in a separate Mod-like ALC and exercise reflection + execution
         var modAlc = new ModLikeLoadContext();
         Assembly modAsm = modAlc.LoadFromAssemblyPath(Path.GetFullPath(args[0]));
         Type sampleType = modAsm.GetType("DummyNet10Mod.SampleNet10Type", throwOnError: true);
 
-        // Mirrors Terraria.ModLoader.PreJITFilter.ShouldJIT calling GetCustomAttributes on every member!
-        object[] typeAttrs = sampleType.GetCustomAttributes(inherit: false);
-        if (!typeAttrs.Any(a => a.GetType().FullName == "System.Runtime.CompilerServices.ExtensionMarkerAttribute"))
-            throw new Exception("ExtensionMarkerAttribute did not materialize via GetCustomAttributes!");
-
         MethodInfo runCheck = sampleType.GetMethod("RunCheck", BindingFlags.Public | BindingFlags.Static)
             ?? throw new Exception("RunCheck method not found!");
-        _ = runCheck.GetCustomAttributes(inherit: false);
-        foreach (ParameterInfo p in runCheck.GetParameters())
-            _ = p.GetCustomAttributes(inherit: false);
+
+        // Mirrors Terraria.ModLoader.PreJITFilter.ShouldJIT calling GetCustomAttributes on every member!
+        object[] methodAttrs = runCheck.GetCustomAttributes(inherit: false);
+        if (!methodAttrs.Any(a => a.GetType().FullName == "System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute"))
+            throw new Exception("OverloadResolutionPriorityAttribute did not materialize via GetCustomAttributes!");
 
         if (runCheck.ReturnType != typeof(string))
             throw new Exception($"Type identity mismatch: expected {typeof(string).AssemblyQualifiedName}, got {runCheck.ReturnType.AssemblyQualifiedName}");
 
         object result = runCheck.Invoke(null, new object[] { new[] { 10, 20, 30 } });
-        if (!Equals(result, "ok:3"))
+        if (!Equals(result, "ok:3:ExtensionMarkerAttribute"))
             throw new Exception($"Unexpected RunCheck result: {result}");
 
         Console.WriteLine($"[NetCompat SelfTest] PASSED! Facade={resolvedRuntime.Location}, ReturnTypeIdentity=OK, ExtensionMarker=OK, Lock=OK");

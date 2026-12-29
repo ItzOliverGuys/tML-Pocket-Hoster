@@ -85,26 +85,28 @@ namespace System.Diagnostics.CodeAnalysis
 namespace System.Threading
 {
     /// <summary>
-    /// .NET 9+ System.Threading.Lock polyfill backed by Monitor so C# 13/14 mods using
-    /// `new Lock()` / `lock (myLock)` run safely on .NET 8.
+    /// .NET 9+ System.Threading.Lock polyfill backed by an internal Monitor object so C# 13/14
+    /// mods using `new Lock()` / `lock (myLock)` run safely on .NET 8 with zero CS9216 warnings.
     /// </summary>
     public sealed class Lock
     {
-        public bool IsHeldByCurrentThread => Monitor.IsEntered(this);
+        private readonly object _sync = new object();
 
-        public void Enter() => Monitor.Enter(this);
+        public bool IsHeldByCurrentThread => Monitor.IsEntered(_sync);
 
-        public bool TryEnter() => Monitor.TryEnter(this);
+        public void Enter() => Monitor.Enter(_sync);
 
-        public bool TryEnter(int millisecondsTimeout) => Monitor.TryEnter(this, millisecondsTimeout);
+        public bool TryEnter() => Monitor.TryEnter(_sync);
 
-        public bool TryEnter(TimeSpan timeout) => Monitor.TryEnter(this, timeout);
+        public bool TryEnter(int millisecondsTimeout) => Monitor.TryEnter(_sync, millisecondsTimeout);
 
-        public void Exit() => Monitor.Exit(this);
+        public bool TryEnter(TimeSpan timeout) => Monitor.TryEnter(_sync, timeout);
+
+        public void Exit() => Monitor.Exit(_sync);
 
         public Scope EnterScope()
         {
-            Monitor.Enter(this);
+            Monitor.Enter(_sync);
             return new Scope(this);
         }
 
