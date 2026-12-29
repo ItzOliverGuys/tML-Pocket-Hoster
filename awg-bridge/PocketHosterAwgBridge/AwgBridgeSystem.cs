@@ -190,13 +190,13 @@ namespace PocketHosterAwgBridge
 
                     string msg = $"{_inner.Name}: {root.GetType().Name} - {root.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeLogWarn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
+                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
                     string msg = $"{_inner.Name}: {ex.GetType().Name} - {ex.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeLogWarn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
+                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
                 }
                 finally
                 {
