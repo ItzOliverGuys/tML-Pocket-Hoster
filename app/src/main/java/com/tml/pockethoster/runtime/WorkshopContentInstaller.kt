@@ -91,8 +91,7 @@ object WorkshopContentInstaller {
                 download.payloadFile
             }
 
-            val meta: TmodMetadata = TmodReader.read(chosenTmod, verifyHash = true)
-            chosenTmod.inputStream().use { stream ->
+            val meta: TmodMetadata = chosenTmod.inputStream().use { stream ->
                 modRepo.importModStream(stream, chosenTmod.name)
             }
 

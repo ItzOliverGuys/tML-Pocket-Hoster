@@ -41,4 +41,25 @@ class LinuxServerConfigTest {
         assertTrue(ServerRuntimePaths.worldsDir(filesDir, id).isDirectory)
         assertTrue(ServerRuntimePaths.modsDir(filesDir, id).isDirectory)
     }
+
+    @Test
+    fun existingWorldFileOmitsAutocreateAndWorldCreationFlags() {
+        val filesDir = temp.newFolder("files-existing")
+        val id = "0d6f5a52-2b4e-4d7e-9f00-3c1a6f2b9e22"
+        val worldsDir = ServerRuntimePaths.worldsDir(filesDir, id).apply { mkdirs() }
+        java.io.File(worldsDir, "RedCloud.wld").writeBytes(ByteArray(64) { 1 })
+
+        val server = ServerConfig(
+            id = id, name = "Adventure", software = ServerSoftware.TMODLOADER, version = null,
+            world = WorldSettings("DefaultName", WorldSize.LARGE, WorldDifficulty.MASTER, "seed123", 8, 7777, selectedWorldFile = "RedCloud"),
+            createdAt = 1L,
+        )
+        val file = ServerRuntimePaths.writeTerrariaServerConfig(filesDir, server, "/srv/server")
+        val lines = file.readLines()
+        assertTrue("world=/srv/server/SaveData/Worlds/RedCloud.wld" in lines)
+        assertFalse(lines.any { it.startsWith("autocreate=") })
+        assertFalse(lines.any { it.startsWith("worldname=") })
+        assertFalse(lines.any { it.startsWith("difficulty=") })
+        assertFalse(lines.any { it.startsWith("seed=") })
+    }
 }

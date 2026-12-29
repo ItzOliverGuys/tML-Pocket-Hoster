@@ -45,6 +45,11 @@ interface AppPlatform {
     fun isAwgWorld(server: ServerConfig): Boolean = false
 
     val importExportSupported: Boolean get() = false
+    val worldTransferSupported: Boolean get() = false
+    fun importWorld(server: ServerConfig, onDone: (importedBaseName: String?, error: String?) -> Unit) =
+        onDone(null, resString(Res.string.platform_not_available_on, displayName))
+    fun exportWorld(server: ServerConfig, baseName: String, onDone: (String?) -> Unit) =
+        onDone(resString(Res.string.platform_not_available_on, displayName))
     val openInSystemExplorerSupported: Boolean get() = false
     fun openInSystemExplorer(serverId: String, path: List<String> = emptyList()): String? =
         resString(Res.string.platform_not_available_on, displayName)

@@ -3494,4 +3494,14 @@
     <string name="world_pick_missing">所选世界 %1$s.wld 已不在世界文件夹中，服务器将加载 %2$s.wld。</string>
     <string name="world_pick_summary">加载 %1$s.wld</string>
     <string name="repo_invalid_world_file">无效的世界文件名</string>
+
+    <!-- World import / export (Server settings -> World) -->
+    <string name="world_transfer_title">导入与导出世界</string>
+    <string name="world_transfer_desc">直接导入 .wld、.twld 或世界 .zip 并自动选中加载（非常适合冒险地图或特殊模组世界）。导出会自动打包 .wld + .twld。</string>
+    <string name="world_transfer_import">导入世界</string>
+    <string name="world_transfer_export">导出世界</string>
+    <string name="world_transfer_imported_ready">已导入 %1$s.wld 并自动设为下次启动加载的世界。</string>
+    <string name="world_transfer_imported_modded">已导入 %1$s.wld + .twld 并自动设为下次启动加载的世界。</string>
+    <string name="world_transfer_imported_files">已将 %1$d 个世界文件导入 SaveData/Worlds。</string>
+    <string name="world_transfer_exported">已导出 %1$s</string>
 </resources>

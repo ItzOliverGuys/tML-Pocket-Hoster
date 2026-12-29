@@ -39,7 +39,9 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Landscape
@@ -705,6 +707,19 @@ private fun WorldPage(server: ServerConfig, state: AppState, save: (ServerConfig
     var seed by remember(server.id) { mutableStateOf(server.world.seed) }
     var showErrors by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var transferBusy by remember { mutableStateOf(false) }
+    var transferStatus by remember { mutableStateOf<String?>(null) }
+    var transferIsError by remember { mutableStateOf(false) }
+
+    val draftServer = server.copy(
+        world = server.world.copy(
+            worldName = worldName.trim().ifEmpty { server.world.worldName },
+            selectedWorldFile = selectedWorld,
+        ),
+    )
+    val activeWorldBase = TerrariaServerConfigText.worldFileName(draftServer)
+    val canExportActive = worldFiles.any { it.baseName == activeWorldBase }
+
     val nameIssue = ServerConfigValidator.validateWorldName(worldName)
     val seedIssue = ServerConfigValidator.validateSeed(seed)
     SettingsSubPage(stringResource(Res.string.dashboard_world), onBack, failed, onSave = {
@@ -723,6 +738,105 @@ private fun WorldPage(server: ServerConfig, state: AppState, save: (ServerConfig
             )
         }
     }, modifier) {
+        if (state.platform.worldTransferSupported) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.world_transfer_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.world_transfer_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                transferBusy = true
+                                transferStatus = null
+                                transferIsError = false
+                                state.platform.importWorld(server) { baseName, err ->
+                                    transferBusy = false
+                                    state.filesRevision++
+                                    if (err != null) {
+                                        transferIsError = true
+                                        transferStatus = err
+                                    } else if (baseName != null) {
+                                        selectedWorld = baseName
+                                        save(server.copy(world = server.world.copy(selectedWorldFile = baseName)))
+                                        transferIsError = false
+                                        transferStatus = resString(Res.string.world_transfer_imported_ready, baseName)
+                                    }
+                                }
+                            },
+                            enabled = !transferBusy,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Outlined.UploadFile, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            FitText(stringResource(Res.string.world_transfer_import))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                transferBusy = true
+                                transferStatus = null
+                                transferIsError = false
+                                state.platform.exportWorld(server, activeWorldBase) { err ->
+                                    transferBusy = false
+                                    if (err != null) {
+                                        transferIsError = true
+                                        transferStatus = err
+                                    } else {
+                                        transferIsError = false
+                                        transferStatus = resString(Res.string.files_export_done)
+                                    }
+                                }
+                            },
+                            enabled = !transferBusy && canExportActive,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            FitText(stringResource(Res.string.world_transfer_export))
+                        }
+                    }
+                    transferStatus?.let { msg ->
+                        Text(
+                            msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (transferIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+        if (WorldFileChoice.shouldOfferChoice(worldFiles, draftServer)) {
+            WorldFilePicker(
+                worlds = WorldFileChoice.selectable(worldFiles),
+                defaultBaseName = TerrariaServerConfigText.defaultWorldFileName(draftServer),
+                selected = selectedWorld,
+                missingChoice = savedChoice?.takeIf { !savedChoiceExists },
+                onSelected = { selectedWorld = it },
+                onExportWorld = if (state.platform.worldTransferSupported) {
+                    { world ->
+                        transferBusy = true
+                        transferStatus = null
+                        transferIsError = false
+                        state.platform.exportWorld(server, world.baseName) { err ->
+                            transferBusy = false
+                            if (err != null) {
+                                transferIsError = true
+                                transferStatus = err
+                            } else {
+                                transferIsError = false
+                                transferStatus = resString(Res.string.files_export_done)
+                            }
+                        }
+                    }
+                } else null,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         OutlinedTextField(
             value = worldName,
             onValueChange = { worldName = it; showErrors = false },
@@ -749,22 +863,13 @@ private fun WorldPage(server: ServerConfig, state: AppState, save: (ServerConfig
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (WorldFileChoice.shouldOfferChoice(worldFiles)) {
-            WorldFilePicker(
-                worlds = WorldFileChoice.selectable(worldFiles),
-                defaultBaseName = TerrariaServerConfigText.defaultWorldFileName(server.copy(world = server.world.copy(worldName = worldName.trim()))),
-                selected = selectedWorld,
-                missingChoice = savedChoice?.takeIf { !savedChoiceExists },
-                onSelected = { selectedWorld = it },
-            )
-        }
         NextStartHint()
     }
 }
 
 /**
- * "World to load": shown when the world folder holds two or more `.wld` files. The first option
- * keeps the world named after the world name (as before); each other option is one world file.
+ * "World to load": shown when 2+ worlds exist, a world choice is saved, or an imported `.wld`
+ * has a different file name than the default world name.
  */
 @Composable
 private fun WorldFilePicker(
@@ -773,9 +878,9 @@ private fun WorldFilePicker(
     selected: String?,
     missingChoice: String?,
     onSelected: (String?) -> Unit,
+    onExportWorld: ((WorldFileInfo) -> Unit)? = null,
 ) {
     val now = remember { nowMs() }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     PageHeading(stringResource(Res.string.world_pick_title))
     Text(stringResource(Res.string.world_pick_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (missingChoice != null) {
@@ -791,20 +896,23 @@ private fun WorldFilePicker(
             details = null,
             selected = selected == null,
             onClick = { onSelected(null) },
+            onExport = null,
         )
         worlds.forEach { world ->
+            val twldSuffix = if (world.hasTwld) " · + .twld" else ""
             WorldFileOption(
                 title = world.fileName,
-                details = stringResource(Res.string.world_pick_details, sizeLabel(world.sizeBytes), ago(now - world.lastModifiedMs)),
+                details = stringResource(Res.string.world_pick_details, sizeLabel(world.sizeBytes), ago(now - world.lastModifiedMs)) + twldSuffix,
                 selected = selected == world.baseName,
                 onClick = { onSelected(world.baseName) },
+                onExport = onExportWorld?.let { cb -> { cb(world) } },
             )
         }
     }
 }
 
 @Composable
-private fun WorldFileOption(title: String, details: String?, selected: Boolean, onClick: () -> Unit) {
+private fun WorldFileOption(title: String, details: String?, selected: Boolean, onClick: () -> Unit, onExport: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
@@ -818,6 +926,11 @@ private fun WorldFileOption(title: String, details: String?, selected: Boolean, 
                 Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 details?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (onExport != null) {
+                IconButton(onClick = onExport) {
+                    Icon(Icons.Outlined.Download, contentDescription = stringResource(Res.string.world_transfer_export), modifier = Modifier.size(18.dp))
                 }
             }
         }

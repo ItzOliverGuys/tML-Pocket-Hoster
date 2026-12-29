@@ -3507,4 +3507,14 @@
     <string name="world_pick_missing">The chosen world %1$s.wld is no longer in the world folder, so the server loads %2$s.wld.</string>
     <string name="world_pick_summary">Loads %1$s.wld</string>
     <string name="repo_invalid_world_file">Invalid world file name</string>
+
+    <!-- World import / export (Server settings -> World) -->
+    <string name="world_transfer_title">Import &amp; Export World</string>
+    <string name="world_transfer_desc">Import .wld, .twld, or a world .zip directly and auto-select it (great for custom/adventure maps). Export bundles .wld + .twld together.</string>
+    <string name="world_transfer_import">Import World</string>
+    <string name="world_transfer_export">Export World</string>
+    <string name="world_transfer_imported_ready">Imported %1$s.wld and selected it to load on next start.</string>
+    <string name="world_transfer_imported_modded">Imported %1$s.wld + .twld and selected it to load on next start.</string>
+    <string name="world_transfer_imported_files">Imported %1$d world file(s) into SaveData/Worlds.</string>
+    <string name="world_transfer_exported">Exported %1$s</string>
 </resources>

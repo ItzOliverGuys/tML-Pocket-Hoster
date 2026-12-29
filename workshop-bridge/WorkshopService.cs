@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -20,7 +22,7 @@ internal sealed record WorkshopQuery(
 
 internal static class WorkshopService
 {
-    private const long MaximumFileSize = 1024L * 1024 * 1024;
+    private const long MaximumFileSize = 2048L * 1024 * 1024;
     private static readonly HashSet<uint> SupportedApps = [105600, 1281930];
     private static readonly Regex CompactNonWord = new(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
     private static readonly HashSet<string> VersionTags = new(StringComparer.OrdinalIgnoreCase)
@@ -302,30 +304,46 @@ internal static class WorkshopService
         CancellationToken ct)
     {
         Directory.CreateDirectory(downloadDir);
-        var file = Path.Combine(downloadDir, "content.bin");
+        var outputFile = Path.Combine(downloadDir, "content.bin");
 
-        progress("Fetching Steam Workshop item details...", 5);
+        long lastProgressMs = 0;
+        int lastProgressPct = -1;
+        var progressClock = Stopwatch.StartNew();
+        void EmitProgress(string msg, int pct, bool force = false)
+        {
+            long now = progressClock.ElapsedMilliseconds;
+            if (!force && pct == lastProgressPct && now - lastProgressMs < 250)
+                return;
+            if (!force && now - lastProgressMs < 180)
+                return;
+            lastProgressMs = now;
+            lastProgressPct = pct;
+            progress(msg, pct);
+        }
+
+        EmitProgress("Fetching Steam Workshop item details...", 5, force: true);
         var detail = await GetDetailsAsync(client, appId, publishedFileId, ct);
 
         long transferred;
         if (!string.IsNullOrWhiteSpace(detail.file_url))
         {
             if (detail.file_size > (ulong)MaximumFileSize)
-                throw new InvalidDataException("Workshop item exceeds 1 GB limit");
-            progress("Downloading Workshop file...", 10);
-            transferred = await DownloadDirectHttpAsync(detail.file_url, file, (long)detail.file_size, progress, ct);
+                throw new InvalidDataException("Workshop item exceeds 2 GB limit");
+            EmitProgress("Downloading Workshop file...", 10, force: true);
+            transferred = await DownloadDirectHttpAsync(detail.file_url, outputFile, (long)detail.file_size, (m, p) => EmitProgress(m, p), ct);
         }
         else if (detail.hcontent_file != 0)
         {
-            progress("Fetching Steam UGC depot manifest...", 12);
-            transferred = await DownloadManifestContentAsync(client, appId, detail.hcontent_file, file, progress, ct);
+            EmitProgress("Fetching Steam UGC depot manifest...", 12, force: true);
+            (transferred, outputFile) = await DownloadManifestContentAsync(
+                client, appId, detail.hcontent_file, downloadDir, outputFile, (m, p) => EmitProgress(m, p), ct);
         }
         else
         {
             throw new IOException("Workshop item has no downloadable content payload");
         }
 
-        progress("Download complete, installing...", 96);
+        EmitProgress("Download complete, installing...", 96, force: true);
         return new JsonObject
         {
             ["appId"] = appId,
@@ -333,7 +351,7 @@ internal static class WorkshopService
             ["title"] = detail.title ?? "",
             ["fileName"] = detail.filename ?? "",
             ["downloadedBytes"] = transferred,
-            ["file"] = file,
+            ["file"] = outputFile,
         };
     }
 
@@ -366,7 +384,7 @@ internal static class WorkshopService
             throw new InvalidDataException($"Refused Workshop download URL outside Steam HTTPS hosts: {url}");
 
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
-        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("tML-Pocket-Hoster/0.7");
 
         HttpResponseMessage? resp = null;
@@ -398,7 +416,7 @@ internal static class WorkshopService
             resp.EnsureSuccessStatusCode();
             var contentLen = resp.Content.Headers.ContentLength;
             if (contentLen.HasValue && contentLen.Value > MaximumFileSize)
-                throw new InvalidDataException("Workshop download Content-Length exceeds 1 GB limit");
+                throw new InvalidDataException("Workshop download Content-Length exceeds 2 GB limit");
 
             var total = contentLen ?? expectedSize;
             await using var input = await resp.Content.ReadAsStreamAsync(ct);
@@ -413,7 +431,7 @@ internal static class WorkshopService
                     if (read == 0) break;
                     received += read;
                     if (received > MaximumFileSize)
-                        throw new InvalidDataException("Workshop download stream exceeded 1 GB limit");
+                        throw new InvalidDataException("Workshop download stream exceeded 2 GB limit");
                     await output.WriteAsync(buffer.AsMemory(0, read), ct);
                     if (total > 0)
                     {
@@ -435,11 +453,12 @@ internal static class WorkshopService
         }
     }
 
-    private static async Task<long> DownloadManifestContentAsync(
+    private static async Task<(long Transferred, string OutputPath)> DownloadManifestContentAsync(
         SteamClient client,
         uint appId,
         ulong manifestId,
-        string destination,
+        string downloadDir,
+        string defaultZipDestination,
         Action<string, int> progress,
         CancellationToken ct)
     {
@@ -464,57 +483,242 @@ internal static class WorkshopService
         var manifest = await servers.FetchAsync(depot,
             (server, auth) => cdn.DownloadManifestAsync(depot, manifestId, code, server, key.DepotKey, cdnAuthToken: auth), ct);
 
-        var files = manifest.Files?.Where(f => !f.Flags.HasFlag(EDepotFileFlag.Directory)).ToArray()
+        var allFiles = manifest.Files?.Where(f => !f.Flags.HasFlag(EDepotFileFlag.Directory)).ToArray()
             ?? throw new InvalidDataException("Steam Workshop manifest contains no files");
-        if (files.Length is 0 or > 20_000)
+        if (allFiles.Length is 0 or > 20_000)
             throw new InvalidDataException("Invalid file count in Workshop manifest");
+
+        // Large tModLoader mods (like Calamity Mod) ship multiple historical tML version folders
+        // inside one depot (e.g. 2022.9/, 2023.6/, 2024.3/, 2026.1/). Downloading only the newest
+        // .tmod cuts bandwidth, download time, and temporary disk usage by 3x-5x.
+        var files = SelectManifestFiles(appId, allFiles);
+        if (files.Length < allFiles.Length)
+        {
+            Console.WriteLine(
+                $"[WorkshopService] Selected {files.Length}/{allFiles.Length} manifest file(s) for App {appId}: {string.Join(", ", files.Select(f => f.FileName))}");
+        }
 
         ulong total = 0;
         foreach (var f in files)
         {
             if (f.TotalSize > (ulong)MaximumFileSize - total)
-                throw new InvalidDataException("Workshop payload exceeds 1 GB limit");
+                throw new InvalidDataException("Workshop payload exceeds 2 GB limit");
             total += f.TotalSize;
         }
         if (total == 0)
             throw new InvalidDataException("Workshop manifest is empty");
 
-        ulong downloaded = 0;
-        File.Delete(destination);
-        using var archive = ZipFile.Open(destination, ZipArchiveMode.Create);
-        foreach (var file in files)
-        {
-            ct.ThrowIfCancellationRequested();
-            var entryPath = NormalizeArchivePath(file.FileName);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-            await using var entryOut = archive.CreateEntry(entryPath, CompressionLevel.NoCompression).Open();
-            ulong offset = 0;
+        long downloadedBytes = 0;
 
-            foreach (var chunk in file.Chunks.OrderBy(c => c.Offset))
+        // Direct single-.tmod write avoids creating & unpacking a redundant 200+ MB ZIP wrapper.
+        if (appId == 1281930 && files.Length == 1 && files[0].FileName.EndsWith(".tmod", StringComparison.OrdinalIgnoreCase))
+        {
+            var single = files[0];
+            var entryPath = NormalizeArchivePath(single.FileName);
+            var safeLeaf = Path.GetFileName(entryPath);
+            if (string.IsNullOrWhiteSpace(safeLeaf)) safeLeaf = "mod.tmod";
+            var directPath = Path.Combine(downloadDir, safeLeaf);
+            if (File.Exists(directPath)) File.Delete(directPath);
+
+            try
+            {
+                await using var fileOut = new FileStream(directPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+                await StreamDepotFileAsync(single, fileOut, depot, key.DepotKey, servers, cdn, total,
+                    delta =>
+                    {
+                        long cur = Interlocked.Add(ref downloadedBytes, delta);
+                        int pct = Math.Clamp((int)(15 + (cur * 80L / (long)total)), 15, 95);
+                        progress($"Downloading... {cur / (1024 * 1024.0):F1} / {total / (1024 * 1024.0):F1} MB", pct);
+                    }, ct);
+                return (downloadedBytes, directPath);
+            }
+            catch
+            {
+                try { if (File.Exists(directPath)) File.Delete(directPath); } catch { /* ignore */ }
+                throw;
+            }
+        }
+
+        File.Delete(defaultZipDestination);
+        try
+        {
+            using var archive = ZipFile.Open(defaultZipDestination, ZipArchiveMode.Create);
+            foreach (var file in files)
             {
                 ct.ThrowIfCancellationRequested();
-                if (chunk.Offset != offset || chunk.UncompressedLength is 0 or > 16 * 1024 * 1024)
-                    throw new InvalidDataException("Invalid chunk bounds in Workshop manifest");
+                var entryPath = NormalizeArchivePath(file.FileName);
+                await using var entryOut = archive.CreateEntry(entryPath, CompressionLevel.NoCompression).Open();
+                await StreamDepotFileAsync(file, entryOut, depot, key.DepotKey, servers, cdn, total,
+                    delta =>
+                    {
+                        long cur = Interlocked.Add(ref downloadedBytes, delta);
+                        int pct = Math.Clamp((int)(15 + (cur * 80L / (long)total)), 15, 95);
+                        progress($"Downloading... {cur / (1024 * 1024.0):F1} / {total / (1024 * 1024.0):F1} MB", pct);
+                    }, ct);
+            }
+            return (downloadedBytes, defaultZipDestination);
+        }
+        catch
+        {
+            try { if (File.Exists(defaultZipDestination)) File.Delete(defaultZipDestination); } catch { /* ignore */ }
+            throw;
+        }
+    }
 
-                var buf = new byte[checked((int)chunk.UncompressedLength)];
-                int written = await servers.FetchAsync(depot,
-                    (server, auth) => cdn.DownloadDepotChunkAsync(depot, chunk, server, buf, key.DepotKey, cdnAuthToken: auth), ct);
-                if (written != buf.Length)
-                    throw new InvalidDataException("Short Steam CDN chunk read");
+    private static DepotManifest.FileData[] SelectManifestFiles(uint appId, DepotManifest.FileData[] allFiles)
+    {
+        if (appId != 1281930) return allFiles;
+        var tmods = allFiles
+            .Where(f => f.FileName.EndsWith(".tmod", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (tmods.Length == 0) return allFiles;
+        if (tmods.Length == 1) return tmods;
 
-                await entryOut.WriteAsync(buf, ct);
-                hash.AppendData(buf);
-                offset += (uint)written;
-                downloaded += (uint)written;
+        var best = tmods
+            .OrderByDescending(f => ExtractVersionTuple(f.FileName), VersionTupleComparer.Instance)
+            .ThenByDescending(f => f.TotalSize)
+            .First();
+        return [best];
+    }
 
-                int pct = Math.Clamp((int)(15 + (long)(downloaded * 80UL / total)), 15, 95);
-                progress($"Downloading... {downloaded / (1024 * 1024.0):F1} / {total / (1024 * 1024.0):F1} MB", pct);
+    private static int[] ExtractVersionTuple(string rawPath)
+    {
+        var normalized = rawPath.Replace('\', '/').TrimStart('/');
+        var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        // Check directory segments (e.g. "2026.1/CalamityMod.tmod", "1.4.4/MyMod.tmod")
+        int[] best = [];
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            var seg = parts[i].TrimStart('v', 'V');
+            var nums = seg.Split('.', StringSplitOptions.RemoveEmptyEntries);
+            if (nums.Length >= 2 && nums.All(n => int.TryParse(n, out _)))
+            {
+                var parsed = nums.Select(int.Parse).ToArray();
+                if (VersionTupleComparer.Instance.Compare(parsed, best) > 0)
+                    best = parsed;
+            }
+        }
+        return best;
+    }
+
+    private sealed class VersionTupleComparer : IComparer<int[]>
+    {
+        public static readonly VersionTupleComparer Instance = new();
+
+        public int Compare(int[]? x, int[]? y)
+        {
+            int lenX = x?.Length ?? 0;
+            int lenY = y?.Length ?? 0;
+            int max = Math.Max(lenX, lenY);
+            for (int i = 0; i < max; i++)
+            {
+                int vx = i < lenX ? x![i] : 0;
+                int vy = i < lenY ? y![i] : 0;
+                if (vx != vy) return vx.CompareTo(vy);
+            }
+            return lenX.CompareTo(lenY);
+        }
+    }
+
+    private static async Task StreamDepotFileAsync(
+        DepotManifest.FileData file,
+        Stream destination,
+        uint depot,
+        byte[] depotKey,
+        SteamCdnPool servers,
+        Client cdn,
+        ulong totalExpectedBytes,
+        Action<long> onChunkProgress,
+        CancellationToken ct)
+    {
+        var orderedChunks = file.Chunks.OrderBy(c => c.Offset).ToArray();
+        ulong expectedOffset = 0;
+        uint maxChunkLen = 0;
+        foreach (var ch in orderedChunks)
+        {
+            if (ch.Offset != expectedOffset || ch.UncompressedLength is 0 or > 16 * 1024 * 1024)
+                throw new InvalidDataException("Invalid chunk bounds in Workshop manifest");
+            expectedOffset += ch.UncompressedLength;
+            if (ch.UncompressedLength > maxChunkLen) maxChunkLen = ch.UncompressedLength;
+        }
+        if (expectedOffset != file.TotalSize)
+            throw new InvalidDataException("Workshop manifest chunk layout does not match file size");
+
+        // Keep peak memory safely inside the 160-192 MiB .NET GC cap by bounding prefetch concurrency
+        // and pooling chunk arrays via ArrayPool<byte>.Shared.
+        int prefetchWindow = maxChunkLen > 4 * 1024 * 1024 ? 2 : 3;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        var inFlight = new Queue<(DepotManifest.ChunkData Chunk, Task<(byte[] Buffer, int Written)> Task)>();
+        int nextIndex = 0;
+
+        Task<(byte[] Buffer, int Written)> StartChunk(DepotManifest.ChunkData chunk)
+        {
+            return Task.Run(async () =>
+            {
+                int chunkLen = checked((int)chunk.UncompressedLength);
+                var rented = ArrayPool<byte>.Shared.Rent(chunkLen);
+                try
+                {
+                    int written = await servers.FetchAsync(depot,
+                        (server, auth) => cdn.DownloadDepotChunkAsync(depot, chunk, server, rented, depotKey, cdnAuthToken: auth), ct);
+                    if (written != chunkLen)
+                        throw new InvalidDataException("Short Steam CDN chunk read");
+                    return (rented, written);
+                }
+                catch
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                    throw;
+                }
+            }, ct);
+        }
+
+        try
+        {
+            while (nextIndex < orderedChunks.Length && inFlight.Count < prefetchWindow)
+            {
+                var ch = orderedChunks[nextIndex++];
+                inFlight.Enqueue((ch, StartChunk(ch)));
             }
 
-            if (offset != file.TotalSize || !CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), file.FileHash))
-                throw new InvalidDataException("Workshop file SHA-1 verification failed");
+            while (inFlight.Count > 0)
+            {
+                var (_, task) = inFlight.Dequeue();
+                var (buf, written) = await task;
+                try
+                {
+                    await destination.WriteAsync(buf.AsMemory(0, written), ct);
+                    hash.AppendData(buf, 0, written);
+                    onChunkProgress(written);
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buf);
+                }
+
+                if (nextIndex < orderedChunks.Length)
+                {
+                    var ch = orderedChunks[nextIndex++];
+                    inFlight.Enqueue((ch, StartChunk(ch)));
+                }
+            }
         }
-        return (long)downloaded;
+        finally
+        {
+            // Return any already-completed prefetched buffers if an error/cancellation occurred.
+            while (inFlight.Count > 0)
+            {
+                var (_, pending) = inFlight.Dequeue();
+                _ = pending.ContinueWith(t =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                        ArrayPool<byte>.Shared.Return(t.Result.Buffer);
+                }, TaskScheduler.Default);
+            }
+        }
+
+        if (!CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), file.FileHash))
+            throw new InvalidDataException("Workshop file SHA-1 verification failed");
     }
 
     private static string NormalizeArchivePath(string raw)

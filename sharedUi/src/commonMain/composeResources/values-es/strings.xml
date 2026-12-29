@@ -3504,4 +3504,14 @@
     <string name="world_pick_missing">El mundo elegido %1$s.wld ya no está en la carpeta de mundos, así que el servidor carga %2$s.wld.</string>
     <string name="world_pick_summary">Carga %1$s.wld</string>
     <string name="repo_invalid_world_file">Nombre de archivo de mundo no válido</string>
+
+    <!-- World import / export (Server settings -> World) -->
+    <string name="world_transfer_title">Importar y exportar mundo</string>
+    <string name="world_transfer_desc">Importa .wld, .twld o un .zip de mundo directamente y selecciónalo automáticamente (ideal para mapas de aventura o personalizados). Exportar empaqueta .wld + .twld juntos.</string>
+    <string name="world_transfer_import">Importar mundo</string>
+    <string name="world_transfer_export">Exportar mundo</string>
+    <string name="world_transfer_imported_ready">Se importó %1$s.wld y se seleccionó para cargar al iniciar.</string>
+    <string name="world_transfer_imported_modded">Se importó %1$s.wld + .twld y se seleccionó para cargar al iniciar.</string>
+    <string name="world_transfer_imported_files">Se importaron %1$d archivo(s) de mundo en SaveData/Worlds.</string>
+    <string name="world_transfer_exported">Exportado %1$s</string>
 </resources>

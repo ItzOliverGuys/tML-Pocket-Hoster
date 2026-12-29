@@ -5,6 +5,7 @@ data class WorldFileInfo(
     val baseName: String,
     val sizeBytes: Long,
     val lastModifiedMs: Long,
+    val hasTwld: Boolean = false,
 ) {
     val fileName: String get() = baseName + WorldFileChoice.WORLD_EXTENSION
 }
@@ -48,6 +49,19 @@ object WorldFileChoice {
 
     /** True when the folder holds two or more worlds, so the "World to load" picker is shown. */
     fun shouldOfferChoice(worlds: List<WorldFileInfo>): Boolean = selectable(worlds).size >= 2
+
+    /**
+     * True when the user should see the "World to load" picker for [server]: when 2+ worlds exist,
+     * a world choice is already saved, or even a single imported `.wld` exists whose file name
+     * differs from the default name derived from [ServerConfig.world].
+     */
+    fun shouldOfferChoice(worlds: List<WorldFileInfo>, server: ServerConfig): Boolean {
+        val available = selectable(worlds)
+        if (available.size >= 2) return true
+        if (server.world.selectedWorldFile != null) return true
+        val defaultName = TerrariaServerConfigText.defaultWorldFileName(server)
+        return available.any { it.baseName != defaultName }
+    }
 
     /** [server] loading [baseName] (null for the default world from its world name). */
     fun select(server: ServerConfig, baseName: String?): ServerConfig {

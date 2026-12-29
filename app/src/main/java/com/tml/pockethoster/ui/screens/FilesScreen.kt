@@ -128,6 +128,7 @@ import com.tml.pockethoster.data.UriImportSource
 import com.tml.pockethoster.data.ZipResult
 import com.tml.pockethoster.data.describeFailures
 import com.tml.pockethoster.domain.ServerConfig
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.provider.ServerDocumentsProvider
 import com.tml.pockethoster.ui.components.EmptyState
 import com.tml.pockethoster.ui.theme.UiTokens
@@ -186,6 +187,8 @@ fun FilesScreen(
     externalRefresh: Int = 0,
     /** The server that is currently starting, running or stopping, if any; its logs open read-only. */
     runningServerId: String? = null,
+    /** Called when a `.wld` file is imported directly into `SaveData/Worlds` so the server can load it. */
+    onWorldFileImported: (ServerConfig, String) -> Unit = { _, _ -> },
 ) {
     // Preserve an open editor when a Home/Mods shortcut jumps to another server. Explicitly
     // leaving a server drops its navigation state rather than reopening it in an old folder.
@@ -218,6 +221,7 @@ fun FilesScreen(
                     },
                     externalRefresh = externalRefresh,
                     serverRunning = runningServerId == openServer.id,
+                    onWorldFileImported = { baseName -> onWorldFileImported(openServer, baseName) },
                 )
             }
             else -> FilesRoot(
@@ -613,6 +617,7 @@ private fun ServerFilesBrowser(
     onOpenWorkshop: (() -> Unit)?,
     externalRefresh: Int,
     serverRunning: Boolean = false,
+    onWorldFileImported: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resolver = context.contentResolver
@@ -797,13 +802,35 @@ private fun ServerFilesBrowser(
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val target = path
         val sources = uris.map { UriImportSource(resolver, it) }
+        val inWorldsDir = target.size == 2 &&
+            target[0].equals("SaveData", ignoreCase = true) &&
+            target[1].equals("Worlds", ignoreCase = true)
         runOperation(
-            successText = { context.getString(R.string.files_imported, (it as? Int) ?: 0) },
+            successText = { outcome ->
+                val pair = outcome as? Pair<*, *>
+                val count = (pair?.first as? Int) ?: 0
+                val selectedBase = pair?.second as? String
+                if (selectedBase != null) {
+                    context.getString(R.string.world_transfer_imported_ready, selectedBase)
+                } else {
+                    context.getString(R.string.files_imported, count)
+                }
+            },
         ) { files ->
-            files.importItems(sources, target) { done, total ->
+            val imported = files.importItems(sources, target) { done, total ->
                 busyMessage = context.getString(R.string.files_importing, done, total)
                 busyProgress = if (total > 0) done.toFloat() / total else null
-            }.size
+            }
+            val importedWldBase = if (inWorldsDir) {
+                imported.firstOrNull { !it.isDirectory && WorldFileChoice.isSelectableFileName(it.name) }
+                    ?.name?.removeSuffix(WorldFileChoice.WORLD_EXTENSION)
+            } else {
+                null
+            }
+            if (importedWldBase != null) {
+                onWorldFileImported(importedWldBase)
+            }
+            imported.size to importedWldBase
         }
     }
 

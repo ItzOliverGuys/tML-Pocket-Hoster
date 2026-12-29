@@ -37,7 +37,7 @@ internal sealed class AnonymousSteamConnection : IDisposable
             .WithConnectionTimeout(TimeSpan.FromSeconds(10))
             .WithDirectoryFetch(!route.Bootstrap)
             .WithServerListProvider(provider)
-            .WithHttpClientFactory(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(10) })));
+            .WithHttpClientFactory(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(60) })));
 
         user = Client.GetHandler<SteamUser>()!;
         callbacks = new CallbackManager(Client);
@@ -95,10 +95,14 @@ internal sealed class AnonymousSteamSession : IDisposable
     private AnonymousSteamConnection? active;
     private int routeIndex;
 
-    public async Task<T> RunAsync<T>(Func<SteamClient, CancellationToken, Task<T>> action, CancellationToken ct)
+    public async Task<T> RunAsync<T>(
+        Func<SteamClient, CancellationToken, Task<T>> action,
+        CancellationToken ct,
+        int maxAttempts = 0)
     {
+        int attempts = maxAttempts > 0 ? Math.Min(maxAttempts, Routes.Length) : Routes.Length;
         Exception? lastError = null;
-        for (int attempt = 0; attempt < Routes.Length; attempt++)
+        for (int attempt = 0; attempt < attempts; attempt++)
         {
             ct.ThrowIfCancellationRequested();
             var conn = await EnsureConnectedAsync(ct);
@@ -106,9 +110,13 @@ internal sealed class AnonymousSteamSession : IDisposable
             {
                 return await action(conn.Client, ct);
             }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+            {
+                throw;
+            }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                Console.Error.WriteLine($"[SteamSession] Operation failed: {ex.Message}");
+                Console.Error.WriteLine($"[SteamSession] Operation failed (attempt {attempt + 1}/{attempts}): {ex.Message}");
                 lastError = ex;
                 await RetireAsync(conn);
             }

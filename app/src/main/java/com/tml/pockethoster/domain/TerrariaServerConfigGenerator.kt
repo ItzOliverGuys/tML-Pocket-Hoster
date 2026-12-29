@@ -15,6 +15,7 @@ object TerrariaServerConfigGenerator {
         server: ServerConfig,
         worldsDir: File,
         modsDir: File,
+        worldExists: Boolean = false,
     ): String {
         val worldFile = File(worldsDir, "${worldFileName(server)}.wld")
         return TerrariaServerConfigText.build(
@@ -22,6 +23,7 @@ object TerrariaServerConfigGenerator {
             worldFilePath = worldFile.absolutePath,
             worldsDirPath = worldsDir.absolutePath,
             modsDirPath = modsDir.absolutePath,
+            worldExists = worldExists,
         )
     }
 }

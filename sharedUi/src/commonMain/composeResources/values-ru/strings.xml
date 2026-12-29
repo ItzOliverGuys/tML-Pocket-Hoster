@@ -3524,4 +3524,14 @@
     <string name="world_pick_missing">Выбранного мира %1$s.wld больше нет в папке миров, поэтому сервер загрузит %2$s.wld.</string>
     <string name="world_pick_summary">Загружается %1$s.wld</string>
     <string name="repo_invalid_world_file">Недопустимое имя файла мира</string>
+
+    <!-- World import / export (Server settings -> World) -->
+    <string name="world_transfer_title">Импорт и экспорт мира</string>
+    <string name="world_transfer_desc">Импортируйте .wld, .twld или .zip-архив мира с автоматическим выбором (удобно для карт приключений и модовых миров). Экспорт объединяет .wld + .twld вместе.</string>
+    <string name="world_transfer_import">Импорт мира</string>
+    <string name="world_transfer_export">Экспорт мира</string>
+    <string name="world_transfer_imported_ready">Импортирован мир %1$s.wld и выбран для загрузки при следующем запуске.</string>
+    <string name="world_transfer_imported_modded">Импортирован мир %1$s.wld + .twld и выбран для загрузки при следующем запуске.</string>
+    <string name="world_transfer_imported_files">Импортировано файлов мира: %1$d (в SaveData/Worlds).</string>
+    <string name="world_transfer_exported">Экспортировано: %1$s</string>
 </resources>
