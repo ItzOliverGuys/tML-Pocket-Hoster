@@ -9,6 +9,9 @@ Runs the exact same 3-stage pipeline as Android/Desktop on ubuntu-latest without
            GenPasses & PostWorldGen(), settles liquids, and renders modded-preview.png
   Stage 3: Strips PocketHosterAwgBridge.tmod and boots the generated .wld + .twld as a normal
            dedicated server to verify clean world load, SubworldLibrary, and zero crash/reload loops.
+
+Outputs both `summary.md` and structured `summary.json` so parallel matrix runs can be
+aggregated into a single combined report.
 """
 
 import argparse
@@ -22,40 +25,52 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 PRESETS: Dict[str, List[str]] = {
-    "thorium": [
-        "2909886416",  # Thorium Mod
-    ],
-    "thorium-stars-starlight": [
-        "2909886416",  # Thorium Mod
-        "2785100219",  # Subworld Library
-        "2563862309",  # The Stars Above
-        "2984622072",  # Starlight River
-    ],
     "net10-compat": [
         "2760520795",  # Particle Library (v3.3+ targets .NET 10 + log4net 3.3)
         "2909886416",  # Thorium Mod
     ],
-    "calamity": [
-        "2824688072",  # Calamity Mod
-    ],
-    "full-pack": [
+    "medium-stars-starlight": [
+        "2790924965",  # Structure Helper (required by Starlight River)
+        "2785100219",  # Subworld Library (required by The Stars Above)
         "2909886416",  # Thorium Mod
-        "2785100219",  # Subworld Library
         "2563862309",  # The Stars Above
         "2984622072",  # Starlight River
-        "2760520795",  # Particle Library
-        "3829020957",  # Lunar Veil V2
+    ],
+    "heavy-calamity": [
+        "2824688072",  # Calamity Mod
+        "2824688266",  # Calamity Mod Music
+        "2909886416",  # Thorium Mod
+        "2570931073",  # Fargo's Mutant Mod
+        "3478363753",  # DAYBREAK
+        "2815540735",  # Fargo's Souls Mod
+        "3044249615",  # Calamity - Fargo's Souls DLC
+        "3222493606",  # Luminance
+        "2785100219",  # Subworld Library
+        "2995193002",  # Calamity: Wrath of the Gods
+        "2563862309",  # The Stars Above
+        "2790924965",  # Structure Helper
+        "3703340292",  # Split
+    ],
+    "heavy-non-calamity": [
+        "2790924965",  # Structure Helper
+        "2785100219",  # Subworld Library
+        "2909886416",  # Thorium Mod
+        "2984622072",  # Starlight River
+        "2833852432",  # Spooky Mod
+        "2563862309",  # The Stars Above
+        "3703340292",  # Split
     ],
 }
 
-WORLD_SIZES: Dict[str, Tuple[int, int, int]] = {
-    "small": (4200, 1200, 1),
-    "medium": (6400, 1800, 2),
-    "large": (8400, 2400, 3),
+# (width, height, autocreate_code, stage2_timeout_sec, stage3_timeout_sec)
+WORLD_SIZES: Dict[str, Tuple[int, int, int, int, int]] = {
+    "small": (4200, 1200, 1, 420, 240),
+    "medium": (6400, 1800, 2, 540, 300),
+    "large": (8400, 2400, 3, 720, 360),
 }
 
 
@@ -131,15 +146,23 @@ def download_workshop_mods(
     mods_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    missing_ids = []
+    deduped_ids: List[str] = []
+    seen_ids = set()
     for wid in workshop_ids:
+        w = wid.strip()
+        if w and w not in seen_ids:
+            seen_ids.add(w)
+            deduped_ids.append(w)
+
+    missing_ids = []
+    for wid in deduped_ids:
         item_dir = cache_dir / "steamapps" / "workshop" / "content" / "1281930" / wid
         if not item_dir.is_dir() or not list(item_dir.rglob("*.tmod")):
             missing_ids.append(wid)
 
     if missing_ids:
         print(f"[Harness] Downloading {len(missing_ids)} Workshop mod(s) via steamcmd: {', '.join(missing_ids)}", flush=True)
-        for attempt in range(1, 3):
+        for attempt in range(1, 4):
             cmd = [str(steamcmd_bin), "+force_install_dir", str(cache_dir), "+login", "anonymous"]
             for wid in missing_ids:
                 cmd += ["+workshop_download_item", "1281930", wid]
@@ -154,11 +177,11 @@ def download_workshop_mods(
                 break
             print(f"[Harness] steamcmd attempt {attempt} (rc={proc.returncode}) still missing: {still_missing}", flush=True)
             missing_ids = still_missing
-            time.sleep(3)
+            time.sleep(4)
 
     installed: List[Dict[str, str]] = []
     seen_names = set()
-    for wid in workshop_ids:
+    for wid in deduped_ids:
         item_dir = cache_dir / "steamapps" / "workshop" / "content" / "1281930" / wid
         best = pick_best_tmod(item_dir) if item_dir.is_dir() else None
         if best is None:
@@ -200,7 +223,7 @@ def run_stage1_terra_awg(
     height: int,
     world_name: str,
     log_path: Path,
-) -> Tuple[Path, Optional[Path]]:
+) -> Tuple[Path, Optional[Path], float]:
     stage_dir.mkdir(parents=True, exist_ok=True)
     exe_candidates = [
         terra_awg_dir / "terra-awg",
@@ -238,7 +261,7 @@ def run_stage1_terra_awg(
             log_fp.write(raw)
             sys.stdout.write(f"[AWG] {raw}")
             sys.stdout.flush()
-        rc = proc.wait(timeout=180)
+        rc = proc.wait(timeout=240)
     elapsed = time.monotonic() - t0
     if rc != 0:
         raise RuntimeError(f"Stage 1 terra-awg failed with exit code {rc}")
@@ -253,7 +276,7 @@ def run_stage1_terra_awg(
         + (f" + {base_png.name}" if base_png else ""),
         flush=True,
     )
-    return wlds[0], base_png
+    return wlds[0], base_png, elapsed
 
 
 def is_server_ready(line: str) -> bool:
@@ -272,7 +295,7 @@ def run_tml_server(
     config_path: Path,
     extra_env: Dict[str, str],
     log_path: Path,
-    timeout_sec: int = 420,
+    timeout_sec: int = 480,
     abort_on_bridge_disable: bool = False,
 ) -> Tuple[int, List[str], Optional[str]]:
     dotnet_bin = shutil.which("dotnet") or "dotnet"
@@ -378,7 +401,8 @@ def write_enabled_json(mods_dir: Path, mod_ids: List[str]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--preset", default="thorium-stars-starlight")
+    parser.add_argument("--case-name", default="")
+    parser.add_argument("--preset", default="medium-stars-starlight")
     parser.add_argument("--workshop-ids", default="")
     parser.add_argument("--world-size", default="small", choices=list(WORLD_SIZES.keys()))
     parser.add_argument("--terra-awg-dir", required=True)
@@ -404,16 +428,18 @@ def main() -> int:
     raw_ids = [x.strip() for x in args.workshop_ids.split(",") if x.strip()]
     if raw_ids:
         workshop_ids = raw_ids
-        preset_label = f"custom ({', '.join(workshop_ids)})"
+        preset_label = args.case_name or f"custom ({len(workshop_ids)} mods)"
     else:
         if args.preset not in PRESETS:
             raise ValueError(f"Unknown preset '{args.preset}' and no --workshop-ids provided")
         workshop_ids = PRESETS[args.preset]
-        preset_label = args.preset
+        preset_label = args.case_name or args.preset
 
-    width, height, autocreate_code = WORLD_SIZES[args.world_size]
-    world_name = "CI_AWG_Test"
+    width, height, autocreate_code, stage2_timeout, stage3_timeout = WORLD_SIZES[args.world_size]
+    safe_case = re.sub(r"[^A-Za-z0-9_]+", "_", preset_label).strip("_") or "CI_AWG_Test"
+    world_name = f"CI_{safe_case}"[:32]
 
+    # 1. Download Workshop mods
     installed_mods = download_workshop_mods(
         workshop_ids=workshop_ids,
         steamcmd_bin=Path(args.steamcmd),
@@ -422,7 +448,8 @@ def main() -> int:
     )
     selected_mod_names = [m["name"] for m in installed_mods]
 
-    base_wld, base_png = run_stage1_terra_awg(
+    # 2. Stage 1: Terra AWG v1.6.1
+    base_wld, base_png, s1_elapsed = run_stage1_terra_awg(
         terra_awg_dir=Path(args.terra_awg_dir),
         stage_dir=stage1_dir,
         width=width,
@@ -433,6 +460,7 @@ def main() -> int:
     if base_png and base_png.is_file():
         shutil.copy2(base_png, out_dir / "base-preview.png")
 
+    # 3. Stage 2: Headless Mod WorldGen via PocketHosterAwgBridge.tmod
     bridge_dest = mods_dir / "PocketHosterAwgBridge.tmod"
     shutil.copy2(Path(args.bridge_tmod), bridge_dest)
     write_enabled_json(mods_dir, selected_mod_names + ["PocketHosterAwgBridge"])
@@ -483,7 +511,7 @@ def main() -> int:
         config_path=inject_cfg,
         extra_env=stage2_env,
         log_path=out_dir / "stage2-modgen.log",
-        timeout_sec=480,
+        timeout_sec=stage2_timeout,
         abort_on_bridge_disable=True,
     )
     s2_elapsed = time.monotonic() - t2_start
@@ -496,6 +524,7 @@ def main() -> int:
         bridge_dest.unlink()
     write_enabled_json(mods_dir, selected_mod_names)
 
+    # 4. Stage 3: Normal server boot check (optional)
     s3_rc = None
     s3_lines: List[str] = []
     s3_fatal: Optional[str] = None
@@ -524,7 +553,7 @@ def main() -> int:
             config_path=boot_cfg,
             extra_env=common_env,
             log_path=out_dir / "stage3-boot.log",
-            timeout_sec=300,
+            timeout_sec=stage3_timeout,
             abort_on_bridge_disable=False,
         )
         s3_elapsed = time.monotonic() - t3_start
@@ -539,20 +568,20 @@ def main() -> int:
     def extract_matching(lines: List[str], prefix: str) -> List[str]:
         return [l for l in lines if prefix in l]
 
-    netcompat_lines = extract_matching(s2_lines + s3_lines, "[PocketHoster.NetCompat]")
+    netcompat_lines = sorted(set(extract_matching(s2_lines + s3_lines, "[PocketHoster.NetCompat]")))
     bridge_disabled_vanilla = extract_matching(s2_lines, "[AWG Bridge] Disabled ")
     bridge_genvars = extract_matching(s2_lines, "[AWG Bridge] Reconstructed GenVars:")
     bridge_tiles = extract_matching(s2_lines, "[AWG Bridge] Modded tiles placed by mod:")
     bridge_chests = extract_matching(s2_lines, "[AWG Bridge] Verified ")
     bridge_isolated = extract_matching(s2_lines, "[AWG Bridge] Isolated ")
-    disabled_mods_s2 = [
+    disabled_mods_s2 = sorted(set(
         m.group(1) for l in s2_lines
         if (m := re.search(r"An error occurred while loading ([A-Za-z0-9_]+)", l))
-    ]
-    disabled_mods_s3 = [
+    ))
+    disabled_mods_s3 = sorted(set(
         m.group(1) for l in s3_lines
         if (m := re.search(r"An error occurred while loading ([A-Za-z0-9_]+)", l))
-    ]
+    ))
     nre_s2 = [l for l in s2_lines if "NullReferenceException" in l or "Object reference not set" in l]
 
     failures: List[str] = []
@@ -565,7 +594,7 @@ def main() -> int:
     if not modded_png.is_file() or modded_png.stat().st_size == 0:
         failures.append("modded-preview.png was not rendered")
     if disabled_mods_s2:
-        failures.append(f"Mod(s) auto-disabled during Stage 2: {', '.join(sorted(set(disabled_mods_s2)))}")
+        failures.append(f"Mod(s) auto-disabled during Stage 2: {', '.join(disabled_mods_s2)}")
     if nre_s2:
         failures.append(f"Stage 2 had {len(nre_s2)} NullReferenceException(s)")
     if args.test_server_boot:
@@ -574,26 +603,48 @@ def main() -> int:
         elif not any(is_server_ready(l) for l in s3_lines):
             failures.append(f"Stage 3 normal server boot never reached 'Listening on port' (rc={s3_rc})")
         if disabled_mods_s3:
-            failures.append(f"Mod(s) auto-disabled during Stage 3 boot: {', '.join(sorted(set(disabled_mods_s3)))}")
+            failures.append(f"Mod(s) auto-disabled during Stage 3 boot: {', '.join(disabled_mods_s3)}")
+
+    passed = not failures
+    wld_mb = round(target_wld.stat().st_size / 1048576.0, 2) if target_wld.is_file() else 0.0
+    twld_kb = (target_twld.stat().st_size // 1024) if target_twld.is_file() else 0
+    png_kb = (modded_png.stat().st_size // 1024) if modded_png.is_file() else 0
+
+    summary_data: Dict[str, Any] = {
+        "case_name": preset_label,
+        "world_size": args.world_size,
+        "dimensions": f"{width}x{height}",
+        "passed": passed,
+        "mod_count": len(installed_mods),
+        "mods": installed_mods,
+        "stage1_sec": round(s1_elapsed, 1),
+        "stage2_sec": round(s2_elapsed, 1),
+        "stage2_rc": s2_rc,
+        "stage3_tested": bool(args.test_server_boot),
+        "stage3_sec": round(s3_elapsed, 1),
+        "stage3_rc": s3_rc,
+        "wld_mb": wld_mb,
+        "twld_kb": twld_kb,
+        "modded_png_kb": png_kb,
+        "bridge_vanilla_skip": bridge_disabled_vanilla[-1] if bridge_disabled_vanilla else "",
+        "genvars": bridge_genvars[-1] if bridge_genvars else "",
+        "modded_tiles": bridge_tiles[-1] if bridge_tiles else "",
+        "chests": bridge_chests[-1] if bridge_chests else "",
+        "isolated_warnings": bridge_isolated[:10],
+        "netcompat_redirects": netcompat_lines,
+        "disabled_mods_s2": disabled_mods_s2,
+        "disabled_mods_s3": disabled_mods_s3,
+        "failures": failures,
+    }
+    (out_dir / "summary.json").write_text(json.dumps(summary_data, indent=2) + "\n", encoding="utf-8")
 
     summary_lines = [
-        f"## AWG + Mod WorldGen CI Emulation ({'PASSED' if not failures else 'FAILED'})",
+        f"## AWG + Mod WorldGen CI Emulation: `{preset_label}` ({'PASSED' if passed else 'FAILED'})",
         "",
-        f"- **Preset:** `{preset_label}`",
         f"- **World Size:** `{args.world_size}` (`{width}x{height}`)",
-        f"- **Stage 2 Duration:** `{s2_elapsed:.1f}s` (exit `{s2_rc}`)",
-    ]
-    if args.test_server_boot:
-        summary_lines.append(f"- **Stage 3 Boot Duration:** `{s3_elapsed:.1f}s` (exit `{s3_rc}`)")
-    if target_wld.is_file():
-        twld_kb = f"{target_twld.stat().st_size // 1024} KB" if target_twld.is_file() else "missing"
-        summary_lines.append(
-            f"- **Output World:** `{target_wld.name}` ({target_wld.stat().st_size / 1048576:.2f} MB) + `.twld` ({twld_kb})"
-        )
-    if modded_png.is_file():
-        summary_lines.append(f"- **Post-Mod Map Preview:** `modded-preview.png` ({modded_png.stat().st_size // 1024} KB)")
-
-    summary_lines += [
+        f"- **Timings:** Stage 1 `{s1_elapsed:.1f}s` | Stage 2 `{s2_elapsed:.1f}s` (rc `{s2_rc}`)"
+        + (f" | Stage 3 Boot `{s3_elapsed:.1f}s` (rc `{s3_rc}`)" if args.test_server_boot else ""),
+        f"- **Output World:** `{target_wld.name}` ({wld_mb:.2f} MB) + `.twld` ({twld_kb} KB) | Preview: `modded-preview.png` ({png_kb} KB)",
         "",
         "### Tested Mods",
         "| Mod | Version | Built For tML | Workshop ID | Size |",
@@ -611,7 +662,7 @@ def main() -> int:
         ("Modded Tiles Placed", bridge_tiles[-1:]),
         ("Chest Integrity", bridge_chests[-1:]),
         ("Isolated Pass Warnings", bridge_isolated[:5]),
-        ("NetCompat Redirects", sorted(set(netcompat_lines))),
+        ("NetCompat Redirects", netcompat_lines),
     ]:
         if bucket:
             summary_lines.append(f"- **{label}:**")
@@ -631,7 +682,7 @@ def main() -> int:
             fp.write(summary_md)
 
     print("\n" + summary_md, flush=True)
-    return 1 if failures else 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
