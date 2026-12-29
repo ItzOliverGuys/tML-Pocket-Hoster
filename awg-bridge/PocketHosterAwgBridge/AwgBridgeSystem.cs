@@ -11,7 +11,6 @@ using Terraria.GameContent.Generation;
 using Terraria.ID;
 using Terraria.IO;
 using Terraria.Localization;
-using Terraria.Map;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.Utilities;
@@ -118,6 +117,18 @@ namespace PocketHosterAwgBridge
             _inAwgWorldGen = false;
         }
 
+        private void LogInfo(string message)
+        {
+            Mod.Logger.Info(message);
+            Console.WriteLine(message);
+        }
+
+        private void LogWarn(string message)
+        {
+            Mod.Logger.Warn(message);
+            Console.WriteLine(message);
+        }
+
         public override void SaveWorldData(TagCompound tag)
         {
             string outPath = _pendingMapOutputPath;
@@ -130,7 +141,7 @@ namespace PocketHosterAwgBridge
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Failed to render post-mod map preview: {ex.Message}");
+                LogWarn($"[AWG Bridge] Failed to render post-mod map preview: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -179,13 +190,13 @@ namespace PocketHosterAwgBridge
 
                     string msg = $"{_inner.Name}: {root.GetType().Name} - {root.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
+                    _bridgeLogWarn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
                     string msg = $"{_inner.Name}: {ex.GetType().Name} - {ex.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
+                    _bridgeLogWarn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
                 }
                 finally
                 {
@@ -224,7 +235,7 @@ namespace PocketHosterAwgBridge
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Could not install GenerateWorld hook: {ex.Message}");
+                LogWarn($"[AWG Bridge] Could not install GenerateWorld hook: {ex.Message}");
             }
         }
 
@@ -249,7 +260,7 @@ namespace PocketHosterAwgBridge
                 {
                     Action<Action> hook = orig =>
                     {
-                        Mod.Logger.Info("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
+                        LogInfo("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
                     };
                     MonoModHooks.Add(preloadMethod, hook);
                 }
@@ -257,17 +268,17 @@ namespace PocketHosterAwgBridge
                 {
                     Action<Action<object>, object> hook = (orig, self) =>
                     {
-                        Mod.Logger.Info("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
+                        LogInfo("[AWG Bridge] Skipped SubworldLibrary.PreloadSubserver() during temporary AWG WorldGen.");
                     };
                     MonoModHooks.Add(preloadMethod, hook);
                 }
 
                 _subworldHookInstalled = true;
-                Mod.Logger.Info("[AWG Bridge] Guarded SubworldLibrary.PreloadSubserver() for headless AWG WorldGen.");
+                LogInfo("[AWG Bridge] Guarded SubworldLibrary.PreloadSubserver() for headless AWG WorldGen.");
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] SubworldLibrary preload guard skipped: {ex.Message}");
+                LogWarn($"[AWG Bridge] SubworldLibrary preload guard skipped: {ex.Message}");
             }
         }
 
@@ -291,7 +302,7 @@ namespace PocketHosterAwgBridge
                     GenPass bp = passes[bridgeIdx];
                     passes.RemoveAt(bridgeIdx);
                     passes.Insert(0, bp);
-                    Mod.Logger.Info($"[AWG Bridge] Promoted '{BridgePassName}' from index {bridgeIdx} to index 0.");
+                    LogInfo($"[AWG Bridge] Promoted '{BridgePassName}' from index {bridgeIdx} to index 0.");
                 }
 
                 // 2. Guarantee finalizePass executes strictly last (after all mods & Final Cleanup).
@@ -318,7 +329,7 @@ namespace PocketHosterAwgBridge
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Failed to prepare WorldGen passes: {ex.Message}");
+                LogWarn($"[AWG Bridge] Failed to prepare WorldGen passes: {ex.Message}");
             }
         }
 
@@ -401,14 +412,14 @@ namespace PocketHosterAwgBridge
                     }
                 }
 
-                Mod.Logger.Info(
+                LogInfo(
                     $"[AWG Bridge] Disabled {disabledVanilla} vanilla passes (skipped {disabledSkipped}) for '{Path.GetFileName(awgPath)}'; running {activeNames.Count} modded/cleanup passes.");
                 if (activeNames.Count > 0)
                 {
                     string previewList = string.Join(", ", activeNames.Take(50));
                     if (activeNames.Count > 50)
                         previewList += $" (+{activeNames.Count - 50} more)";
-                    Mod.Logger.Info($"[AWG Bridge] Active passes: {previewList}");
+                    LogInfo($"[AWG Bridge] Active passes: {previewList}");
                 }
 
                 progress.Message = "Loading Terra AWG base world into memory...";
@@ -428,7 +439,7 @@ namespace PocketHosterAwgBridge
 
                 if (_isolatedFailures.Count > 0)
                 {
-                    Mod.Logger.Warn(
+                    LogWarn(
                         $"[AWG Bridge] Isolated {_isolatedFailures.Count} mod pass warning(s) without aborting generation: " +
                         string.Join(" | ", _isolatedFailures.Take(10)));
                 }
@@ -510,16 +521,16 @@ namespace PocketHosterAwgBridge
                     preWorldGen.Invoke(null, null);
                     WorldGen.gen = true;
                     WorldGen.noTileActions = false;
-                    Mod.Logger.Info("[AWG Bridge] Re-ran SystemLoader.PreWorldGen() on loaded Terra AWG world.");
+                    LogInfo("[AWG Bridge] Re-ran SystemLoader.PreWorldGen() on loaded Terra AWG world.");
                 }
             }
             catch (TargetInvocationException tie)
             {
-                Mod.Logger.Warn($"[AWG Bridge] PreWorldGen re-init warning: {tie.InnerException?.Message ?? tie.Message}");
+                LogWarn($"[AWG Bridge] PreWorldGen re-init warning: {tie.InnerException?.Message ?? tie.Message}");
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] PreWorldGen re-init warning: {ex.Message}");
+                LogWarn($"[AWG Bridge] PreWorldGen re-init warning: {ex.Message}");
             }
         }
 
@@ -541,11 +552,11 @@ namespace PocketHosterAwgBridge
                 SetStaticMember(typeof(Liquid), "numLiquid", 0);
                 SetStaticMember(typeof(LiquidBuffer), "numLiquidBuffer", 0);
 
-                Mod.Logger.Info("[AWG Bridge] Settled modded liquids cleanly before saving.");
+                LogInfo("[AWG Bridge] Settled modded liquids cleanly before saving.");
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Liquid settlement warning: {ex.Message}");
+                LogWarn($"[AWG Bridge] Liquid settlement warning: {ex.Message}");
             }
         }
 
@@ -584,11 +595,11 @@ namespace PocketHosterAwgBridge
                         }
                     }
                 }
-                Mod.Logger.Info($"[AWG Bridge] Framed {framed} modded/boundary solid tiles safely.");
+                LogInfo($"[AWG Bridge] Framed {framed} modded/boundary solid tiles safely.");
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Solid tile framing warning: {ex.Message}");
+                LogWarn($"[AWG Bridge] Solid tile framing warning: {ex.Message}");
             }
         }
 
@@ -653,11 +664,11 @@ namespace PocketHosterAwgBridge
                     }
                 }
 
-                Mod.Logger.Info($"[AWG Bridge] Verified {validChests} valid chests (pruned {prunedChests} orphaned chests, {prunedSigns} signs).");
+                LogInfo($"[AWG Bridge] Verified {validChests} valid chests (pruned {prunedChests} orphaned chests, {prunedSigns} signs).");
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Chest/sign integrity check warning: {ex.Message}");
+                LogWarn($"[AWG Bridge] Chest/sign integrity check warning: {ex.Message}");
             }
         }
 
@@ -722,12 +733,12 @@ namespace PocketHosterAwgBridge
                 }
                 if (clampedNpcs > 0)
                 {
-                    Mod.Logger.Info($"[AWG Bridge] Clamped {clampedNpcs} out-of-bounds NPC(s) safely to spawn ({sx},{groundY}).");
+                    LogInfo($"[AWG Bridge] Clamped {clampedNpcs} out-of-bounds NPC(s) safely to spawn ({sx},{groundY}).");
                 }
             }
             catch (Exception ex)
             {
-                Mod.Logger.Warn($"[AWG Bridge] Spawn/NPC bounds check warning: {ex.Message}");
+                LogWarn($"[AWG Bridge] Spawn/NPC bounds check warning: {ex.Message}");
             }
         }
 
@@ -1222,7 +1233,7 @@ namespace PocketHosterAwgBridge
                 SetGenVar("goldBar", WorldGen.SavedOreTiers.Gold == TileID.Platinum ? ItemID.PlatinumBar : ItemID.GoldBar);
             }
 
-            Mod.Logger.Info(
+            LogInfo(
                 $"[AWG Bridge] Reconstructed GenVars: size={w}x{h}, surface=[{realSurfaceMinY}..{realSurfaceMaxY}], " +
                 $"islands={islandCount}, dungeon=[{dMinX}..{dMaxX},{dMinY}..{dMaxY}] (side={dungeonSide}), " +
                 $"snow=[{snowMinX}..{snowMaxX},{snowMinY}..{snowMaxY}], jungle=[{jungleMinX}..{jungleMaxX}], " +
@@ -1230,7 +1241,7 @@ namespace PocketHosterAwgBridge
         }
 
         // =========================================================================
-        // Post-Mod Full-World Map Preview PNG Renderer (Low-RAM Streaming Encoder)
+        // Post-Mod Full-World Map Preview PNG Renderer (Headless-Safe, Zero-MapHelper)
         // =========================================================================
 
         private void RenderPostModMapPng(string outputPath)
@@ -1241,35 +1252,49 @@ namespace PocketHosterAwgBridge
                 return;
 
             var sw = Stopwatch.StartNew();
-            bool useMapHelper = TryInitMapHelper();
 
             int tileCount = Math.Max(TileID.Count, TileLoader.TileCount);
             int wallCount = Math.Max(WallID.Count, WallLoader.WallCount);
-            var modTileColors = new Color[tileCount];
-            var modTileHasColor = new bool[tileCount];
-            var modWallColors = new Color[wallCount];
-            var modWallHasColor = new bool[wallCount];
+            var tileColors = new Color[tileCount];
+            var tileHasColor = new bool[tileCount];
+            var wallColors = new Color[wallCount];
+            var wallHasColor = new bool[wallCount];
             var tileOwnerMod = new string[tileCount];
 
-            int loaderTileColors = LoadRegisteredModMapColors("tileEntries", modTileColors, modTileHasColor, TileID.Count);
-            int loaderWallColors = LoadRegisteredModMapColors("wallEntries", modWallColors, modWallHasColor, WallID.Count);
+            // 1. Precompute rich vanilla tile & wall palettes (pure data — never calls
+            //    client-only MapHelper APIs that throw NullReferenceException on dedicated servers).
+            for (int t = 0; t < TileID.Count; t++)
+            {
+                tileColors[t] = ComputeVanillaTileColor((ushort)t);
+                tileHasColor[t] = true;
+            }
+            for (int wl = 0; wl < WallID.Count; wl++)
+            {
+                wallColors[wl] = ComputeVanillaWallColor((ushort)wl);
+                wallHasColor[wl] = true;
+            }
 
+            // 2. Pull real mod-author colors from MapLoader.tileEntries / wallEntries.
+            int loaderTileColors = LoadRegisteredModMapColors("tileEntries", tileColors, tileHasColor, TileID.Count);
+            int loaderWallColors = LoadRegisteredModMapColors("wallEntries", wallColors, wallHasColor, WallID.Count);
+
+            // 3. Guarantee every modded tile & wall has a vivid, biome-appropriate color.
             for (int t = TileID.Count; t < tileCount; t++)
             {
                 ModTile mt = ModContent.GetModTile(t);
                 tileOwnerMod[t] = mt?.Mod?.Name ?? "UnknownMod";
-                if (!modTileHasColor[t])
+                if (!tileHasColor[t])
                 {
-                    modTileColors[t] = ComputeModTileColor(t);
-                    modTileHasColor[t] = true;
+                    tileColors[t] = ComputeModTileColor(t);
+                    tileHasColor[t] = true;
                 }
             }
             for (int wl = WallID.Count; wl < wallCount; wl++)
             {
-                if (!modWallHasColor[wl])
+                if (!wallHasColor[wl])
                 {
-                    modWallColors[wl] = ComputeModWallColor(wl);
-                    modWallHasColor[wl] = true;
+                    wallColors[wl] = ComputeModWallColor(wl);
+                    wallHasColor[wl] = true;
                 }
             }
 
@@ -1280,6 +1305,7 @@ namespace PocketHosterAwgBridge
             string idatTemp = outputPath + ".idat.tmp";
             string pngTemp = outputPath + ".tmp";
             int moddedTilesSeen = 0;
+            int moddedWallsSeen = 0;
             var perModTiles = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             try
@@ -1303,123 +1329,48 @@ namespace PocketHosterAwgBridge
                         {
                             Tile tile = Main.tile[x, y];
                             Color c = bg;
-                            bool resolved = false;
 
                             if (tile.HasTile)
                             {
                                 ushort tt = tile.TileType;
-                                if (tt >= TileID.Count && tt < tileCount)
+                                if (tt < tileCount)
                                 {
-                                    moddedTilesSeen++;
-                                    string owner = tileOwnerMod[tt];
-                                    perModTiles.TryGetValue(owner, out int prev);
-                                    perModTiles[owner] = prev + 1;
-
-                                    if (useMapHelper && MapHelperHasTile(tt))
+                                    c = tileColors[tt];
+                                    if (tt >= TileID.Count)
                                     {
-                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                        if (mt.Type > 0)
-                                        {
-                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
-                                            if (mc.A > 0)
-                                            {
-                                                c = mc;
-                                                resolved = true;
-                                            }
-                                        }
-                                    }
-                                    if (!resolved)
-                                    {
-                                        c = modTileColors[tt];
-                                        resolved = true;
+                                        moddedTilesSeen++;
+                                        string owner = tileOwnerMod[tt];
+                                        perModTiles.TryGetValue(owner, out int prev);
+                                        perModTiles[owner] = prev + 1;
                                     }
                                 }
                                 else
                                 {
-                                    if (useMapHelper)
-                                    {
-                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                        if (mt.Type > 0)
-                                        {
-                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
-                                            if (mc.A > 0)
-                                            {
-                                                c = mc;
-                                                resolved = true;
-                                            }
-                                        }
-                                    }
-                                    if (!resolved)
-                                    {
-                                        c = FallbackVanillaTileColor(tt);
-                                        resolved = true;
-                                    }
+                                    c = new Color(180, 120, 210);
                                 }
                             }
                             else if (tile.LiquidAmount > 0)
                             {
                                 c = tile.LiquidType switch
                                 {
-                                    LiquidID.Lava => new Color(245, 76, 30),
-                                    LiquidID.Honey => new Color(245, 190, 35),
-                                    LiquidID.Shimmer => new Color(215, 115, 255),
-                                    _ => new Color(36, 110, 215),
+                                    LiquidID.Lava => new Color(253, 55, 16),
+                                    LiquidID.Honey => new Color(254, 194, 20),
+                                    LiquidID.Shimmer => new Color(215, 120, 255),
+                                    _ => new Color(24, 96, 215),
                                 };
-                                resolved = true;
                             }
                             else if (tile.WallType > 0)
                             {
                                 ushort wt = tile.WallType;
-                                if (wt >= WallID.Count && wt < wallCount)
+                                if (wt < wallCount)
                                 {
-                                    if (useMapHelper && MapHelperHasWall(wt))
-                                    {
-                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                        if (mt.Type > 0)
-                                        {
-                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
-                                            if (mc.A > 0)
-                                            {
-                                                c = mc;
-                                                resolved = true;
-                                            }
-                                        }
-                                    }
-                                    if (!resolved)
-                                    {
-                                        c = modWallColors[wt];
-                                        resolved = true;
-                                    }
+                                    c = wallColors[wt];
+                                    if (wt >= WallID.Count)
+                                        moddedWallsSeen++;
                                 }
                                 else
                                 {
-                                    if (useMapHelper)
-                                    {
-                                        MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                        if (mt.Type > 0)
-                                        {
-                                            Color mc = MapHelper.GetMapTileXnaColor(ref mt);
-                                            if (mc.A > 0)
-                                            {
-                                                c = mc;
-                                                resolved = true;
-                                            }
-                                        }
-                                    }
-                                    if (!resolved)
-                                    {
-                                        c = FallbackVanillaWallColor(wt);
-                                    }
-                                }
-                            }
-                            else if (useMapHelper)
-                            {
-                                MapTile mt = MapHelper.CreateMapTile(x, y, 255);
-                                if (mt.Type > 0)
-                                {
-                                    Color mc = MapHelper.GetMapTileXnaColor(ref mt);
-                                    if (mc.A > 0)
-                                        c = mc;
+                                    c = new Color(78, 68, 64);
                                 }
                             }
 
@@ -1437,16 +1388,17 @@ namespace PocketHosterAwgBridge
                 sw.Stop();
 
                 long sizeBytes = new FileInfo(outputPath).Length;
-                Mod.Logger.Info(
-                    $"[AWG Bridge] Rendered post-mod map preview ({w}x{h}, {sizeBytes / 1024} KB, {moddedTilesSeen} modded tiles, " +
-                    $"mapHelper={useMapHelper}, modColors={loaderTileColors}t/{loaderWallColors}w) in {sw.ElapsedMilliseconds}ms.");
+                LogInfo(
+                    $"[AWG Bridge] Rendered post-mod map preview ({w}x{h}, {sizeBytes / 1024} KB, " +
+                    $"{moddedTilesSeen} modded tiles, {moddedWallsSeen} modded walls, " +
+                    $"modColors={loaderTileColors}t/{loaderWallColors}w) in {sw.ElapsedMilliseconds}ms.");
 
                 if (perModTiles.Count > 0)
                 {
                     string breakdown = string.Join(", ", perModTiles
                         .OrderByDescending(kv => kv.Value)
                         .Select(kv => $"{kv.Key}={kv.Value}"));
-                    Mod.Logger.Info($"[AWG Bridge] Modded tiles placed by mod: {breakdown}");
+                    LogInfo($"[AWG Bridge] Modded tiles placed by mod: {breakdown}");
                 }
             }
             finally
@@ -1482,8 +1434,20 @@ namespace PocketHosterAwgBridge
                         if (entry == null)
                             continue;
                         Type et = entry.GetType();
-                        FieldInfo colorField = et.GetField("color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                        if (colorField?.GetValue(entry) is Color col && col.A > 0)
+                        Color? found = null;
+                        FieldInfo cf = et.GetField("color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                            ?? et.GetField("Color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        if (cf?.GetValue(entry) is Color c1)
+                            found = c1;
+                        else
+                        {
+                            PropertyInfo cp = et.GetProperty("Color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                                ?? et.GetProperty("color", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                            if (cp?.GetValue(entry) is Color c2)
+                                found = c2;
+                        }
+
+                        if (found is Color col && col.A > 0)
                         {
                             colors[id] = col;
                             hasColor[id] = true;
@@ -1499,71 +1463,180 @@ namespace PocketHosterAwgBridge
             return loaded;
         }
 
-        private static bool TryInitMapHelper()
-        {
-            try
-            {
-                FieldInfo colorLookupField = typeof(MapHelper).GetField("colorLookup", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                if (colorLookupField?.GetValue(null) == null)
-                {
-                    MethodInfo initMethod = typeof(MapHelper).GetMethod("Initialize", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, null, Type.EmptyTypes, null);
-                    initMethod?.Invoke(null, null);
-                }
-                return colorLookupField?.GetValue(null) != null;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private static bool MapHelperHasTile(int tileType)
-        {
-            try
-            {
-                FieldInfo tileLookupField = typeof(MapHelper).GetField("tileLookup", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                if (tileLookupField?.GetValue(null) is ushort[] lookup && tileType >= 0 && tileType < lookup.Length)
-                    return lookup[tileType] > 0;
-            }
-            catch
-            {
-            }
-            return false;
-        }
-
-        private static bool MapHelperHasWall(int wallType)
-        {
-            try
-            {
-                FieldInfo wallLookupField = typeof(MapHelper).GetField("wallLookup", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                if (wallLookupField?.GetValue(null) is ushort[] lookup && wallType >= 0 && wallType < lookup.Length)
-                    return lookup[wallType] > 0;
-            }
-            catch
-            {
-            }
-            return false;
-        }
-
         private static Color ComputeBackgroundColor(int y, int surfaceY, int rockY, int hellY, int h)
         {
             if (y < surfaceY)
-            {
-                float t = surfaceY > 0 ? Math.Clamp(y / (float)surfaceY, 0f, 1f) : 0f;
-                return new Color(
-                    (int)(36 + t * 94),
-                    (int)(64 + t * 124),
-                    (int)(135 + t * 105));
-            }
+                return new Color(155, 209, 255);
             if (y < rockY)
-                return new Color(88, 62, 46);
+                return new Color(98, 70, 52);
             if (y < hellY)
-                return new Color(62, 62, 68);
+                return new Color(74, 74, 78);
             float ht = Math.Clamp((y - hellY) / (float)Math.Max(1, h - hellY), 0f, 1f);
             return new Color(
-                (int)(56 + ht * 50),
-                (int)(26 + ht * 10),
-                (int)(26 + ht * 6));
+                (int)(54 + ht * 32),
+                (int)(28 + ht * 10),
+                (int)(28 + ht * 6));
+        }
+
+        private static Color ComputeVanillaTileColor(ushort t)
+        {
+            switch (t)
+            {
+                case TileID.Dirt: return new Color(151, 107, 75);
+                case TileID.Stone: return new Color(128, 128, 128);
+                case TileID.Grass: return new Color(28, 216, 94);
+                case TileID.ClayBlock: return new Color(146, 81, 68);
+                case TileID.Silt: return new Color(108, 108, 118);
+                case TileID.Slush: return new Color(138, 166, 178);
+                case TileID.Sand: return new Color(211, 198, 111);
+                case TileID.HardenedSand: return new Color(201, 162, 100);
+                case TileID.Sandstone: return new Color(178, 132, 82);
+                case TileID.Ebonsand:
+                case TileID.CorruptHardenedSand:
+                case TileID.CorruptSandstone: return new Color(103, 94, 130);
+                case TileID.Crimsand:
+                case TileID.CrimsonHardenedSand:
+                case TileID.CrimsonSandstone: return new Color(138, 66, 68);
+                case TileID.Pearlsand:
+                case TileID.HallowHardenedSand:
+                case TileID.HallowSandstone: return new Color(214, 190, 216);
+                case TileID.SnowBlock: return new Color(216, 238, 244);
+                case TileID.IceBlock:
+                case TileID.BreakableIce: return new Color(144, 195, 232);
+                case TileID.CorruptIce: return new Color(140, 122, 186);
+                case TileID.FleshIce: return new Color(196, 108, 116);
+                case TileID.HallowedIce: return new Color(210, 152, 224);
+                case TileID.Mud: return new Color(92, 68, 73);
+                case TileID.JungleGrass: return new Color(143, 215, 29);
+                case TileID.MushroomGrass: return new Color(78, 106, 234);
+                case TileID.Ash: return new Color(68, 68, 76);
+                case TileID.AshGrass: return new Color(210, 92, 34);
+                case TileID.Ebonstone:
+                case TileID.CorruptGrass: return new Color(108, 92, 148);
+                case TileID.Crimstone:
+                case TileID.CrimsonGrass: return new Color(176, 56, 64);
+                case TileID.Pearlstone:
+                case TileID.HallowedGrass: return new Color(176, 152, 198);
+                case TileID.BlueDungeonBrick:
+                case TileID.CrackedBlueDungeonBrick: return new Color(66, 86, 134);
+                case TileID.GreenDungeonBrick:
+                case TileID.CrackedGreenDungeonBrick: return new Color(62, 114, 92);
+                case TileID.PinkDungeonBrick:
+                case TileID.CrackedPinkDungeonBrick: return new Color(138, 74, 124);
+                case TileID.LihzahrdBrick: return new Color(141, 56, 0);
+                case TileID.Hive:
+                case TileID.HoneyBlock: return new Color(214, 144, 24);
+                case TileID.CrispyHoneyBlock: return new Color(132, 82, 42);
+                case TileID.Marble: return new Color(218, 220, 228);
+                case TileID.Granite: return new Color(48, 44, 88);
+                case TileID.Obsidian:
+                case TileID.ObsidianBrick: return new Color(62, 54, 92);
+                case TileID.Hellstone:
+                case TileID.HellstoneBrick: return new Color(188, 66, 48);
+                case TileID.SandstoneBrick: return new Color(196, 174, 116);
+                case TileID.Cloud: return new Color(238, 245, 252);
+                case TileID.RainCloud:
+                case TileID.SnowCloud: return new Color(182, 196, 212);
+                case TileID.Sunplate: return new Color(184, 156, 88);
+                case TileID.WoodBlock:
+                case TileID.LivingWood:
+                case TileID.Trees:
+                case TileID.PalmTree: return new Color(151, 107, 75);
+                case TileID.LeafBlock:
+                case TileID.Cactus: return new Color(44, 166, 72);
+                case TileID.Cobweb: return new Color(212, 212, 216);
+                case TileID.MinecartTrack: return new Color(168, 168, 176);
+                case TileID.Containers:
+                case TileID.Containers2: return new Color(245, 200, 58);
+                case TileID.Heart: return new Color(232, 58, 118);
+                case TileID.ShadowOrbs: return new Color(172, 84, 206);
+                case TileID.DemonAltar: return new Color(156, 78, 128);
+                case TileID.Copper: return new Color(196, 114, 62);
+                case TileID.Tin: return new Color(172, 166, 124);
+                case TileID.Iron: return new Color(168, 146, 134);
+                case TileID.Lead: return new Color(96, 112, 128);
+                case TileID.Silver: return new Color(184, 196, 202);
+                case TileID.Tungsten: return new Color(148, 182, 156);
+                case TileID.Gold: return new Color(224, 196, 62);
+                case TileID.Platinum: return new Color(188, 204, 214);
+                case TileID.Demonite: return new Color(118, 104, 210);
+                case TileID.Crimtane: return new Color(204, 62, 72);
+            }
+
+            if (TileID.Search.TryGetName(t, out string tName) && !string.IsNullOrEmpty(tName))
+            {
+                string low = tName.ToLowerInvariant();
+                if (low.Contains("grass") || low.Contains("vine") || low.Contains("plant") || low.Contains("leaf") || low.Contains("moss"))
+                    return new Color(56, 172, 74);
+                if (low.Contains("snow") || low.Contains("ice"))
+                    return new Color(178, 218, 236);
+                if (low.Contains("sand") || low.Contains("desert"))
+                    return new Color(196, 164, 102);
+                if (low.Contains("crimson") || low.Contains("crim") || low.Contains("flesh"))
+                    return new Color(168, 58, 66);
+                if (low.Contains("corrupt") || low.Contains("ebon"))
+                    return new Color(108, 92, 148);
+                if (low.Contains("hallow") || low.Contains("pearl"))
+                    return new Color(192, 156, 210);
+                if (low.Contains("dungeon"))
+                    return new Color(82, 96, 132);
+                if (low.Contains("wood") || low.Contains("tree") || low.Contains("plank"))
+                    return new Color(144, 102, 70);
+                if (low.Contains("brick") || low.Contains("stone") || low.Contains("slab"))
+                    return new Color(132, 132, 138);
+                if (low.Contains("ore") || low.Contains("gem") || low.Contains("crystal"))
+                    return new Color(214, 186, 106);
+                if (low.Contains("chest") || low.Contains("pot") || low.Contains("crate"))
+                    return new Color(216, 174, 78);
+            }
+            return new Color(142, 136, 130);
+        }
+
+        private static Color ComputeVanillaWallColor(ushort wt)
+        {
+            if (WallID.Search.TryGetName(wt, out string wName) && !string.IsNullOrEmpty(wName))
+            {
+                string low = wName.ToLowerInvariant();
+                if (low.Contains("dirt") || low.Contains("cave"))
+                    return new Color(88, 62, 46);
+                if (low.Contains("stone") || low.Contains("rock"))
+                    return new Color(72, 72, 76);
+                if (low.Contains("mud") || low.Contains("jungle") || low.Contains("leaf") || low.Contains("grass"))
+                    return new Color(56, 74, 48);
+                if (low.Contains("snow") || low.Contains("ice"))
+                    return new Color(118, 152, 178);
+                if (low.Contains("sand") || low.Contains("desert"))
+                    return new Color(134, 104, 62);
+                if (low.Contains("crimson") || low.Contains("crim") || low.Contains("flesh"))
+                    return new Color(98, 38, 44);
+                if (low.Contains("corrupt") || low.Contains("ebon"))
+                    return new Color(68, 56, 94);
+                if (low.Contains("bluedungeon"))
+                    return new Color(42, 54, 86);
+                if (low.Contains("greendungeon"))
+                    return new Color(38, 72, 58);
+                if (low.Contains("pinkdungeon"))
+                    return new Color(88, 48, 80);
+                if (low.Contains("lihzahrd"))
+                    return new Color(82, 34, 8);
+                if (low.Contains("hive"))
+                    return new Color(128, 82, 18);
+                if (low.Contains("granite"))
+                    return new Color(32, 30, 62);
+                if (low.Contains("marble"))
+                    return new Color(142, 144, 154);
+                if (low.Contains("mushroom"))
+                    return new Color(42, 54, 118);
+                if (low.Contains("obsidian") || low.Contains("hellstone") || low.Contains("lava") || low.Contains("ember"))
+                    return new Color(58, 38, 44);
+                if (low.Contains("spider"))
+                    return new Color(44, 38, 44);
+                if (low.Contains("wood") || low.Contains("plank"))
+                    return new Color(92, 66, 46);
+                if (low.Contains("cloud"))
+                    return new Color(192, 206, 224);
+            }
+            return new Color(76, 66, 62);
         }
 
         private static Color ComputeModTileColor(int tileType)
@@ -1578,6 +1651,8 @@ namespace PocketHosterAwgBridge
                 return HsvToColor((hash % 360) / 360f, 0.78f, 0.96f);
             if (name.Contains("chest") || name.Contains("crate") || name.Contains("relic") || name.Contains("trophy"))
                 return new Color(245, 202, 66);
+            if (name.Contains("aquatic") || name.Contains("marine") || name.Contains("depth") || name.Contains("coral") || name.Contains("kelp"))
+                return JitterColor(new Color(44, 142, 168), hash, 22);
             if (name.Contains("vitric") || name.Contains("glass") || name.Contains("neon") || name.Contains("star") || name.Contains("celestial"))
                 return JitterColor(new Color(92, 224, 232), hash, 22);
             if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost") || name.Contains("cryo") || name.Contains("glacier") || name.Contains("permafrost"))
@@ -1609,7 +1684,9 @@ namespace PocketHosterAwgBridge
             uint hash = Fnv1a(fullName);
 
             Color baseCol;
-            if (name.Contains("vitric") || name.Contains("glass") || name.Contains("neon") || name.Contains("star"))
+            if (name.Contains("aquatic") || name.Contains("marine") || name.Contains("depth") || name.Contains("coral"))
+                baseCol = new Color(28, 78, 102);
+            else if (name.Contains("vitric") || name.Contains("glass") || name.Contains("neon") || name.Contains("star"))
                 baseCol = new Color(54, 124, 140);
             else if (name.Contains("ice") || name.Contains("snow") || name.Contains("frost") || name.Contains("permafrost"))
                 baseCol = new Color(92, 128, 148);
@@ -1628,31 +1705,6 @@ namespace PocketHosterAwgBridge
 
             return JitterColor(baseCol, hash, 12);
         }
-
-        private static Color FallbackVanillaTileColor(ushort t) => t switch
-        {
-            TileID.Dirt => new Color(151, 107, 75),
-            TileID.Stone => new Color(128, 128, 128),
-            TileID.Grass => new Color(28, 216, 94),
-            TileID.Sand or TileID.HardenedSand => new Color(211, 198, 111),
-            TileID.Sandstone => new Color(178, 140, 88),
-            TileID.SnowBlock => new Color(211, 236, 241),
-            TileID.IceBlock => new Color(144, 195, 232),
-            TileID.Mud => new Color(92, 68, 73),
-            TileID.JungleGrass => new Color(143, 215, 29),
-            TileID.Ash => new Color(68, 68, 76),
-            TileID.Ebonstone or TileID.CorruptGrass => new Color(108, 92, 148),
-            TileID.Crimstone or TileID.CrimsonGrass => new Color(176, 56, 64),
-            TileID.BlueDungeonBrick => new Color(66, 86, 134),
-            TileID.GreenDungeonBrick => new Color(62, 114, 92),
-            TileID.PinkDungeonBrick => new Color(138, 74, 124),
-            TileID.LihzahrdBrick => new Color(141, 56, 0),
-            TileID.Cloud or TileID.RainCloud => new Color(235, 242, 250),
-            TileID.Containers or TileID.Containers2 => new Color(245, 200, 58),
-            _ => new Color(150, 142, 134),
-        };
-
-        private static Color FallbackVanillaWallColor(ushort wt) => new Color(76, 66, 62);
 
         private static uint Fnv1a(string s)
         {
