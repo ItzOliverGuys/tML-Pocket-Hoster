@@ -1,0 +1,195 @@
+name: Emulate AWG + Mod WorldGen (CI Test Harness)
+
+on:
+  push:
+    branches: [test/awg-subworld-fix]
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: 'Modpack preset to emulate (ignored if workshop_ids is set)'
+        type: choice
+        default: 'thorium-stars-starlight'
+        options:
+          - thorium
+          - thorium-stars-starlight
+          - net10-compat
+          - calamity
+          - full-pack
+      workshop_ids:
+        description: 'Optional comma-separated Steam Workshop IDs (overrides preset)'
+        type: string
+        default: ''
+      world_size:
+        description: 'Terra AWG world dimensions'
+        type: choice
+        default: 'small'
+        options:
+          - small
+          - medium
+          - large
+      test_server_boot:
+        description: 'Also boot generated .wld/.twld without bridge to verify normal server startup'
+        type: boolean
+        default: true
+      test_hide_android:
+        description: 'Preload native x86_64 hide_android.so (verifies HIDE_ANDROID_EXE + MonoMod)'
+        type: boolean
+        default: true
+
+jobs:
+  emulate-awg-modgen:
+    name: Emulate AWG + Mod WorldGen (${{ inputs.preset || 'thorium-stars-starlight' }} / ${{ inputs.world_size || 'small' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install native deps (steamcmd 32-bit runtime + libpng for Terra AWG)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lib32gcc-s1 libpng-dev zlib1g-dev build-essential cmake
+
+      - name: Cache Terra AWG v1.6.1 Linux x64 binary
+        id: terra-cache
+        uses: actions/cache@v5
+        with:
+          path: /tmp/terra-awg-v1.6.1
+          key: terra-awg-linux-x64-v1.6.1-v1
+
+      - name: Download or compile Terra AWG v1.6.1 (Linux x64)
+        if: steps.terra-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/terra-awg-v1.6.1
+          ASSET_URL="$(curl -fsSL https://api.github.com/repos/alpha0010/terra-awg/releases/tags/v1.6.1 | python3 -c 'import json, sys; d = json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets", []) if "linux" in a.get("name", "").lower() and "arm" not in a.get("name", "").lower() and a.get("name", "").lower().endswith((".zip", ".tar.gz", ".tgz"))), ""))' || true)"
+
+          if [ -n "$ASSET_URL" ]; then
+            echo "Downloading official Terra AWG v1.6.1 Linux asset: $ASSET_URL"
+            curl -fsSL -L "$ASSET_URL" -o /tmp/terra-awg-release.pkg
+            if echo "$ASSET_URL" | grep -q '\.zip$'; then
+              unzip -qo /tmp/terra-awg-release.pkg -d /tmp/terra-awg-v1.6.1
+            else
+              tar -xf /tmp/terra-awg-release.pkg -C /tmp/terra-awg-v1.6.1
+            fi
+            chmod +x /tmp/terra-awg-v1.6.1/terra-awg 2>/dev/null || true
+          fi
+
+          if [ ! -x /tmp/terra-awg-v1.6.1/terra-awg ]; then
+            echo "Compiling alpha0010/terra-awg v1.6.1 natively for Linux x64..."
+            rm -rf /tmp/terra-awg-src
+            git clone --branch v1.6.1 --depth 1 https://github.com/alpha0010/terra-awg.git /tmp/terra-awg-src
+            cd /tmp/terra-awg-src
+            if [ -f Makefile ]; then
+              make -j"$(nproc)"
+            elif [ -f CMakeLists.txt ]; then
+              cmake -B build -DCMAKE_BUILD_TYPE=Release
+              cmake --build build -j"$(nproc)"
+            else
+              echo "No Makefile or CMakeLists.txt found in terra-awg v1.6.1"
+              exit 1
+            fi
+            BIN="$(find /tmp/terra-awg-src -maxdepth 3 -type f -name 'terra-awg' -perm -u+x | head -n 1)"
+            [ -n "$BIN" ] || { echo "terra-awg binary not produced"; exit 1; }
+            cp "$BIN" /tmp/terra-awg-v1.6.1/terra-awg
+            [ -f /tmp/terra-awg-src/terra-awg.ini ] && cp /tmp/terra-awg-src/terra-awg.ini /tmp/terra-awg-v1.6.1/terra-awg.ini
+          fi
+          ls -la /tmp/terra-awg-v1.6.1
+
+      - name: Cache tModLoader release & SteamCMD
+        id: tml-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            /tmp/tml
+            /tmp/steamcmd
+          key: tml-and-steamcmd-linux-v1
+
+      - name: Download tModLoader & SteamCMD
+        if: steps.tml-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/tml /tmp/steamcmd
+          curl -fsSL -L "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip" -o /tmp/tModLoader.zip
+          unzip -qo /tmp/tModLoader.zip -d /tmp/tml
+          curl -fsSL -L "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar -xz -C /tmp/steamcmd
+          ls -lh /tmp/tml/tModLoader.dll /tmp/steamcmd/steamcmd.sh
+
+      - name: Build PocketHosterAwgBridge.tmod, PocketHoster.NetCompat & Net10Runtime
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tml-build-save/ModSources awg-bridge/publish
+          rm -rf /tmp/tml-build-save/ModSources/PocketHosterAwgBridge
+          cp -r awg-bridge/PocketHosterAwgBridge /tmp/tml-build-save/ModSources/PocketHosterAwgBridge
+          (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-build-save/ModSources/PocketHosterAwgBridge -tmlsavedirectory /tmp/tml-build-save)
+          cp /tmp/tml-build-save/Mods/PocketHosterAwgBridge.tmod awg-bridge/publish/PocketHosterAwgBridge.tmod
+
+          dotnet run --project native/net-compat/FacadeGen/FacadeGen.csproj -c Release -- native/net-compat/Net10Runtime
+          dotnet build native/net-compat/Net10Runtime/Net10Runtime.csproj -c Release -o /tmp/net10-facade-out
+          dotnet build native/net-compat/PocketHoster.NetCompat.csproj -c Release -o /tmp/net-compat-out
+          cp /tmp/net-compat-out/PocketHoster.NetCompat.dll awg-bridge/publish/PocketHoster.NetCompat.dll
+          cp /tmp/net10-facade-out/System.Runtime.dll awg-bridge/publish/PocketHoster.Net10Runtime.dll
+
+          dotnet build native/net-compat/DummyNet10Mod/DummyNet10Mod.csproj -c Release -p:Net10FacadePath=/tmp/net10-facade-out/System.Runtime.dll -o /tmp/dummy-net10-mod
+          dotnet build native/net-compat/SelfTest/SelfTest.csproj -c Release -o /tmp/net-compat-selftest
+          DOTNET_STARTUP_HOOKS="$PWD/awg-bridge/publish/PocketHoster.NetCompat.dll" \
+            dotnet /tmp/net-compat-selftest/SelfTest.dll /tmp/dummy-net10-mod/DummyNet10Mod.dll
+          ls -lh awg-bridge/publish/
+
+      - name: Build native x86_64 hide_android.so (for shim verification)
+        if: ${{ inputs.test_hide_android != false }}
+        run: |
+          gcc -shared -fPIC -O2 -Wall -Wextra -Werror -o /tmp/hide_android_x64.so native/hide_android/hide_android.c -ldl
+          ls -lh /tmp/hide_android_x64.so
+
+      - name: Cache Steam Workshop mod downloads
+        uses: actions/cache@v5
+        with:
+          path: /tmp/steam-mods
+          key: steam-mods-${{ inputs.preset || 'thorium-stars-starlight' }}-${{ inputs.workshop_ids || '' }}-v1
+          restore-keys: |
+            steam-mods-${{ inputs.preset || 'thorium-stars-starlight' }}-
+            steam-mods-
+
+      - name: Emulate Terra AWG + Mod WorldGen + Normal Server Boot
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${{ inputs.test_server_boot }}" != "false" ]; then
+            EXTRA_ARGS+=(--test-server-boot)
+          fi
+          if [ "${{ inputs.test_hide_android }}" != "false" ]; then
+            EXTRA_ARGS+=(--hide-android-so /tmp/hide_android_x64.so)
+          fi
+
+          python3 scripts/ci/awg_modgen_harness.py \
+            --preset "${{ inputs.preset || 'thorium-stars-starlight' }}" \
+            --workshop-ids "${{ inputs.workshop_ids || '' }}" \
+            --world-size "${{ inputs.world_size || 'small' }}" \
+            --terra-awg-dir /tmp/terra-awg-v1.6.1 \
+            --tml-dir /tmp/tml \
+            --bridge-tmod "$PWD/awg-bridge/publish/PocketHosterAwgBridge.tmod" \
+            --net-compat-dll "$PWD/awg-bridge/publish/PocketHoster.NetCompat.dll" \
+            --steamcmd /tmp/steamcmd/steamcmd.sh \
+            --mod-cache-dir /tmp/steam-mods \
+            --out-dir "$PWD/awg-emulation-out" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload maps, logs, summary, and generated world
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-emulation-${{ inputs.preset || 'thorium-stars-starlight' }}-${{ inputs.world_size || 'small' }}
+          path: |
+            awg-emulation-out/summary.md
+            awg-emulation-out/*.png
+            awg-emulation-out/*.log
+            awg-emulation-out/*.wld
+            awg-emulation-out/*.twld
+          if-no-files-found: warn
