@@ -233,7 +233,8 @@ class DesktopAwgModInjector(
                 .directory(paths.tmlDir)
                 .redirectErrorStream(true)
             pb.environment().putAll(launchSpec.envOverrides)
-            extractBundledNetCompat(File(paths.runtimesDir, "PocketHoster.NetCompat.dll"))?.let { hookDll ->
+            extractBundledResource("/PocketHoster.Net10Runtime.dll", File(paths.runtimesDir, "PocketHoster.Net10Runtime.dll"))
+            extractBundledResource("/PocketHoster.NetCompat.dll", File(paths.runtimesDir, "PocketHoster.NetCompat.dll"))?.let { hookDll ->
                 pb.environment()["DOTNET_STARTUP_HOOKS"] = hookDll.absolutePath
             }
             pb.environment()[ENV_AWG_WLD] = staged.worldFile.absolutePath
@@ -368,8 +369,8 @@ class DesktopAwgModInjector(
         }
     }
 
-    private fun extractBundledNetCompat(destFile: File): File? = runCatching {
-        val stream = DesktopAwgModInjector::class.java.getResourceAsStream("/PocketHoster.NetCompat.dll")
+    private fun extractBundledResource(resourcePath: String, destFile: File): File? = runCatching {
+        val stream = DesktopAwgModInjector::class.java.getResourceAsStream(resourcePath)
             ?: return@runCatching null
         destFile.parentFile?.mkdirs()
         stream.use { input -> destFile.outputStream().use { out -> input.copyTo(out) } }

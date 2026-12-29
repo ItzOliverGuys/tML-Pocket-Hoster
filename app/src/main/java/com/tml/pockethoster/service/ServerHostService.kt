@@ -481,6 +481,11 @@ class ServerHostService : Service() {
                 runCatching { assets.open(HideAndroidShim.NET_COMPAT_ASSET_PATH) }.getOrNull()
             }
         }.getOrNull()
+        runCatching {
+            HideAndroidShim.ensureNet10Runtime(shim.parentFile!!) {
+                runCatching { assets.open(HideAndroidShim.NET10_RUNTIME_ASSET_PATH) }.getOrNull()
+            }
+        }
         val serverDir = ServerRuntimePaths.serverDir(filesDir, server.id)
         ServerRuntimePaths.migrateExistingServerModsToLibrary(filesDir)
         val modRepo = ModRepository(

@@ -107,10 +107,12 @@ val bundleAwgBridge by tasks.registering {
         }
         awgBridgePublishTmod.copyTo(outTmod, overwrite = true)
         logger.lifecycle("Bundled ${outTmod.name} (${outTmod.length()} bytes) for Terra AWG Mod WorldGen Injection")
-        val netCompatDll = File(awgBridgePublishTmod.parentFile, "PocketHoster.NetCompat.dll")
-        if (netCompatDll.isFile) {
-            netCompatDll.copyTo(File(outDir, "PocketHoster.NetCompat.dll"), overwrite = true)
-            logger.lifecycle("Bundled PocketHoster.NetCompat.dll (${netCompatDll.length()} bytes)")
+        for (extraName in listOf("PocketHoster.NetCompat.dll", "PocketHoster.Net10Runtime.dll")) {
+            val extraDll = File(awgBridgePublishTmod.parentFile, extraName)
+            if (extraDll.isFile) {
+                extraDll.copyTo(File(outDir, extraName), overwrite = true)
+                logger.lifecycle("Bundled $extraName (${extraDll.length()} bytes)")
+            }
         }
     }
 }

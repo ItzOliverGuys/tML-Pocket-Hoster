@@ -24,6 +24,7 @@ object TmlLinuxLaunch {
     const val SHIM_GUEST_PATH = "$SHIM_GUEST_DIR/$SHIM_FILE"
     const val NET_COMPAT_FILE = "PocketHoster.NetCompat.dll"
     const val NET_COMPAT_GUEST_PATH = "$SHIM_GUEST_DIR/$NET_COMPAT_FILE"
+    const val NET10_RUNTIME_FILE = "PocketHoster.Net10Runtime.dll"
     const val ENTRY_DLL = "tModLoader.dll"
     const val CONFIG_FILE = "serverconfig.txt"
     const val SAVE_DIR = "SaveData"

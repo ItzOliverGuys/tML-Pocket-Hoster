@@ -317,6 +317,11 @@ class AndroidAwgModInjector(
                     runCatching { appContext.assets.open(HideAndroidShim.NET_COMPAT_ASSET_PATH) }.getOrNull()
                 }
             }.getOrNull()
+            runCatching {
+                HideAndroidShim.ensureNet10Runtime(shim.parentFile!!) {
+                    runCatching { appContext.assets.open(HideAndroidShim.NET10_RUNTIME_ASSET_PATH) }.getOrNull()
+                }
+            }
 
             val totalRam = LinuxTools.totalRam(appContext)
             val freeRam = LinuxTools.freeRam(appContext)
