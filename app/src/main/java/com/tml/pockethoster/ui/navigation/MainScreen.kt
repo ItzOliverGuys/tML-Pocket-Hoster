@@ -1098,6 +1098,14 @@ fun MainScreen(
                                                         },
                                                         externalRefresh = modsRefreshTick,
                                                         runningServerId = runStatus.activeServerId.takeIf { anyServerActive },
+                                                        onWorldFileImported = { srv, baseName ->
+                                                            runCatching {
+                                                                val updated = repository.setSelectedWorld(srv.id, baseName)
+                                                                scope.launch {
+                                                                    servers = servers?.map { s -> if (s.id == updated.id) updated else s }
+                                                                }
+                                                            }
+                                                        },
                                                     )
                                                     MainTab.Settings -> SettingsScreen(
                                                         appearance = appearance,

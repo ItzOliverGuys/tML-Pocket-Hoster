@@ -614,8 +614,16 @@ class DesktopWorkshopBridge(
         }
         val tmods = searchDir.walkTopDown().filter { it.isFile && it.extension.equals("tmod", ignoreCase = true) }.toList()
         if (tmods.isEmpty()) return null
-        // Prefer the newest 1.4.4 / highest version directory when a mod ships multi-version folders
-        return tmods.maxWithOrNull(compareBy<File> { it.parentFile?.name.orEmpty() }.thenBy { it.length() })
+        // Skip unreleased tML 1.4.5 preview folders (9999.0/, 1.4.5/) when a stable 1.4.4 .tmod exists
+        fun isPreviewTmodPath(file: File): Boolean {
+            val norm = "/" + file.path.replace('\\', '/').lowercase()
+            return norm.contains("/9999.") || norm.contains("/1.4.5") || norm.contains("/preview")
+        }
+        val pool = tmods.filterNot(::isPreviewTmodPath).ifEmpty { tmods }
+        // Prefer the highest numeric version folder (e.g. 2026.10 > 2026.9) when a mod ships multi-version folders
+        return pool.maxWithOrNull(
+            compareBy<File> { versionFolderKey(it.parentFile?.name.orEmpty()) }.thenBy { it.length() },
+        )
     }
 
     private fun isZipHeader(file: File): Boolean = runCatching {
@@ -658,7 +666,12 @@ class DesktopWorkshopBridge(
     companion object {
         const val APP_TMODLOADER = 1281930
         const val APP_TERRARIA = 105600
-        private const val MAX_EXTRACT_BYTES = 512L * 1024L * 1024L
+        private const val MAX_EXTRACT_BYTES = 1_536L * 1024L * 1024L
+
+        private fun versionFolderKey(folder: String): String =
+            folder.trimStart('v', 'V')
+                .split('.')
+                .joinToString(".") { part -> part.filter(Char::isDigit).padStart(6, '0') }
         private const val COLLECTION_API_URL =
             "https://api.steampowered.com/ISteamRemoteStorage/GetCollectionDetails/v1/"
         private val PURE_DIGITS = Regex("""^\d{5,15}$""")

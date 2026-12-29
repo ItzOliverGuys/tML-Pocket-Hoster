@@ -26,6 +26,7 @@ import com.tml.pockethoster.ui.app.WorldSnapshotInfo
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
@@ -37,6 +38,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import java.awt.Desktop
 import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 import javax.swing.SwingUtilities
 import com.tml.pockethoster.ui.res.*
 import com.tml.pockethoster.ui.resString
@@ -95,6 +97,7 @@ class DesktopAppPlatform(
     override val publicIpSupported: Boolean = true
     override val worldSnapshotsSupported: Boolean = true
     override val importExportSupported: Boolean = true
+    override val worldTransferSupported: Boolean = true
     override val openInSystemExplorerSupported: Boolean = true
     override val zipSupported: Boolean = true
     override val tmlZipImportSupported: Boolean = true
@@ -526,14 +529,124 @@ class DesktopAppPlatform(
     override fun isAwgWorld(server: ServerConfig): Boolean =
         com.tml.pockethoster.desktop.awg.DesktopAwgWorldMarker.isAwgWorld(paths, server)
 
+    override fun importWorld(server: ServerConfig, onDone: (importedBaseName: String?, error: String?) -> Unit) {
+        SwingUtilities.invokeLater {
+            val chooser = JFileChooser().apply {
+                dialogTitle = resString(Res.string.world_transfer_import)
+                fileSelectionMode = JFileChooser.FILES_ONLY
+                isMultiSelectionEnabled = true
+                fileFilter = FileNameExtensionFilter("Terraria Worlds (.wld, .twld, .zip)", "wld", "twld", "zip")
+            }
+            if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
+                onDone(null, null)
+                return@invokeLater
+            }
+            val picked = chooser.selectedFiles?.toList().orEmpty()
+            Thread({
+                val res = runCatching {
+                    val worldsDir = paths.worldsDir(server.id).apply { mkdirs() }
+                    var primaryBase: String? = null
+                    var importedAny = false
+                    for (src in picked) {
+                        if (!src.isFile) continue
+                        val lower = src.name.lowercase()
+                        if (lower.endsWith(".zip")) {
+                            val rootCanon = worldsDir.canonicalPath + File.separator
+                            ZipFile(src).use { zip ->
+                                val entries = zip.entries()
+                                while (entries.hasMoreElements()) {
+                                    val e = entries.nextElement()
+                                    if (e.isDirectory) continue
+                                    val leaf = e.name.replace('\\', '/').substringAfterLast('/').trim()
+                                    if (leaf.startsWith("._")) continue
+                                    val l = leaf.lowercase()
+                                    val ext = when {
+                                        l.endsWith(".wld") -> ".wld"
+                                        l.endsWith(".twld") -> ".twld"
+                                        else -> continue
+                                    }
+                                    val base = leaf.substring(0, leaf.length - ext.length).trim()
+                                    if (!WorldFileChoice.isValidBaseName(base)) continue
+                                    val dest = File(worldsDir, "$base$ext")
+                                    if (!dest.canonicalPath.startsWith(rootCanon)) continue
+                                    zip.getInputStream(e).use { input ->
+                                        FileOutputStream(dest).use { out -> input.copyTo(out) }
+                                    }
+                                    importedAny = true
+                                    if (ext == ".wld" && primaryBase == null) primaryBase = base
+                                }
+                            }
+                        } else if (lower.endsWith(".wld") || lower.endsWith(".twld")) {
+                            val ext = if (lower.endsWith(".wld")) ".wld" else ".twld"
+                            val base = src.name.substring(0, src.name.length - ext.length).trim()
+                            if (!WorldFileChoice.isValidBaseName(base)) continue
+                            src.copyTo(File(worldsDir, "$base$ext"), overwrite = true)
+                            importedAny = true
+                            if (ext == ".wld" && primaryBase == null) primaryBase = base
+                        }
+                    }
+                    if (!importedAny) throw IOException("No .wld, .twld, or world .zip files found")
+                    primaryBase
+                }
+                SwingUtilities.invokeLater {
+                    res.onSuccess { onDone(it, null) }
+                        .onFailure { onDone(null, it.message ?: resString(Res.string.dplat_import_failed)) }
+                }
+            }, "desktop-import-world").start()
+        }
+    }
+
+    override fun exportWorld(server: ServerConfig, baseName: String, onDone: (String?) -> Unit) {
+        val worldsDir = paths.worldsDir(server.id)
+        val wld = File(worldsDir, "$baseName.wld")
+        if (!wld.isFile || wld.length() == 0L) {
+            onDone(resString(Res.string.dplat_item_not_found))
+            return
+        }
+        val twld = File(worldsDir, "$baseName.twld").takeIf { it.isFile && it.length() > 0L }
+        val asZip = twld != null
+        val suggested = if (asZip) "$baseName-world.zip" else "$baseName.wld"
+        SwingUtilities.invokeLater {
+            val chooser = JFileChooser().apply {
+                dialogTitle = resString(Res.string.dplat_export_title, suggested)
+                selectedFile = File(suggested)
+            }
+            if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) {
+                onDone(null)
+                return@invokeLater
+            }
+            val dest = chooser.selectedFile
+            Thread({
+                val err = runCatching {
+                    if (asZip) {
+                        ZipOutputStream(FileOutputStream(dest).buffered()).use { zos ->
+                            for (f in listOfNotNull(wld, twld)) {
+                                zos.putNextEntry(ZipEntry(f.name))
+                                f.inputStream().buffered().use { it.copyTo(zos) }
+                                zos.closeEntry()
+                            }
+                        }
+                    } else {
+                        wld.copyTo(dest, overwrite = true)
+                    }
+                    null
+                }.getOrElse { it.message ?: resString(Res.string.dplat_export_failed) }
+                SwingUtilities.invokeLater { onDone(err) }
+            }, "desktop-export-world").start()
+        }
+    }
+
     override fun listWorldFiles(server: ServerConfig): List<WorldFileInfo> {
-        val files = paths.worldsDir(server.id).listFiles() ?: return emptyList()
+        val dir = paths.worldsDir(server.id)
+        val files = dir.listFiles() ?: return emptyList()
         return WorldFileChoice.selectable(
             files.filter { it.isFile && WorldFileChoice.isSelectableFileName(it.name) }.map {
+                val base = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION)
                 WorldFileInfo(
-                    baseName = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION),
+                    baseName = base,
                     sizeBytes = it.length(),
                     lastModifiedMs = it.lastModified(),
+                    hasTwld = File(dir, "$base.twld").let { twld -> twld.isFile && twld.length() > 0L },
                 )
             },
         )

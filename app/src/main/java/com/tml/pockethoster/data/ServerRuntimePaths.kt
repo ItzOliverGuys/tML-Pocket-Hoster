@@ -146,11 +146,15 @@ object ServerRuntimePaths {
             worldsDir(filesDir, server.id).mkdirs()
             logsDir(filesDir, server.id).mkdirs()
         }
+        val hostWorldsDir = worldsDir(filesDir, server.id)
+        val hostWorldFile = File(hostWorldsDir, "${TerrariaServerConfigGenerator.worldFileName(server)}.wld")
+        val worldExists = hostWorldFile.isFile && hostWorldFile.length() > 0L
         val saveData = guestServerDir?.let { File(it.trimEnd('/'), "SaveData") }
         val text = TerrariaServerConfigGenerator.buildConfigText(
             server = server,
-            worldsDir = saveData?.let { File(it, "Worlds") } ?: worldsDir(filesDir, server.id),
+            worldsDir = saveData?.let { File(it, "Worlds") } ?: hostWorldsDir,
             modsDir = saveData?.let { File(it, "Mods") } ?: modsDir(filesDir, server.id),
+            worldExists = worldExists,
         )
         val file = serverConfigTxtFile(filesDir, server.id)
         val tmp = File(file.parentFile, "${file.name}.tmp")

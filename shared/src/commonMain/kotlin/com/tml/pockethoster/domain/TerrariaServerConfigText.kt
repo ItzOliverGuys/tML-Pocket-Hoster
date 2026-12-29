@@ -30,6 +30,7 @@ object TerrariaServerConfigText {
         worldFilePath: String,
         worldsDirPath: String,
         modsDirPath: String,
+        worldExists: Boolean = false,
     ): String {
         val autoCreateId = when (server.world.worldSize) {
             WorldSize.SMALL -> 1
@@ -46,10 +47,15 @@ object TerrariaServerConfigText {
         val generated = buildList {
             add("world" to worldFilePath)
             add("worldpath" to worldsDirPath)
-            add("worldname" to server.world.worldName.trim())
-            add("autocreate" to autoCreateId.toString())
-            add("difficulty" to difficultyId.toString())
-            if (server.world.seed.isNotBlank()) add("seed" to server.world.seed.trim())
+            // When the target .wld already exists on disk, omit creation-only keys so custom/modded
+            // worlds (adventure maps, 4th world types like 3D World, Terra AWG custom dimensions)
+            // load purely from their .wld + .twld headers without conflicting autocreate parameters.
+            if (!worldExists) {
+                add("worldname" to server.world.worldName.trim())
+                add("autocreate" to autoCreateId.toString())
+                add("difficulty" to difficultyId.toString())
+                if (server.world.seed.isNotBlank()) add("seed" to server.world.seed.trim())
+            }
             add("maxplayers" to server.world.maxPlayers.toString())
             add("port" to server.world.port.toString())
             add("password" to server.password)

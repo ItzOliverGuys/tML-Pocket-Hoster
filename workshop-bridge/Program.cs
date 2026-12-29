@@ -169,7 +169,7 @@ async Task HandleClientAsync(Socket socket)
                 }
 
                 using var timeout = new CancellationTokenSource(
-                    TimeSpan.FromSeconds(method == "workshop.download" ? 300 : 45));
+                    TimeSpan.FromSeconds(method == "workshop.download" ? 1200 : 45));
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, shutdownCts.Token);
                 var ct = linked.Token;
 
@@ -228,7 +228,7 @@ async Task HandleClientAsync(Socket socket)
                                 });
                             },
                             token);
-                    }, ct),
+                    }, ct, maxAttempts: 2),
                     _ => throw new ArgumentException($"Unknown method: {method}"),
                 };
 

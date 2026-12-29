@@ -49,6 +49,7 @@ class TmlLinuxLaunchTest {
         assertTrue("DOTNET_GCHeapHardLimit=0x100000000" in a)
         assertTrue("TERM=dumb" in a)
         assertTrue("HIDE_ANDROID_DEBUG=1" in a)
+        assertTrue("HIDE_ANDROID_EXE=/opt/dotnet/dotnet" in a)
         // Exactly one TERM, the server command last.
         assertEquals(1, a.count { it.startsWith("TERM=") })
         assertEquals(TmlLinuxLaunch.guestCommand(), a.takeLast(8))
@@ -161,5 +162,14 @@ class TmlLinuxLaunchTest {
 
         val env32 = TmlLinuxLaunch.guestEnv(8 * gib, memoryLimitMb = null, is32Bit = true)
         assertEquals("8", env32["DOTNET_GCConserveMemory"])
+    }
+
+    @Test
+    fun netCompatStartupHookIsPassedWhenProvided() {
+        val inv = TmlLinuxLaunch.build(
+            base, serverDir, dotnetDir, shimDir, 8 * gib,
+            netCompatGuestPath = TmlLinuxLaunch.NET_COMPAT_GUEST_PATH,
+        )
+        assertTrue("DOTNET_STARTUP_HOOKS=/opt/tml-pocket-hoster/shim/PocketHoster.NetCompat.dll" in inv.argv)
     }
 }

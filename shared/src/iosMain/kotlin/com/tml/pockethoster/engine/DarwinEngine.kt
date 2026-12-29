@@ -224,6 +224,7 @@ class DarwinEngine(
             worldFilePath = worldFile,
             worldsDirPath = worlds,
             modsDirPath = ServerStorageLayout.modsDir(paths.serversRoot, server.id),
+            worldExists = DarwinFs.exists(worldFile) && (DarwinFs.size(worldFile) ?: 0L) > 0L,
         )
         if (!DarwinFs.write(configPath, configText.encodeToByteArray())) return EngineResult.Failed(SharedStrings.get(SharedText.DENG_NO_WRITE_CONFIG, "serverconfig.txt"))
         val logPath = paths.latestLogFile(server.id)

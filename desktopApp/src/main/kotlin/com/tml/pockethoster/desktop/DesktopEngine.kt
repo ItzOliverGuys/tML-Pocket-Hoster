@@ -267,6 +267,7 @@ class DesktopEngine(
                 worldFilePath = worldFile.absolutePath,
                 worldsDirPath = worldsDir.absolutePath,
                 modsDirPath = modsDir.absolutePath,
+                worldExists = worldFile.isFile && worldFile.length() > 0L,
             )
             configFile.writeText(configText, Charsets.UTF_8)
 

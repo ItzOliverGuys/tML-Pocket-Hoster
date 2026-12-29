@@ -12,6 +12,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.tml.pockethoster.ui.components.FitText
 import com.tml.pockethoster.ui.components.ToolHeading
 import com.tml.pockethoster.ui.components.ToolBadge
@@ -36,13 +38,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.sp
 import com.tml.pockethoster.data.ModRepository
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import com.tml.pockethoster.data.ServerRuntimePaths
 import com.tml.pockethoster.data.WorldSnapshotMeta
+import com.tml.pockethoster.data.UriImportSource
 import com.tml.pockethoster.data.WorldSnapshotStore
+import com.tml.pockethoster.data.WorldTransfer
+import com.tml.pockethoster.provider.ServerDocumentsProvider
 import com.tml.pockethoster.domain.ServerAutomationConfig
 import com.tml.pockethoster.domain.TerrariaServerConfigGenerator
 import com.tml.pockethoster.linux.FrpRelayProbe
@@ -109,6 +116,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1166,7 +1174,10 @@ private fun WorldPage(
 ) {
     val saver = rememberPageSaver(onSaved)
     val context = LocalContext.current
-    val worldFiles = remember(server.id) { listWorldFiles(ServerRuntimePaths.worldsDir(context.filesDir, server.id)) }
+    val scope = rememberCoroutineScope()
+    val worldsDir = remember(server.id) { ServerRuntimePaths.worldsDir(context.filesDir, server.id) }
+    var worldsRefreshTick by remember(server.id) { mutableIntStateOf(0) }
+    val worldFiles = remember(server.id, worldsRefreshTick) { listWorldFiles(worldsDir) }
     val savedChoice = server.world.selectedWorldFile
     val savedChoiceExists = savedChoice == null || worldFiles.any { it.baseName == savedChoice }
     val initialChoice = savedChoice?.takeIf { savedChoiceExists }
@@ -1175,6 +1186,109 @@ private fun WorldPage(
     var worldSize by rememberSaveable(server.id) { mutableStateOf(server.world.worldSize) }
     var seed by rememberSaveable(server.id) { mutableStateOf(server.world.seed) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
+    var transferBusy by remember { mutableStateOf(false) }
+    var transferStatus by remember { mutableStateOf<String?>(null) }
+    var transferIsError by remember { mutableStateOf(false) }
+    var pendingExportBase by remember { mutableStateOf<String?>(null) }
+    var pendingExportAsZip by remember { mutableStateOf(true) }
+
+    val draftServer = server.copy(
+        world = server.world.copy(
+            worldName = worldName.trim().ifEmpty { server.world.worldName },
+            selectedWorldFile = selectedWorld,
+        ),
+    )
+    val activeWorldBase = TerrariaServerConfigText.worldFileName(draftServer)
+    val activeWorldFile = File(worldsDir, "$activeWorldBase.wld")
+    val canExportActive = activeWorldFile.isFile && activeWorldFile.length() > 0L
+
+    val importWorldLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        transferBusy = true
+        transferStatus = null
+        transferIsError = false
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val sources = uris.map { UriImportSource(context.contentResolver, it) }
+                    val outcome = WorldTransfer.importWorldSources(worldsDir, sources)
+                    val updatedServer = outcome.primaryWorldBaseName?.let { base ->
+                        repository.setSelectedWorld(server.id, base)
+                    }
+                    runCatching { ServerDocumentsProvider.notifyAll(context) }
+                    outcome to updatedServer
+                }
+            }
+            transferBusy = false
+            worldsRefreshTick++
+            result.onSuccess { (outcome, updated) ->
+                val primary = outcome.primaryWorldBaseName
+                if (primary != null) {
+                    selectedWorld = primary
+                    updated?.let(onSaved)
+                    transferIsError = false
+                    transferStatus = if (outcome.includesTwld) {
+                        context.getString(R.string.world_transfer_imported_modded, primary)
+                    } else {
+                        context.getString(R.string.world_transfer_imported_ready, primary)
+                    }
+                } else if (outcome.missingMatchingWld) {
+                    transferIsError = true
+                    transferStatus = context.getString(R.string.world_transfer_twld_only_warning)
+                } else {
+                    transferIsError = false
+                    transferStatus = context.getString(R.string.world_transfer_imported_files, outcome.importedFiles.size)
+                }
+            }.onFailure { err ->
+                transferIsError = true
+                transferStatus = err.message ?: context.getString(R.string.files_import_error)
+            }
+        }
+    }
+
+    val exportWorldLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val base = pendingExportBase
+        val asZip = pendingExportAsZip
+        pendingExportBase = null
+        if (uri == null || base == null) return@rememberLauncherForActivityResult
+        transferBusy = true
+        transferStatus = null
+        transferIsError = false
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw java.io.IOException(context.getString(R.string.files_export_error))
+                    out.use { WorldTransfer.exportWorldToStream(worldsDir, base, it, asZip = asZip) }
+                }
+            }
+            transferBusy = false
+            result.onSuccess { exported ->
+                transferIsError = false
+                transferStatus = context.getString(R.string.world_transfer_exported, exported.joinToString(" + "))
+            }.onFailure { err ->
+                transferIsError = true
+                transferStatus = err.message ?: context.getString(R.string.files_export_error)
+            }
+        }
+    }
+
+    fun startExportWorld(baseName: String) {
+        val asZip = WorldTransfer.hasCompanionTwld(worldsDir, baseName)
+        pendingExportBase = baseName
+        pendingExportAsZip = asZip
+        val suggested = WorldTransfer.suggestedExportFileName(worldsDir, baseName)
+        runCatching { exportWorldLauncher.launch(suggested) }.onFailure { err ->
+            pendingExportBase = null
+            transferIsError = true
+            transferStatus = err.message ?: context.getString(R.string.files_export_error)
+        }
+    }
+
     val worldNameIssue = ServerConfigValidator.validateWorldName(worldName)
     val seedIssue = ServerConfigValidator.validateSeed(seed)
     SettingsSubPage(
@@ -1199,6 +1313,89 @@ private fun WorldPage(
         },
         modifier = modifier,
     ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(UiTokens.InnerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.world_transfer_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.world_transfer_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            runCatching { importWorldLauncher.launch(arrayOf("*/*")) }.onFailure { err ->
+                                transferIsError = true
+                                transferStatus = err.message ?: context.getString(R.string.files_import_error)
+                            }
+                        },
+                        enabled = !saver.saving && !transferBusy,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        FitText(stringResource(R.string.world_transfer_import))
+                    }
+                    OutlinedButton(
+                        onClick = { startExportWorld(activeWorldBase) },
+                        enabled = !saver.saving && !transferBusy && canExportActive,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        FitText(stringResource(R.string.world_transfer_export))
+                    }
+                }
+                if (transferBusy) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = stringResource(R.string.files_progress),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                transferStatus?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (transferIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        if (WorldFileChoice.shouldOfferChoice(worldFiles, draftServer)) {
+            WorldFilePicker(
+                worlds = WorldFileChoice.selectable(worldFiles),
+                defaultBaseName = TerrariaServerConfigText.defaultWorldFileName(draftServer),
+                selected = selectedWorld,
+                missingChoice = savedChoice?.takeIf { !savedChoiceExists },
+                enabled = !saver.saving && !transferBusy,
+                onSelected = { selectedWorld = it },
+                onExportWorld = { startExportWorld(it.baseName) },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         OutlinedTextField(
             value = worldName,
             onValueChange = {
@@ -1245,32 +1442,22 @@ private fun WorldPage(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (WorldFileChoice.shouldOfferChoice(worldFiles)) {
-            WorldFilePicker(
-                worlds = WorldFileChoice.selectable(worldFiles),
-                defaultBaseName = TerrariaServerConfigText.defaultWorldFileName(
-                    server.copy(world = server.world.copy(worldName = worldName.trim())),
-                ),
-                selected = selectedWorld,
-                missingChoice = savedChoice?.takeIf { !savedChoiceExists },
-                enabled = !saver.saving,
-                onSelected = { selectedWorld = it },
-            )
-        }
         NextStartHint()
     }
 }
 
-/** The `.wld` files in [worldsDir] that can be chosen to load, with size and date. */
+/** The `.wld` files in [worldsDir] that can be chosen to load, with size, date and `.twld` flag. */
 private fun listWorldFiles(worldsDir: File): List<WorldFileInfo> =
     WorldFileChoice.selectable(
         worldsDir.listFiles().orEmpty()
             .filter { it.isFile && WorldFileChoice.isSelectableFileName(it.name) }
             .map {
+                val base = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION)
                 WorldFileInfo(
-                    baseName = it.name.removeSuffix(WorldFileChoice.WORLD_EXTENSION),
+                    baseName = base,
                     sizeBytes = it.length(),
                     lastModifiedMs = it.lastModified(),
+                    hasTwld = File(worldsDir, "$base.twld").let { twld -> twld.isFile && twld.length() > 0L },
                 )
             },
     )
@@ -1287,9 +1474,9 @@ private fun WorldFilePicker(
     missingChoice: String?,
     enabled: Boolean,
     onSelected: (String?) -> Unit,
+    onExportWorld: (WorldFileInfo) -> Unit,
 ) {
     val context = LocalContext.current
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Text(
         text = stringResource(R.string.world_pick_title),
         style = MaterialTheme.typography.titleSmall,
@@ -1314,6 +1501,7 @@ private fun WorldFilePicker(
             selected = selected == null,
             enabled = enabled,
             onClick = { onSelected(null) },
+            onExport = null,
         )
         worlds.forEach { world ->
             val size = Formatter.formatShortFileSize(context, world.sizeBytes)
@@ -1322,12 +1510,14 @@ private fun WorldFilePicker(
                 System.currentTimeMillis(),
                 DateUtils.MINUTE_IN_MILLIS,
             ).toString()
+            val twldSuffix = if (world.hasTwld) " · + .twld" else ""
             WorldFileOption(
                 title = world.fileName,
-                details = stringResource(R.string.world_pick_details, size, changed),
+                details = stringResource(R.string.world_pick_details, size, changed) + twldSuffix,
                 selected = selected == world.baseName,
                 enabled = enabled,
                 onClick = { onSelected(world.baseName) },
+                onExport = { onExportWorld(world) },
             )
         }
     }
@@ -1340,6 +1530,7 @@ private fun WorldFileOption(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onExport: (() -> Unit)?,
 ) {
     Surface(
         modifier = Modifier
@@ -1372,6 +1563,15 @@ private fun WorldFileOption(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onExport != null) {
+                IconButton(onClick = onExport, enabled = enabled) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudDownload,
+                        contentDescription = stringResource(R.string.world_transfer_export),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

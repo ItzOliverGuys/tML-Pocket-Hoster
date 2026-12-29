@@ -114,6 +114,9 @@ import com.tml.pockethoster.data.ExportFolder
 import com.tml.pockethoster.data.FileSortMode
 import com.tml.pockethoster.data.SearchResult
 import com.tml.pockethoster.data.ServerFiles
+import com.tml.pockethoster.data.ServerRuntimePaths
+import com.tml.pockethoster.data.WorldImportResult
+import com.tml.pockethoster.data.WorldTransfer
 import com.tml.pockethoster.data.SharedDocument
 import com.tml.pockethoster.data.LegacyMigrationStatus
 import com.tml.pockethoster.data.LegacyStorageMigration
@@ -128,6 +131,7 @@ import com.tml.pockethoster.data.UriImportSource
 import com.tml.pockethoster.data.ZipResult
 import com.tml.pockethoster.data.describeFailures
 import com.tml.pockethoster.domain.ServerConfig
+import com.tml.pockethoster.domain.WorldFileChoice
 import com.tml.pockethoster.provider.ServerDocumentsProvider
 import com.tml.pockethoster.ui.components.EmptyState
 import com.tml.pockethoster.ui.theme.UiTokens
@@ -186,6 +190,8 @@ fun FilesScreen(
     externalRefresh: Int = 0,
     /** The server that is currently starting, running or stopping, if any; its logs open read-only. */
     runningServerId: String? = null,
+    /** Called when a `.wld` file is imported directly into `SaveData/Worlds` so the server can load it. */
+    onWorldFileImported: (ServerConfig, String) -> Unit = { _, _ -> },
 ) {
     // Preserve an open editor when a Home/Mods shortcut jumps to another server. Explicitly
     // leaving a server drops its navigation state rather than reopening it in an old folder.
@@ -218,6 +224,7 @@ fun FilesScreen(
                     },
                     externalRefresh = externalRefresh,
                     serverRunning = runningServerId == openServer.id,
+                    onWorldFileImported = { baseName -> onWorldFileImported(openServer, baseName) },
                 )
             }
             else -> FilesRoot(
@@ -613,6 +620,7 @@ private fun ServerFilesBrowser(
     onOpenWorkshop: (() -> Unit)?,
     externalRefresh: Int,
     serverRunning: Boolean = false,
+    onWorldFileImported: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resolver = context.contentResolver
@@ -731,7 +739,7 @@ private fun ServerFilesBrowser(
                     }
                     snackbarHostState.showSnackbar(
                         message = successText(it),
-                        duration = if (outcome?.isComplete == false) SnackbarDuration.Long else SnackbarDuration.Short,
+                        duration = if (outcome?.isComplete == false || (it as? WorldImportResult)?.missingMatchingWld == true || (it as? Triple<*, *, *>)?.third == true) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
                 }
                 .onFailure {
@@ -791,19 +799,75 @@ private fun ServerFilesBrowser(
         }
     }
 
+    val importWorldLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val sources = uris.map { UriImportSource(resolver, it) }
+        val worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id)
+        runOperation(
+            successText = { res ->
+                val outcome = res as? WorldImportResult
+                when {
+                    outcome == null -> context.getString(R.string.files_imported, 0)
+                    outcome.primaryWorldBaseName != null && outcome.includesTwld ->
+                        context.getString(R.string.world_transfer_imported_modded, outcome.primaryWorldBaseName)
+                    outcome.primaryWorldBaseName != null ->
+                        context.getString(R.string.world_transfer_imported_ready, outcome.primaryWorldBaseName)
+                    outcome.missingMatchingWld ->
+                        context.getString(R.string.world_transfer_twld_only_warning)
+                    else ->
+                        context.getString(R.string.world_transfer_imported_files, outcome.importedFiles.size)
+                }
+            },
+        ) {
+            val outcome = WorldTransfer.importWorldSources(worldsDir, sources)
+            outcome.primaryWorldBaseName?.let { base -> onWorldFileImported(base) }
+            outcome
+        }
+    }
+
     val importFilesLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val target = path
         val sources = uris.map { UriImportSource(resolver, it) }
+        val inWorldsDir = target.size == 2 &&
+            target[0].equals("SaveData", ignoreCase = true) &&
+            target[1].equals("Worlds", ignoreCase = true)
+        val worldsDir = ServerRuntimePaths.worldsDir(context.filesDir, server.id)
         runOperation(
-            successText = { context.getString(R.string.files_imported, (it as? Int) ?: 0) },
+            successText = { outcome ->
+                val triple = outcome as? Triple<*, *, *>
+                val count = (triple?.first as? Int) ?: 0
+                val selectedBase = triple?.second as? String
+                val missingWld = (triple?.third as? Boolean) == true
+                when {
+                    selectedBase != null -> context.getString(R.string.world_transfer_imported_ready, selectedBase)
+                    missingWld -> context.getString(R.string.world_transfer_twld_only_warning)
+                    else -> context.getString(R.string.files_imported, count)
+                }
+            },
         ) { files ->
-            files.importItems(sources, target) { done, total ->
+            val imported = files.importItems(sources, target) { done, total ->
                 busyMessage = context.getString(R.string.files_importing, done, total)
                 busyProgress = if (total > 0) done.toFloat() / total else null
-            }.size
+            }
+            val importedWldBase = if (inWorldsDir) {
+                imported.firstOrNull { !it.isDirectory && WorldFileChoice.isSelectableFileName(it.name) }
+                    ?.name?.removeSuffix(WorldFileChoice.WORLD_EXTENSION)
+            } else {
+                null
+            }
+            if (importedWldBase != null) {
+                onWorldFileImported(importedWldBase)
+            }
+            val missingWld = inWorldsDir && importedWldBase == null && imported.any { doc ->
+                !doc.isDirectory && doc.name.endsWith(".twld", ignoreCase = true) &&
+                    !java.io.File(worldsDir, doc.name.dropLast(5) + ".wld").isFile
+            }
+            Triple(imported.size, importedWldBase, missingWld)
         }
     }
 
@@ -1189,6 +1253,10 @@ private fun ServerFilesBrowser(
         null -> Unit
         FilesOverlay.Add -> AddToServerSheet(
             serverName = server.name,
+            onImportWorld = {
+                overlay = null
+                launchSafely { importWorldLauncher.launch(arrayOf("*/*")) }
+            },
             onImportFiles = {
                 overlay = null
                 launchSafely { importFilesLauncher.launch(arrayOf("*/*")) }
@@ -1878,7 +1946,8 @@ internal fun fileIcon(document: SharedDocument): ImageVector {
         "mp3", "ogg", "wav", "flac", "m4a" -> Icons.Outlined.AudioFile
         "mp4", "mkv", "webm", "mov" -> Icons.Outlined.VideoFile
         "cs", "kt", "java", "lua", "js", "sh", "py" -> Icons.Outlined.Code
-        "wld", "twld" -> Icons.Outlined.Public
+        "wld" -> Icons.Outlined.Public
+        "twld" -> Icons.Outlined.DataUsage
         "tmod", "dll" -> Icons.Outlined.Extension
         else -> Icons.AutoMirrored.Outlined.InsertDriveFile
     }
@@ -1898,7 +1967,8 @@ private fun fileTypeLabel(context: Context, document: SharedDocument): String {
         "mp3", "ogg", "wav", "flac", "m4a" -> R.string.files_type_audio
         "mp4", "mkv", "webm", "mov" -> R.string.files_type_video
         "cs", "kt", "java", "lua", "js", "sh", "py" -> R.string.files_type_code
-        "wld", "twld" -> R.string.dashboard_world
+        "wld" -> R.string.dashboard_world
+        "twld" -> R.string.files_type_twld
         "tmod", "dll" -> R.string.files_type_mod
         else -> R.string.files_type_file
     }

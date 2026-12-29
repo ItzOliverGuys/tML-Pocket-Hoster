@@ -77,7 +77,7 @@ class DesktopAwgModInjector(
                 ?.forEach { file ->
                     val meta = runCatching { TmodReader.readCached(file) }.getOrNull()
                     val name = meta?.name?.ifBlank { file.nameWithoutExtension } ?: file.nameWithoutExtension
-                    if (name.equals(BRIDGE_MOD_NAME, ignoreCase = true)) return@forEach
+                    if (name.equals(BRIDGE_MOD_NAME, ignoreCase = true) || name.equals(HARDMODE_MOD_NAME, ignoreCase = true)) return@forEach
                     val key = name.lowercase(Locale.ROOT)
                     if (key !in byKey) {
                         byKey[key] = AwgModCatalogItem(
@@ -101,7 +101,7 @@ class DesktopAwgModInjector(
     fun loadEnabledModIds(server: ServerConfig): Set<String> = runCatching {
         val repo = DesktopModRepository(paths.modsDir(server.id), paths.sharedModsLibraryDir)
         repo.readEnabledIds()
-            .filterNot { it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filterNot { it.equals(BRIDGE_MOD_NAME, ignoreCase = true) || it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .toSet()
     }.getOrDefault(emptySet())
 
@@ -118,7 +118,7 @@ class DesktopAwgModInjector(
         val byKey = catalog.associateBy { it.modName.lowercase(Locale.ROOT) }
         val cleanIds = selectedModIds
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) && !it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         for (id in cleanIds) {
@@ -176,7 +176,7 @@ class DesktopAwgModInjector(
         val bridgeFile = File(srvModsDir, "$BRIDGE_MOD_NAME.tmod")
         val cleanSelected = selectedModIds
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) }
+            .filter { it.isNotEmpty() && !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) && !it.equals(HARDMODE_MOD_NAME, ignoreCase = true) }
             .distinctBy { it.lowercase(Locale.ROOT) }
 
         return try {
@@ -233,6 +233,10 @@ class DesktopAwgModInjector(
                 .directory(paths.tmlDir)
                 .redirectErrorStream(true)
             pb.environment().putAll(launchSpec.envOverrides)
+            extractBundledResource("/PocketHoster.Net10Runtime.dll", File(paths.runtimesDir, "PocketHoster.Net10Runtime.dll"))
+            extractBundledResource("/PocketHoster.NetCompat.dll", File(paths.runtimesDir, "PocketHoster.NetCompat.dll"))?.let { hookDll ->
+                pb.environment()["DOTNET_STARTUP_HOOKS"] = hookDll.absolutePath
+            }
             pb.environment()[ENV_AWG_WLD] = staged.worldFile.absolutePath
             if (config.generateMapPreview) {
                 pb.environment()[ENV_MAP_OUT] = File(staged.stageDir, MODDED_PREVIEW_NAME).absolutePath
@@ -245,12 +249,26 @@ class DesktopAwgModInjector(
             } else {
                 pb.environment().remove(ENV_SKIP_PASSES)
             }
+            if (config.hell.isCustom) {
+                pb.environment()[ENV_HELL_CONFIG] = config.hell.toBridgeEnv()
+            } else {
+                pb.environment().remove(ENV_HELL_CONFIG)
+            }
+            if (config.hardmode && config.hardmodeConfig.isCustom) {
+                pb.environment()[ENV_HARDMODE_CONFIG] = config.hardmodeConfig.toBridgeEnv(instant = true)
+            } else {
+                pb.environment().remove(ENV_HARDMODE_CONFIG)
+            }
 
             val proc = pb.start()
             activeInjectProcess.set(proc)
 
             val serverReady = AtomicBoolean(false)
             val exitSent = AtomicBoolean(false)
+            val bridgeLoadFailure = AtomicReference<String?>(null)
+            val fatalModLoopFailure = AtomicReference<String?>(null)
+            var unknownModErrors = 0
+            var capturingFatalDetail = false
             val stdinCharset = DesktopLaunchBuilder.stdinCharset(paths.os)
 
             val readerThread = Thread({
@@ -261,6 +279,32 @@ class DesktopAwgModInjector(
                             val trimmed = line.orEmpty().trimEnd()
                             if (trimmed.isNotEmpty()) {
                                 onLogLine(trimmed)
+                                if (bridgeLoadFailure.get() == null && (
+                                        trimmed.contains("An error occurred while loading $BRIDGE_MOD_NAME", ignoreCase = true) ||
+                                            trimmed.contains("Disabling Mod: $BRIDGE_MOD_NAME", ignoreCase = true)
+                                        )
+                                ) {
+                                    bridgeLoadFailure.set(trimmed)
+                                    runCatching { proc.destroy() }
+                                } else if (trimmed.contains("The mod responsible is unknown and tModLoader must be restarted", ignoreCase = true)) {
+                                    unknownModErrors++
+                                    capturingFatalDetail = true
+                                    if (unknownModErrors >= 2 && fatalModLoopFailure.get() == null) {
+                                        fatalModLoopFailure.set(trimmed)
+                                        runCatching { proc.destroy() }
+                                    }
+                                } else if (capturingFatalDetail && (
+                                        trimmed.contains("Exception:", ignoreCase = false) ||
+                                            trimmed.contains("Error:", ignoreCase = false)
+                                        )
+                                ) {
+                                    capturingFatalDetail = false
+                                    if (fatalModLoopFailure.get() == null) {
+                                        fatalModLoopFailure.set(trimmed)
+                                        onLogLine("[AWG Bridge] Aborting after unrecoverable mod load error to prevent infinite reload loop.")
+                                        runCatching { proc.destroy() }
+                                    }
+                                }
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
                                     serverReady.set(true)
                                     exitSent.set(true)
@@ -288,6 +332,13 @@ class DesktopAwgModInjector(
             }
             readerThread.join(4_000)
             activeInjectProcess.compareAndSet(proc, null)
+
+            bridgeLoadFailure.get()?.let { errLine ->
+                return AwgRunResult.Failed("PocketHosterAwgBridge failed to load: $errLine")
+            }
+            fatalModLoopFailure.get()?.let { errLine ->
+                return AwgRunResult.Failed("Mod load failed (unrecoverable): $errLine")
+            }
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
                 return AwgRunResult.Failed(resString(Res.string.awg_injector_exited_without_world, proc.exitValue(), targetWld.name))
@@ -321,12 +372,59 @@ class DesktopAwgModInjector(
         } catch (t: Throwable) {
             AwgRunResult.Failed(t.message ?: resString(Res.string.awg_injection_failed))
         } finally {
-            // CRITICAL: Always strip the temporary bridge mod and restore enabled.json to ONLY user-selected mods.
+            // CRITICAL: Always strip the temporary bridge mod and sync optional Hardmode companion cleanly.
             runCatching { if (bridgeFile.exists()) bridgeFile.delete() }
-            runCatching { writeEnabledJson(enabledFile, cleanSelected) }
+            val finalEnabled = runCatching {
+                syncHardmodeCompanion(server, cleanSelected, config)
+            }.getOrDefault(cleanSelected)
+            runCatching { writeEnabledJson(enabledFile, finalEnabled) }
             runCatching { staged.stageDir.deleteRecursively() }
         }
     }
+
+    fun syncHardmodeCompanion(
+        server: ServerConfig,
+        userModIds: Collection<String>,
+        config: AwgGenerationConfig,
+    ): List<String> {
+        val cleanUser = userModIds
+            .map { it.trim() }
+            .filter {
+                it.isNotEmpty() &&
+                    !it.equals(BRIDGE_MOD_NAME, ignoreCase = true) &&
+                    !it.equals(HARDMODE_MOD_NAME, ignoreCase = true)
+            }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+
+        val worldsDir = paths.worldsDir(server.id).apply { mkdirs() }
+        val baseName = TerrariaServerConfigText.worldFileName(server)
+        val sidecarFile = File(worldsDir, "$baseName.hardmode.json")
+        val srvModsDir = paths.modsDir(server.id).apply { mkdirs() }
+        val companionFile = File(srvModsDir, "$HARDMODE_MOD_NAME.tmod")
+
+        if (config.hardmodeConfig.isCustom) {
+            sidecarFile.writeText(config.hardmodeConfig.toSidecarJson(), Charsets.UTF_8)
+            val staged = extractBundledResource(HARDMODE_RESOURCE_PATH, companionFile)
+            if (staged != null) {
+                val finalIds = cleanUser + HARDMODE_MOD_NAME
+                writeEnabledJson(File(srvModsDir, "enabled.json"), finalIds)
+                return finalIds
+            }
+        } else {
+            if (sidecarFile.exists()) sidecarFile.delete()
+            if (companionFile.exists()) companionFile.delete()
+        }
+        writeEnabledJson(File(srvModsDir, "enabled.json"), cleanUser)
+        return cleanUser
+    }
+
+    private fun extractBundledResource(resourcePath: String, destFile: File): File? = runCatching {
+        val stream = DesktopAwgModInjector::class.java.getResourceAsStream(resourcePath)
+            ?: return@runCatching null
+        destFile.parentFile?.mkdirs()
+        stream.use { input -> destFile.outputStream().use { out -> input.copyTo(out) } }
+        destFile.takeIf { it.isFile && it.length() > 0L }
+    }.getOrNull()
 
     private fun extractBundledBridge(destFile: File) {
         val stream = DesktopAwgModInjector::class.java.getResourceAsStream(BRIDGE_RESOURCE_PATH)
@@ -344,10 +442,14 @@ class DesktopAwgModInjector(
     companion object {
         const val BRIDGE_MOD_NAME = "PocketHosterAwgBridge"
         const val BRIDGE_RESOURCE_PATH = "/PocketHosterAwgBridge.tmod"
+        const val HARDMODE_MOD_NAME = "PocketHosterHardmode"
+        const val HARDMODE_RESOURCE_PATH = "/PocketHosterHardmode.tmod"
         const val MODDED_PREVIEW_NAME = "modded-preview.png"
         const val ENV_AWG_WLD = "POCKET_HOSTER_AWG_WLD"
         const val ENV_SKIP_PASSES = "POCKET_HOSTER_AWG_SKIP_PASSES"
         const val ENV_MAP_OUT = "POCKET_HOSTER_AWG_MAP_OUT"
+        const val ENV_HELL_CONFIG = "POCKET_HOSTER_AWG_HELL_CONFIG"
+        const val ENV_HARDMODE_CONFIG = "POCKET_HOSTER_AWG_HARDMODE_CONFIG"
 
         fun isServerReadyLine(line: String): Boolean {
             val lower = line.lowercase(Locale.ROOT)

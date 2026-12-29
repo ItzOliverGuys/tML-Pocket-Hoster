@@ -30,3 +30,6 @@ xcuserdata/
 /native/frpc-ios/out/
 /shared/build/
 /sharedUi/build/
+/app/build/
+/composeApp/build/
+/desktopApp/build/

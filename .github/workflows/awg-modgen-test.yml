@@ -1,0 +1,341 @@
+name: Emulate AWG + Mod WorldGen (10-Way Parallel CI Matrix)
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Parallel test suite to run simultaneously'
+        type: choice
+        default: '10-way-parallel'
+        options:
+          - 10-way-parallel
+          - heavy-parallel
+          - layout-stress
+          - quick-parallel
+          - custom
+      workshop_ids:
+        description: 'Comma-separated Steam Workshop IDs (used when suite=custom)'
+        type: string
+        default: ''
+      world_size:
+        description: 'World size (used when suite=custom)'
+        type: choice
+        default: 'large'
+        options:
+          - small
+          - medium
+          - large
+      awg_overrides:
+        description: 'Optional comma-separated terra-awg.ini overrides (e.g. mode=expert,shattered=true)'
+        type: string
+        default: ''
+      test_server_boot:
+        description: 'Also boot generated .wld/.twld without bridge to verify normal server startup'
+        type: boolean
+        default: true
+      test_hide_android:
+        description: 'Preload native x86_64 hide_android.so (verifies HIDE_ANDROID_EXE + MonoMod)'
+        type: boolean
+        default: true
+
+jobs:
+  prepare-toolchain:
+    name: Build Bridge, NetCompat, hide_android.so & Terra AWG (Shared)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Plan 10-way parallel test matrix
+        id: plan
+        env:
+          INPUT_SUITE: ${{ inputs.suite || '10-way-parallel' }}
+          INPUT_WORKSHOP_IDS: ${{ inputs.workshop_ids || '' }}
+          INPUT_WORLD_SIZE: ${{ inputs.world_size || 'large' }}
+          INPUT_AWG_OVERRIDES: ${{ inputs.awg_overrides || '' }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          suite = os.environ.get("INPUT_SUITE", "10-way-parallel").strip() or "10-way-parallel"
+          custom_ids = os.environ.get("INPUT_WORKSHOP_IDS", "").strip()
+          custom_size = os.environ.get("INPUT_WORLD_SIZE", "large").strip() or "large"
+          custom_ovr = os.environ.get("INPUT_AWG_OVERRIDES", "").strip()
+
+          TEN_CASES = [
+              {"case_name": "01-net10-compat",         "preset": "01-net10-compat",         "world_size": "small",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "02-calamity-infernum",    "preset": "02-calamity-infernum",    "world_size": "large",  "awg_overrides": "mode=expert,evil=crimson",  "workshop_ids": ""},
+              {"case_name": "03-heavy-calamity-mega",  "preset": "03-heavy-calamity-mega",  "world_size": "large",  "awg_overrides": "mode=expert,evil=corruption","workshop_ids": ""},
+              {"case_name": "04-heavy-non-calamity",   "preset": "04-heavy-non-calamity",   "world_size": "large",  "awg_overrides": "mode=master",               "workshop_ids": ""},
+              {"case_name": "05-redemption-pack",      "preset": "05-redemption-pack",      "world_size": "large",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "06-sots-calamity-qol",    "preset": "06-sots-calamity-qol",    "world_size": "large",  "awg_overrides": "mode=expert",               "workshop_ids": ""},
+              {"case_name": "07-spirit-fables-spooky", "preset": "07-spirit-fables-spooky", "world_size": "medium", "awg_overrides": "mode=expert",               "workshop_ids": ""},
+              {"case_name": "08-remnants-overhaul",    "preset": "08-remnants-overhaul",    "world_size": "large",  "awg_overrides": "mode=classic",              "workshop_ids": ""},
+              {"case_name": "09-awg-shattered-stress", "preset": "09-awg-shattered-stress", "world_size": "medium", "awg_overrides": "mode=expert,shattered=true","workshop_ids": ""},
+              {"case_name": "10-awg-patches-stress",   "preset": "10-awg-patches-stress",   "world_size": "medium", "awg_overrides": "mode=master,biomes=patches","workshop_ids": ""},
+          ]
+
+          if suite == "custom" or custom_ids:
+              selected = [{
+                  "case_name": "custom-run",
+                  "preset": "01-net10-compat",
+                  "world_size": custom_size,
+                  "awg_overrides": custom_ovr,
+                  "workshop_ids": custom_ids,
+              }]
+          elif suite == "heavy-parallel":
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"02", "03", "04", "05", "06"}]
+          elif suite == "layout-stress":
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"08", "09", "10"}]
+          elif suite == "quick-parallel":
+              selected = [c for c in TEN_CASES if c["case_name"][:2] in {"01", "07"}]
+          else:
+              selected = TEN_CASES
+
+          payload = json.dumps({"include": selected}, separators=(",", ":"))
+          print(f"Selected {len(selected)} parallel matrix job(s):", payload)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fp:
+              fp.write(f"matrix={payload}\n")
+          PY
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install build deps (libpng + C++ toolchain for Terra AWG)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpng-dev zlib1g-dev build-essential cmake
+
+      - name: Cache Terra AWG v1.6.1 Linux x64 binary
+        id: terra-cache
+        uses: actions/cache@v5
+        with:
+          path: /tmp/terra-awg-v1.6.1
+          key: terra-awg-linux-x64-v1.6.1-v1
+
+      - name: Download or compile Terra AWG v1.6.1 (Linux x64)
+        if: steps.terra-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/terra-awg-v1.6.1
+          ASSET_URL="$(curl -fsSL https://api.github.com/repos/alpha0010/terra-awg/releases/tags/v1.6.1 | python3 -c 'import json, sys; d = json.load(sys.stdin); print(next((a["browser_download_url"] for a in d.get("assets", []) if "linux" in a.get("name", "").lower() and "arm" not in a.get("name", "").lower() and a.get("name", "").lower().endswith((".zip", ".tar.gz", ".tgz"))), ""))' || true)"
+
+          if [ -n "$ASSET_URL" ]; then
+            echo "Downloading official Terra AWG v1.6.1 Linux asset: $ASSET_URL"
+            curl -fsSL -L "$ASSET_URL" -o /tmp/terra-awg-release.pkg
+            if echo "$ASSET_URL" | grep -q '\.zip$'; then
+              unzip -qo /tmp/terra-awg-release.pkg -d /tmp/terra-awg-v1.6.1
+            else
+              tar -xf /tmp/terra-awg-release.pkg -C /tmp/terra-awg-v1.6.1
+            fi
+            chmod +x /tmp/terra-awg-v1.6.1/terra-awg 2>/dev/null || true
+          fi
+
+          if [ ! -x /tmp/terra-awg-v1.6.1/terra-awg ]; then
+            echo "Compiling alpha0010/terra-awg v1.6.1 natively for Linux x64..."
+            rm -rf /tmp/terra-awg-src
+            git clone --branch v1.6.1 --depth 1 https://github.com/alpha0010/terra-awg.git /tmp/terra-awg-src
+            cd /tmp/terra-awg-src
+            if [ -f Makefile ]; then
+              make -j"$(nproc)"
+            elif [ -f CMakeLists.txt ]; then
+              cmake -B build -DCMAKE_BUILD_TYPE=Release
+              cmake --build build -j"$(nproc)"
+            else
+              echo "No Makefile or CMakeLists.txt found in terra-awg v1.6.1"
+              exit 1
+            fi
+            BIN="$(find /tmp/terra-awg-src -maxdepth 3 -type f -name 'terra-awg' -perm -u+x | head -n 1)"
+            [ -n "$BIN" ] || { echo "terra-awg binary not produced"; exit 1; }
+            cp "$BIN" /tmp/terra-awg-v1.6.1/terra-awg
+            [ -f /tmp/terra-awg-src/terra-awg.ini ] && cp /tmp/terra-awg-src/terra-awg.ini /tmp/terra-awg-v1.6.1/terra-awg.ini
+          fi
+          ls -la /tmp/terra-awg-v1.6.1
+
+      - name: Cache tModLoader release & SteamCMD
+        id: tml-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            /tmp/tml
+            /tmp/steamcmd
+          key: tml-and-steamcmd-linux-v1
+
+      - name: Download tModLoader & SteamCMD
+        if: steps.tml-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/tml /tmp/steamcmd
+          curl -fsSL -L "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip" -o /tmp/tModLoader.zip
+          unzip -qo /tmp/tModLoader.zip -d /tmp/tml
+          curl -fsSL -L "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar -xz -C /tmp/steamcmd
+          ls -lh /tmp/tml/tModLoader.dll /tmp/steamcmd/steamcmd.sh
+
+      - name: Build PocketHosterAwgBridge.tmod, NetCompat, Net10Runtime & hide_android.so
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tml-build-save/ModSources toolchain-out/terra-awg
+          rm -rf /tmp/tml-build-save/ModSources/PocketHosterAwgBridge
+          cp -r awg-bridge/PocketHosterAwgBridge /tmp/tml-build-save/ModSources/PocketHosterAwgBridge
+          (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-build-save/ModSources/PocketHosterAwgBridge -tmlsavedirectory /tmp/tml-build-save)
+          cp /tmp/tml-build-save/Mods/PocketHosterAwgBridge.tmod toolchain-out/PocketHosterAwgBridge.tmod
+
+          dotnet run --project native/net-compat/FacadeGen/FacadeGen.csproj -c Release -- native/net-compat/Net10Runtime
+          dotnet build native/net-compat/Net10Runtime/Net10Runtime.csproj -c Release -o /tmp/net10-facade-out
+          dotnet build native/net-compat/PocketHoster.NetCompat.csproj -c Release -o /tmp/net-compat-out
+          cp /tmp/net-compat-out/PocketHoster.NetCompat.dll toolchain-out/PocketHoster.NetCompat.dll
+          cp /tmp/net10-facade-out/System.Runtime.dll toolchain-out/PocketHoster.Net10Runtime.dll
+
+          dotnet build native/net-compat/DummyNet10Mod/DummyNet10Mod.csproj -c Release -p:Net10FacadePath=/tmp/net10-facade-out/System.Runtime.dll -o /tmp/dummy-net10-mod
+          dotnet build native/net-compat/SelfTest/SelfTest.csproj -c Release -o /tmp/net-compat-selftest
+          DOTNET_STARTUP_HOOKS="$PWD/toolchain-out/PocketHoster.NetCompat.dll" \
+            dotnet /tmp/net-compat-selftest/SelfTest.dll /tmp/dummy-net10-mod/DummyNet10Mod.dll
+
+          gcc -shared -fPIC -O2 -Wall -Wextra -Werror -o toolchain-out/hide_android_x64.so native/hide_android/hide_android.c -ldl
+          cp -r /tmp/terra-awg-v1.6.1/. toolchain-out/terra-awg/
+          ls -lh toolchain-out/
+
+      - name: Upload shared CI toolchain
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-ci-toolchain
+          path: toolchain-out/
+          retention-days: 1
+          if-no-files-found: error
+
+  emulate-matrix:
+    name: Emulate ${{ matrix.case_name }} (${{ matrix.world_size }})
+    needs: prepare-toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJson(needs.prepare-toolchain.outputs.matrix) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install runtime deps (32-bit steamcmd + libpng)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lib32gcc-s1 python3-pil libpng16-16t64 || sudo apt-get install -y -qq lib32gcc-s1 python3-pil libpng16-16
+
+      - name: Download shared CI toolchain
+        uses: actions/download-artifact@v8
+        with:
+          name: awg-ci-toolchain
+          path: /tmp/awg-toolchain
+
+      - name: Restore permissions on shared binaries
+        run: |
+          chmod +x /tmp/awg-toolchain/terra-awg/terra-awg
+          ls -lh /tmp/awg-toolchain/
+
+      - name: Cache tModLoader release & SteamCMD
+        id: tml-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            /tmp/tml
+            /tmp/steamcmd
+          key: tml-and-steamcmd-linux-v1
+
+      - name: Download tModLoader & SteamCMD (fallback if cache missed)
+        if: steps.tml-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/tml /tmp/steamcmd
+          curl -fsSL -L "https://github.com/tModLoader/tModLoader/releases/latest/download/tModLoader.zip" -o /tmp/tModLoader.zip
+          unzip -qo /tmp/tModLoader.zip -d /tmp/tml
+          curl -fsSL -L "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar -xz -C /tmp/steamcmd
+
+      - name: Cache Steam Workshop mods for ${{ matrix.case_name }}
+        uses: actions/cache@v5
+        with:
+          path: /tmp/steam-mods
+          key: steam-mods-v4-${{ matrix.case_name }}-${{ matrix.workshop_ids }}
+          restore-keys: |
+            steam-mods-v4-${{ matrix.case_name }}-
+            steam-mods-v4-
+
+      - name: Run 3-stage AWG + Mod WorldGen + Boot Emulation (${{ matrix.case_name }})
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${{ inputs.test_server_boot }}" != "false" ]; then
+            EXTRA_ARGS+=(--test-server-boot)
+          fi
+          if [ "${{ inputs.test_hide_android }}" != "false" ]; then
+            EXTRA_ARGS+=(--hide-android-so /tmp/awg-toolchain/hide_android_x64.so)
+          fi
+
+          python3 scripts/ci/awg_modgen_harness.py \
+            --case-name "${{ matrix.case_name }}" \
+            --preset "${{ matrix.preset }}" \
+            --workshop-ids "${{ matrix.workshop_ids }}" \
+            --world-size "${{ matrix.world_size }}" \
+            --awg-overrides "${{ matrix.awg_overrides }}" \
+            --terra-awg-dir /tmp/awg-toolchain/terra-awg \
+            --tml-dir /tmp/tml \
+            --bridge-tmod /tmp/awg-toolchain/PocketHosterAwgBridge.tmod \
+            --net-compat-dll /tmp/awg-toolchain/PocketHoster.NetCompat.dll \
+            --steamcmd /tmp/steamcmd/steamcmd.sh \
+            --mod-cache-dir /tmp/steam-mods \
+            --out-dir "$PWD/awg-emulation-out" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload maps, logs, summary, and world (${{ matrix.case_name }})
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-emulation-${{ matrix.case_name }}-${{ matrix.world_size }}
+          path: |
+            awg-emulation-out/summary.md
+            awg-emulation-out/summary.json
+            awg-emulation-out/*.png
+            awg-emulation-out/*.log
+            awg-emulation-out/*.wld
+            awg-emulation-out/*.twld
+          if-no-files-found: warn
+
+  aggregate-report:
+    name: Combined 10-Way Parallel Results Dashboard
+    needs: emulate-matrix
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download all parallel test results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: awg-emulation-*
+          path: all-results
+
+      - name: Build combined Markdown dashboard
+        run: |
+          python3 scripts/ci/aggregate_awg_results.py \
+            --input-dir all-results \
+            --out-md combined-summary.md
+
+      - name: Upload combined summary report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: awg-emulation-combined-report
+          path: combined-summary.md
+          if-no-files-found: warn

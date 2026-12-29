@@ -74,4 +74,34 @@ class WorldFileChoiceTest {
         assertFalse(ServerProfileCodec.encode(server).contains("selectedWorldFile"))
         assertNull(ServerProfileCodec.decode(ServerProfileCodec.encode(server) + "selectedWorldFile=a/b\n", id)!!.world.selectedWorldFile)
     }
+
+    @Test
+    fun pickerShowsForSingleImportedWorldWithDifferentName() {
+        assertFalse(WorldFileChoice.shouldOfferChoice(listOf(info("My World")), server))
+        assertTrue(WorldFileChoice.shouldOfferChoice(listOf(info("Red Cloud Adventure")), server))
+        assertTrue(WorldFileChoice.shouldOfferChoice(emptyList(), WorldFileChoice.select(server, "Calamity")))
+    }
+
+    @Test
+    fun existingWorldOmitsCreationKeysInServerConfig() {
+        val fresh = TerrariaServerConfigText.build(server, "/w/My World.wld", "/w", "/m", worldExists = false).lines()
+        assertTrue("autocreate=1" in fresh)
+        assertTrue("worldname=My World" in fresh)
+        assertTrue("difficulty=0" in fresh)
+
+        val existing = TerrariaServerConfigText.build(
+            server.copy(world = server.world.copy(seed = "custom3d")),
+            "/w/3D_World.wld",
+            "/w",
+            "/m",
+            worldExists = true,
+        ).lines()
+        assertTrue("world=/w/3D_World.wld" in existing)
+        assertTrue("worldpath=/w" in existing)
+        assertTrue("modpath=/m" in existing)
+        assertFalse(existing.any { it.startsWith("autocreate=") })
+        assertFalse(existing.any { it.startsWith("worldname=") })
+        assertFalse(existing.any { it.startsWith("difficulty=") })
+        assertFalse(existing.any { it.startsWith("seed=") })
+    }
 }

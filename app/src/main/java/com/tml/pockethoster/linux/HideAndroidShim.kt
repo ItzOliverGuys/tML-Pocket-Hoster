@@ -17,6 +17,8 @@ import java.security.MessageDigest
 object HideAndroidShim {
     const val ASSET_PATH = "linux/hide_android.so"
     const val ASSET_PATH_ARMHF = "linux/hide_android-armhf.so"
+    const val NET_COMPAT_ASSET_PATH = "awg/PocketHoster.NetCompat.dll"
+    const val NET10_RUNTIME_ASSET_PATH = "awg/PocketHoster.Net10Runtime.dll"
 
     fun assetPath(arch: GuestArch = GuestArch.ARM64): String = when (arch) {
         GuestArch.ARM64 -> ASSET_PATH
@@ -58,6 +60,38 @@ object HideAndroidShim {
         if (!temp.renameTo(target)) {
             temp.delete()
             throw IOException("Could not write ${target.name}")
+        }
+        return target
+    }
+
+    /**
+     * Copies the optional `PocketHoster.NetCompat.dll` startup hook next to `hide_android.so`
+     * so `.NET 9/10`-compiled mods (e.g. ParticleLibrary v3.3+, BunnyShine) load on `.NET 8`.
+     * Returns the extracted file, or null if not bundled in this build.
+     */
+    fun ensureNetCompat(targetDir: File, openAsset: () -> InputStream?): File? =
+        ensureOptionalPeDll(targetDir, TmlLinuxLaunch.NET_COMPAT_FILE, openAsset)
+
+    /**
+     * Copies the optional `PocketHoster.Net10Runtime.dll` (`System.Runtime` v10 facade + C# 13/14
+     * polyfills) next to `PocketHoster.NetCompat.dll` so `.NET 9/10` mods resolve new compiler
+     * types like `ExtensionMarkerAttribute` and `System.Threading.Lock` on `.NET 8`.
+     */
+    fun ensureNet10Runtime(targetDir: File, openAsset: () -> InputStream?): File? =
+        ensureOptionalPeDll(targetDir, TmlLinuxLaunch.NET10_RUNTIME_FILE, openAsset)
+
+    private fun ensureOptionalPeDll(targetDir: File, fileName: String, openAsset: () -> InputStream?): File? {
+        val bytes = openAsset()?.use { it.readBytes() } ?: return null
+        if (bytes.size < 64 || bytes[0] != 'M'.code.toByte() || bytes[1] != 'Z'.code.toByte()) return null
+        if (!targetDir.isDirectory && !targetDir.mkdirs()) return null
+        val target = File(targetDir, fileName)
+        if (target.isFile && sha256(target.readBytes()) == sha256(bytes)) return target
+        val temp = File(targetDir, ".$fileName.tmp")
+        temp.writeBytes(bytes)
+        temp.setReadable(true, false)
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
         }
         return target
     }

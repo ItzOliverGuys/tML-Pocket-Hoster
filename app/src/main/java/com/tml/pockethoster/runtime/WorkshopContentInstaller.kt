@@ -91,8 +91,7 @@ object WorkshopContentInstaller {
                 download.payloadFile
             }
 
-            val meta: TmodMetadata = TmodReader.read(chosenTmod, verifyHash = true)
-            chosenTmod.inputStream().use { stream ->
+            val meta: TmodMetadata = chosenTmod.inputStream().use { stream ->
                 modRepo.importModStream(stream, chosenTmod.name)
             }
 
@@ -185,9 +184,18 @@ object WorkshopContentInstaller {
             throw IOException(AppStrings.get(R.string.workshop_no_tmod))
         }
 
-        return candidates
+        val stable = candidates.filterNot { isPreviewLoaderVersion(it.first.loaderVersion, it.second.path) }
+        val pool = stable.ifEmpty { candidates }
+        return pool
             .sortedWith(compareByDescending<Pair<TmodMetadata, File>> { versionTuple(it.first.loaderVersion) })
             .first().second
+    }
+
+    private fun isPreviewLoaderVersion(loaderVersion: String, path: String): Boolean {
+        val major = loaderVersion.split('.').firstOrNull()?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+        if (major >= 9000) return true
+        val norm = "/" + path.replace('\\', '/').lowercase()
+        return norm.contains("/9999.") || norm.contains("/1.4.5") || norm.contains("/preview")
     }
 
     private fun versionTuple(ver: String): String =

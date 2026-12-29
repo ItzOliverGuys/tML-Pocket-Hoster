@@ -102,4 +102,34 @@ class AndroidAwgModInjectorTest {
         assertEquals(42.5f, parsed.third, 0.01f)
         assertEquals(null, AndroidAwgModInjector.parseWorldGenProgress("Listening on port 39985"))
     }
+
+    @Test
+    fun allTwentyEightPresetsRenderValidIniWithBiomeSizes() {
+        assertTrue(AndroidAwgPreset.entries.size >= 28)
+        for (preset in AndroidAwgPreset.entries) {
+            val cfg = AndroidAwgConfig(worldName = "TestWorld").withPreset(preset, AndroidAwgTrack.V1_6_1)
+            val ini = cfg.renderIni(AndroidAwgTrack.V1_6_1)
+            assertTrue("Missing [world] for $preset", "[world]" in ini)
+            assertTrue("Missing [variation] for $preset", "[variation]" in ini)
+            assertTrue("Missing desertSize for $preset", "desertSize =" in ini)
+            assertTrue("Missing jungleSize for $preset", "jungleSize =" in ini)
+            assertTrue("Missing dungeonSize for $preset", "dungeonSize =" in ini)
+            assertTrue("Missing templeSize for $preset", "templeSize =" in ini)
+        }
+    }
+
+    @Test
+    fun deepHellAndContainedHardmodePresetsConfigureBridgePass() {
+        val deepHell = AndroidAwgConfig(worldName = "Hell").withPreset(AndroidAwgPreset.DEEP_HELL_FORTRESS, AndroidAwgTrack.V1_6_1)
+        assertTrue(deepHell.needsBridgePass)
+        assertEquals(320, deepHell.hell.height)
+        assertTrue(deepHell.hell.hellbridge)
+        assertTrue("height=320" in deepHell.hell.toBridgeEnv())
+
+        val hm = AndroidAwgConfig(worldName = "HM").withPreset(AndroidAwgPreset.HARDMODE_CONTAINED, AndroidAwgTrack.V1_6_1)
+        assertTrue(hm.needsBridgePass)
+        assertTrue(hm.hardmodeConfig.isCustom)
+        assertTrue("hardmode = false" in hm.renderIni(AndroidAwgTrack.V1_6_1))
+        assertTrue("pattern=pockets" in hm.hardmodeConfig.toBridgeEnv(instant = true))
+    }
 }
