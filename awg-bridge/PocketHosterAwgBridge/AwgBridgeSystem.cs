@@ -94,9 +94,12 @@ namespace PocketHosterAwgBridge
         private static long[] _tileFrameVisited;
         private const long MaxPassDurationMs = 150_000;
         private const int CanPlaceSoftRelaxRejects = 40;
-        private const int CanPlaceHardRelaxRejects = 10_000;
-        private const int CanPlaceTimedRelaxRejects = 500;
-        private const long CanPlaceTimedRelaxMs = 45_000;
+        private const int CanPlaceHardRelaxRejects = 5_000;
+        private const int CanPlaceTimedRelaxRejects = 400;
+        private const long CanPlaceTimedRelaxMs = 30_000;
+        private const int CanPlaceTileRelaxRejects = 1_500;
+        private const int CanPlaceTileTimedRejects = 250;
+        private const long CanPlaceTileTimedMs = 15_000;
 
         private static bool _genWorldHookInstalled;
         private static bool _subworldHookInstalled;
@@ -121,6 +124,15 @@ namespace PocketHosterAwgBridge
 
         [ThreadStatic]
         private static int _activePassCanPlaceHardRelaxCount;
+
+        [ThreadStatic]
+        private static int _activePassCanPlaceTileRejects;
+
+        [ThreadStatic]
+        private static int _activePassCanPlaceTileRelaxCount;
+
+        [ThreadStatic]
+        private static bool _inCanPlace3Arg;
         private static bool _hasExistingShimmer;
         private static string _pendingMapOutputPath;
         private static readonly List<string> _isolatedFailures = new();
@@ -260,6 +272,8 @@ namespace PocketHosterAwgBridge
                 int prevRejects = _activePassCanPlaceRejects;
                 int prevSoft = _activePassCanPlaceSoftRelaxCount;
                 int prevHard = _activePassCanPlaceHardRelaxCount;
+                int prevTileRej = _activePassCanPlaceTileRejects;
+                int prevTileRel = _activePassCanPlaceTileRelaxCount;
 
                 _activePassStopwatch = sw;
                 _activePassName = _inner.Name;
@@ -267,6 +281,8 @@ namespace PocketHosterAwgBridge
                 _activePassCanPlaceRejects = 0;
                 _activePassCanPlaceSoftRelaxCount = 0;
                 _activePassCanPlaceHardRelaxCount = 0;
+                _activePassCanPlaceTileRejects = 0;
+                _activePassCanPlaceTileRelaxCount = 0;
                 try
                 {
                     if (GenPassApplyPassMethod != null)
@@ -303,6 +319,7 @@ namespace PocketHosterAwgBridge
                     sw.Stop();
                     int softUsed = _activePassCanPlaceSoftRelaxCount;
                     int hardUsed = _activePassCanPlaceHardRelaxCount;
+                    int tileUsed = _activePassCanPlaceTileRelaxCount;
 
                     _activePassStopwatch = prevSw;
                     _activePassName = prevName;
@@ -310,10 +327,12 @@ namespace PocketHosterAwgBridge
                     _activePassCanPlaceRejects = prevRejects;
                     _activePassCanPlaceSoftRelaxCount = prevSoft;
                     _activePassCanPlaceHardRelaxCount = prevHard;
+                    _activePassCanPlaceTileRejects = prevTileRej;
+                    _activePassCanPlaceTileRelaxCount = prevTileRel;
 
-                    if (softUsed > 0 || hardUsed > 0)
+                    if (softUsed > 0 || hardUsed > 0 || tileUsed > 0)
                     {
-                        string relMsg = $"[AWG Bridge] Relaxed StructureMap.CanPlace in '{_inner.Name}' (soft={softUsed}, anti-hang={hardUsed}) in {sw.ElapsedMilliseconds}ms.";
+                        string relMsg = $"[AWG Bridge] Relaxed StructureMap.CanPlace in '{_inner.Name}' (soft={softUsed}, tileFilter={tileUsed}, anti-hang={hardUsed}) in {sw.ElapsedMilliseconds}ms.";
                         _bridgeMod.Logger.Info(relMsg);
                         Console.WriteLine(relMsg);
                     }
@@ -329,6 +348,16 @@ namespace PocketHosterAwgBridge
             }
         }
 
+        private static bool IsAreaSafeFallback(Rectangle area)
+        {
+            int w = Main.maxTilesX;
+            int h = Main.maxTilesY;
+            if (area.X < 45 || area.Y < 45 || area.Right > w - 45 || area.Bottom > h - 45)
+                return false;
+            Rectangle spawnSafe = new Rectangle(Main.spawnTileX - 25, Main.spawnTileY - 25, 50, 50);
+            return !area.Intersects(spawnSafe);
+        }
+
         private void TryInstallCanPlaceRelaxationHook()
         {
             if (_canPlaceHookInstalled)
@@ -336,64 +365,158 @@ namespace PocketHosterAwgBridge
 
             try
             {
-                MethodInfo canPlace = typeof(StructureMap).GetMethod(
+                MethodInfo canPlace2 = typeof(StructureMap).GetMethod(
                     "CanPlace",
                     BindingFlags.Public | BindingFlags.Instance,
                     null,
                     new[] { typeof(Rectangle), typeof(int) },
                     null);
-                if (canPlace == null)
-                    return;
-
-                Func<Func<StructureMap, Rectangle, int, bool>, StructureMap, Rectangle, int, bool> hook =
-                    (orig, self, area, padding) =>
-                    {
-                        bool ok = orig(self, area, padding);
-                        if (!_inAwgWorldGen || _activePassStopwatch == null)
-                            return ok;
-
-                        if (ok)
+                if (canPlace2 != null)
+                {
+                    Func<Func<StructureMap, Rectangle, int, bool>, StructureMap, Rectangle, int, bool> hook2 =
+                        (orig, self, area, padding) =>
                         {
-                            _activePassCanPlaceRejects = 0;
-                            return true;
-                        }
+                            bool ok = orig(self, area, padding);
+                            if (!_inAwgWorldGen || _activePassStopwatch == null || _inCanPlace3Arg)
+                                return ok;
 
-                        int rejects = ++_activePassCanPlaceRejects;
-
-                        // Tier 1: After 40 consecutive rejects in a pass, drop extra structure padding to 0
-                        // so structures with limited retry budgets (e.g. Auroracle Arena) fit tight cavities.
-                        if (padding > 0 && rejects >= CanPlaceSoftRelaxRejects)
-                        {
-                            if (orig(self, area, 0))
+                            if (ok)
                             {
-                                _activePassCanPlaceSoftRelaxCount++;
                                 _activePassCanPlaceRejects = 0;
                                 return true;
                             }
-                        }
 
-                        // Tier 2: Break infinite while(!CanPlace) placement loops cleanly while still
-                        // protecting world edges and the spawn area.
-                        if (rejects >= CanPlaceHardRelaxRejects ||
-                            (rejects >= CanPlaceTimedRelaxRejects && _activePassStopwatch.ElapsedMilliseconds >= CanPlaceTimedRelaxMs))
-                        {
-                            int w = Main.maxTilesX;
-                            int h = Main.maxTilesY;
-                            bool inBounds = area.X >= 45 && area.Y >= 45 &&
-                                area.Right <= w - 45 && area.Bottom <= h - 45;
-                            Rectangle spawnSafe = new Rectangle(Main.spawnTileX - 25, Main.spawnTileY - 25, 50, 50);
-                            if (inBounds && !area.Intersects(spawnSafe))
+                            int rejects = ++_activePassCanPlaceRejects;
+
+                            // Tier 1: Drop extra structure padding to 0 after 40 rejects.
+                            if (padding > 0 && rejects >= CanPlaceSoftRelaxRejects)
                             {
-                                _activePassCanPlaceHardRelaxCount++;
-                                _activePassCanPlaceRejects = 0;
+                                if (orig(self, area, 0))
+                                {
+                                    _activePassCanPlaceSoftRelaxCount++;
+                                    _activePassCanPlaceRejects = 0;
+                                    return true;
+                                }
+                            }
+
+                            // Tier 2: Break infinite while(!CanPlace) placement loops cleanly while still
+                            // protecting world edges and the spawn area.
+                            if (rejects >= CanPlaceHardRelaxRejects ||
+                                (rejects >= CanPlaceTimedRelaxRejects && _activePassStopwatch.ElapsedMilliseconds >= CanPlaceTimedRelaxMs))
+                            {
+                                if (IsAreaSafeFallback(area))
+                                {
+                                    _activePassCanPlaceHardRelaxCount++;
+                                    _activePassCanPlaceRejects = 0;
+                                    return true;
+                                }
+                            }
+
+                            return false;
+                        };
+
+                    MonoModHooks.Add(canPlace2, hook2);
+                }
+
+                // Also hook the 3-argument overload CanPlace(Rectangle, bool[] validTiles, int padding).
+                // Vanilla calls CanPlace(area, padding) first and then rejects if any tile is absent from
+                // validTiles[], which caused infinite loops on Terra AWG's diverse underground terrain
+                // (e.g. Redemption 'Portals 2' and Remnants '[R] Microdungeons') without tripping hook2.
+                MethodInfo canPlace3 = typeof(StructureMap).GetMethod(
+                    "CanPlace",
+                    BindingFlags.Public | BindingFlags.Instance,
+                    null,
+                    new[] { typeof(Rectangle), typeof(bool[]), typeof(int) },
+                    null);
+                if (canPlace3 != null)
+                {
+                    Func<Func<StructureMap, Rectangle, bool[], int, bool>, StructureMap, Rectangle, bool[], int, bool> hook3 =
+                        (orig, self, area, validTiles, padding) =>
+                        {
+                            if (!_inAwgWorldGen || _activePassStopwatch == null)
+                                return orig(self, area, validTiles, padding);
+
+                            bool ok;
+                            bool prev3 = _inCanPlace3Arg;
+                            _inCanPlace3Arg = true;
+                            try
+                            {
+                                ok = orig(self, area, validTiles, padding);
+                            }
+                            finally
+                            {
+                                _inCanPlace3Arg = prev3;
+                            }
+
+                            if (ok)
+                            {
+                                _activePassCanPlaceTileRejects = 0;
                                 return true;
                             }
-                        }
 
-                        return false;
-                    };
+                            int rejects = ++_activePassCanPlaceTileRejects;
 
-                MonoModHooks.Add(canPlace, hook);
+                            // Tier 1: Drop extra padding to 0 while keeping validTiles check.
+                            if (padding > 0 && rejects >= CanPlaceSoftRelaxRejects)
+                            {
+                                bool retryOk;
+                                _inCanPlace3Arg = true;
+                                try
+                                {
+                                    retryOk = orig(self, area, validTiles, 0);
+                                }
+                                finally
+                                {
+                                    _inCanPlace3Arg = prev3;
+                                }
+                                if (retryOk)
+                                {
+                                    _activePassCanPlaceSoftRelaxCount++;
+                                    _activePassCanPlaceTileRejects = 0;
+                                    return true;
+                                }
+                            }
+
+                            // Tier 2: Relax strict validTiles[] whitelist while preserving structure protection.
+                            if (rejects >= CanPlaceTileRelaxRejects ||
+                                (rejects >= CanPlaceTileTimedRejects && _activePassStopwatch.ElapsedMilliseconds >= CanPlaceTileTimedMs))
+                            {
+                                bool structOk;
+                                _inCanPlace3Arg = true;
+                                try
+                                {
+                                    structOk = self.CanPlace(area, 0);
+                                }
+                                finally
+                                {
+                                    _inCanPlace3Arg = prev3;
+                                }
+                                if (structOk && IsAreaSafeFallback(area))
+                                {
+                                    _activePassCanPlaceTileRelaxCount++;
+                                    _activePassCanPlaceTileRejects = 0;
+                                    return true;
+                                }
+                            }
+
+                            // Tier 3: Break hard infinite loops cleanly outside Spawn and world borders.
+                            if (rejects >= CanPlaceHardRelaxRejects ||
+                                (rejects >= CanPlaceTimedRelaxRejects && _activePassStopwatch.ElapsedMilliseconds >= CanPlaceTimedRelaxMs))
+                            {
+                                if (IsAreaSafeFallback(area))
+                                {
+                                    _activePassCanPlaceHardRelaxCount++;
+                                    _activePassCanPlaceTileRejects = 0;
+                                    return true;
+                                }
+                            }
+
+                            return false;
+                        };
+
+                    MonoModHooks.Add(canPlace3, hook3);
+                }
+
                 _canPlaceHookInstalled = true;
             }
             catch (Exception ex)
@@ -1959,6 +2082,33 @@ namespace PocketHosterAwgBridge
                 SetGenVar("gold", WorldGen.SavedOreTiers.Gold);
                 SetGenVar("goldBar", WorldGen.SavedOreTiers.Gold == TileID.Platinum ? ItemID.PlatinumBar : ItemID.GoldBar);
             }
+
+            // Initialize remaining vanilla GenVars arrays normally allocated by the skipped "Reset" pass
+            // so cross-mod compat passes never hit null/zero-length arrays.
+            SetGenVar("hellChest", 0);
+            SetGenVar("hellChestItem", new int[] { ItemID.DarkLance, ItemID.Sunfury, ItemID.Flamelash, ItemID.FlowerofFire, ItemID.HellwingBow });
+            SetGenVar("numDDoors", 0);
+            SetGenVar("DDoorX", new int[500]);
+            SetGenVar("DDoorY", new int[500]);
+            SetGenVar("DDoorPos", new int[500]);
+            SetGenVar("numDPlats", 0);
+            SetGenVar("DPlatformX", new int[500]);
+            SetGenVar("DPlatformY", new int[500]);
+            SetGenVar("numJChests", 0);
+            SetGenVar("JChestX", new int[100]);
+            SetGenVar("JChestY", new int[100]);
+            SetGenVar("numLakes", 0);
+            SetGenVar("LakeX", new int[100]);
+            SetGenVar("numOasis", 0);
+            SetGenVar("oasisPosition", new Point[20]);
+            SetGenVar("oasisWidth", new int[20]);
+            SetGenVar("numHives", 0);
+            SetGenVar("hiveX", new int[100]);
+            SetGenVar("hiveY", new int[100]);
+            SetGenVar("numLarva", 0);
+            SetGenVar("larvaX", new int[100]);
+            SetGenVar("larvaY", new int[100]);
+            SetGenVar("floatingIslandSolid", new bool[30]);
 
             LogInfo(
                 $"[AWG Bridge] Reconstructed GenVars: size={w}x{h}, surface=[{realSurfaceMinY}..{realSurfaceMaxY}], " +
