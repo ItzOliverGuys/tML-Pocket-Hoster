@@ -582,7 +582,7 @@ internal static class WorkshopService
 
     private static int[] ExtractVersionTuple(string rawPath)
     {
-        var normalized = rawPath.Replace('\', '/').TrimStart('/');
+        var normalized = rawPath.Replace('\\', '/').TrimStart('/');
         var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
         // Check directory segments (e.g. "2026.1/CalamityMod.tmod", "1.4.4/MyMod.tmod")
         int[] best = [];
@@ -623,7 +623,7 @@ internal static class WorkshopService
         DepotManifest.FileData file,
         Stream destination,
         uint depot,
-        byte[] depotKey,
+        byte[]? depotKey,
         SteamCdnPool servers,
         Client cdn,
         ulong totalExpectedBytes,
