@@ -107,7 +107,7 @@ val bundleAwgBridge by tasks.registering {
         }
         awgBridgePublishTmod.copyTo(outTmod, overwrite = true)
         logger.lifecycle("Bundled ${outTmod.name} (${outTmod.length()} bytes) for Terra AWG Mod WorldGen Injection")
-        for (extraName in listOf("PocketHoster.NetCompat.dll", "PocketHoster.Net10Runtime.dll")) {
+        for (extraName in listOf("PocketHosterHardmode.tmod", "PocketHoster.NetCompat.dll", "PocketHoster.Net10Runtime.dll")) {
             val extraDll = File(awgBridgePublishTmod.parentFile, extraName)
             if (extraDll.isFile) {
                 extraDll.copyTo(File(outDir, extraName), overwrite = true)

@@ -65,6 +65,9 @@ jobs:
           cp -r awg-bridge/PocketHosterAwgBridge /tmp/tml-save/ModSources/PocketHosterAwgBridge
           (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-save/ModSources/PocketHosterAwgBridge -tmlsavedirectory /tmp/tml-save)
           cp /tmp/tml-save/Mods/PocketHosterAwgBridge.tmod awg-bridge/publish/PocketHosterAwgBridge.tmod
+          cp -r awg-bridge/PocketHosterHardmode /tmp/tml-save/ModSources/PocketHosterHardmode
+          (cd /tmp/tml && dotnet tModLoader.dll -build /tmp/tml-save/ModSources/PocketHosterHardmode -tmlsavedirectory /tmp/tml-save)
+          cp /tmp/tml-save/Mods/PocketHosterHardmode.tmod awg-bridge/publish/PocketHosterHardmode.tmod
           dotnet run --project native/net-compat/FacadeGen/FacadeGen.csproj -c Release -- native/net-compat/Net10Runtime
           dotnet build native/net-compat/Net10Runtime/Net10Runtime.csproj -c Release -o /tmp/net10-facade-out
           dotnet build native/net-compat/PocketHoster.NetCompat.csproj -c Release -o /tmp/net-compat-out
@@ -80,6 +83,7 @@ jobs:
           name: awg-bridge-tmod
           path: |
             awg-bridge/publish/PocketHosterAwgBridge.tmod
+            awg-bridge/publish/PocketHosterHardmode.tmod
             awg-bridge/publish/PocketHoster.NetCompat.dll
             awg-bridge/publish/PocketHoster.Net10Runtime.dll
 

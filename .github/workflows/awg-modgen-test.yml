@@ -1,8 +1,6 @@
 name: Emulate AWG + Mod WorldGen (10-Way Parallel CI Matrix)
 
 on:
-  push:
-    branches: [test/awg-subworld-fix]
   workflow_dispatch:
     inputs:
       suite:
