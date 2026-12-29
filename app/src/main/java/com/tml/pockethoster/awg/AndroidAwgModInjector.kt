@@ -395,6 +395,9 @@ class AndroidAwgModInjector(
             }
 
             val bridgeLoadFailure = AtomicReference<String?>(null)
+            val fatalModLoopFailure = AtomicReference<String?>(null)
+            var unknownModErrors = 0
+            var capturingFatalDetail = false
             var lastProgressStage: String? = null
             var lastProgressBucket = -1
             val readerThread = Thread({
@@ -427,6 +430,24 @@ class AndroidAwgModInjector(
                                     ) {
                                         bridgeLoadFailure.set(trimmed)
                                         runCatching { proc.destroy() }
+                                    } else if (trimmed.contains("The mod responsible is unknown and tModLoader must be restarted", ignoreCase = true)) {
+                                        unknownModErrors++
+                                        capturingFatalDetail = true
+                                        if (unknownModErrors >= 2 && fatalModLoopFailure.get() == null) {
+                                            fatalModLoopFailure.set(trimmed)
+                                            runCatching { proc.destroy() }
+                                        }
+                                    } else if (capturingFatalDetail && (
+                                            trimmed.contains("Exception:", ignoreCase = false) ||
+                                                trimmed.contains("Error:", ignoreCase = false)
+                                            )
+                                    ) {
+                                        capturingFatalDetail = false
+                                        if (fatalModLoopFailure.get() == null) {
+                                            fatalModLoopFailure.set(trimmed)
+                                            emitLog("[AWG Bridge] Aborting after unrecoverable mod load error to prevent infinite reload loop.")
+                                            runCatching { proc.destroy() }
+                                        }
                                     }
                                 }
                                 if (!exitSent.get() && isServerReadyLine(trimmed)) {
@@ -466,6 +487,9 @@ class AndroidAwgModInjector(
 
             bridgeLoadFailure.get()?.let { errLine ->
                 return AndroidAwgResult.Failed("PocketHosterAwgBridge failed to load: $errLine")
+            }
+            fatalModLoopFailure.get()?.let { errLine ->
+                return AndroidAwgResult.Failed("Mod load failed (unrecoverable): $errLine")
             }
 
             if (!targetWld.isFile || targetWld.length() == 0L) {
