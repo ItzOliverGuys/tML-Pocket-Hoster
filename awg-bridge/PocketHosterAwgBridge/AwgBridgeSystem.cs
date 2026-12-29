@@ -1433,7 +1433,7 @@ namespace PocketHosterAwgBridge
                 }
 
                 WritePngFromIdatFile(pngTemp, w, h, idatTemp);
-                File.Move(pngTemp, outputPath, overwrite = true);
+                File.Move(pngTemp, outputPath, overwrite: true);
                 sw.Stop();
 
                 long sizeBytes = new FileInfo(outputPath).Length;
