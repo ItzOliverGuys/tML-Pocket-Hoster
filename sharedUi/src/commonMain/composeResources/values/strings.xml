@@ -3517,4 +3517,8 @@
     <string name="world_transfer_imported_modded">Imported %1$s.wld + .twld and selected it to load on next start.</string>
     <string name="world_transfer_imported_files">Imported %1$d world file(s) into SaveData/Worlds.</string>
     <string name="world_transfer_exported">Exported %1$s</string>
+    <string name="files_add_import_world">Import world</string>
+    <string name="files_add_import_world_hint">Import .wld, .twld, or a world .zip straight into SaveData/Worlds and select it.</string>
+    <string name="files_type_twld">Mod world data</string>
+    <string name="world_transfer_twld_only_warning">Imported .twld mod data, but the matching .wld file is missing — also import its .wld file so the server can load it.</string>
 </resources>

@@ -3504,4 +3504,8 @@
     <string name="world_transfer_imported_modded">已导入 %1$s.wld + .twld 并自动设为下次启动加载的世界。</string>
     <string name="world_transfer_imported_files">已将 %1$d 个世界文件导入 SaveData/Worlds。</string>
     <string name="world_transfer_exported">已导出 %1$s</string>
+    <string name="files_add_import_world">导入世界</string>
+    <string name="files_add_import_world_hint">直接将 .wld、.twld 或世界 .zip 导入 SaveData/Worlds 并自动选中。</string>
+    <string name="files_type_twld">模组世界数据</string>
+    <string name="world_transfer_twld_only_warning">仅导入了 .twld 模组数据，但缺少对应的 .wld 世界文件——请同时导入同名的 .wld 文件，服务器才能加载该世界。</string>
 </resources>

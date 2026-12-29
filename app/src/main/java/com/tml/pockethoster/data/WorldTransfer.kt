@@ -16,6 +16,7 @@ data class WorldImportResult(
     val primaryWorldBaseName: String?,
     val importedFiles: List<String>,
     val includesTwld: Boolean,
+    val missingMatchingWld: Boolean = false,
 )
 
 /**
@@ -88,10 +89,17 @@ object WorldTransfer {
 
         val primaryBase = importedWldBases.firstOrNull()
         val hasCompanionTwld = includesTwld || (primaryBase != null && File(worldsDir, "$primaryBase.twld").let { it.isFile && it.length() > 0L })
+        val importedTwldBases = importedFiles
+            .filter { it.endsWith(".twld") }
+            .map { it.removeSuffix(".twld") }
+        val missingMatchingWld = primaryBase == null &&
+            importedTwldBases.isNotEmpty() &&
+            importedTwldBases.none { base -> File(worldsDir, "$base.wld").let { it.isFile && it.length() > 0L } }
         return WorldImportResult(
             primaryWorldBaseName = primaryBase,
             importedFiles = importedFiles.toList(),
             includesTwld = hasCompanionTwld,
+            missingMatchingWld = missingMatchingWld,
         )
     }
 

@@ -3514,4 +3514,8 @@
     <string name="world_transfer_imported_modded">Se importó %1$s.wld + .twld y se seleccionó para cargar al iniciar.</string>
     <string name="world_transfer_imported_files">Se importaron %1$d archivo(s) de mundo en SaveData/Worlds.</string>
     <string name="world_transfer_exported">Exportado %1$s</string>
+    <string name="files_add_import_world">Importar mundo</string>
+    <string name="files_add_import_world_hint">Importa .wld, .twld o un .zip de mundo directo a SaveData/Worlds y selecciónalo.</string>
+    <string name="files_type_twld">Datos de mods del mundo</string>
+    <string name="world_transfer_twld_only_warning">Se importaron datos .twld de mods, pero falta el archivo .wld correspondiente — importa también el archivo .wld para que el servidor pueda cargarlo.</string>
 </resources>

@@ -3534,4 +3534,8 @@
     <string name="world_transfer_imported_modded">Импортирован мир %1$s.wld + .twld и выбран для загрузки при следующем запуске.</string>
     <string name="world_transfer_imported_files">Импортировано файлов мира: %1$d (в SaveData/Worlds).</string>
     <string name="world_transfer_exported">Экспортировано: %1$s</string>
+    <string name="files_add_import_world">Импорт мира</string>
+    <string name="files_add_import_world_hint">Импортируйте .wld, .twld или .zip мира сразу в SaveData/Worlds с автовыбором.</string>
+    <string name="files_type_twld">Данные модов мира</string>
+    <string name="world_transfer_twld_only_warning">Импортированы данные модов .twld, но отсутствует основной файл .wld — импортируйте также файл .wld, чтобы сервер смог загрузить мир.</string>
 </resources>

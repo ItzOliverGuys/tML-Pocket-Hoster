@@ -96,4 +96,23 @@ class WorldTransferTest {
 
         WorldTransfer.importWorldSources(worlds, listOf(MemorySource("bad.zip", badZip)))
     }
+
+    @Test
+    fun detectsTwldImportedWithoutMatchingWld() {
+        val worlds = temp.newFolder("TwldOnlyWorlds")
+        val missing = WorldTransfer.importWorldSources(
+            worlds,
+            listOf(MemorySource("Funny_Moss.twld", "mod-data".toByteArray())),
+        )
+        assertEquals(null, missing.primaryWorldBaseName)
+        assertTrue(missing.missingMatchingWld)
+
+        // Once matching .wld exists, importing .twld again should not warn
+        File(worlds, "Funny_Moss.wld").writeText("wld-data")
+        val paired = WorldTransfer.importWorldSources(
+            worlds,
+            listOf(MemorySource("Funny_Moss.twld", "mod-data-v2".toByteArray())),
+        )
+        assertFalse(paired.missingMatchingWld)
+    }
 }

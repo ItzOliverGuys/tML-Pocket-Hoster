@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
@@ -385,6 +386,21 @@ private fun ServerFolder(state: AppState, server: ServerConfig) {
                     if (ops) {
                         FileActionChip(Icons.Outlined.CreateNewFolder, stringResource(Res.string.files_add_new_folder)) { showNewFolder = true }
                         FileActionChip(Icons.Outlined.NoteAdd, stringResource(Res.string.ftab_new_file)) { showNewFile = true }
+                    }
+                    if (state.platform.worldTransferSupported) {
+                        FileActionChip(Icons.Outlined.Public, stringResource(Res.string.world_transfer_import)) {
+                            state.platform.importWorld(server) { baseName, err ->
+                                state.onMain {
+                                    state.filesRevision++
+                                    if (err != null) {
+                                        state.filesMessage = err
+                                    } else if (baseName != null) {
+                                        state.updateServer(server.copy(world = server.world.copy(selectedWorldFile = baseName)))
+                                        state.filesMessage = resString(Res.string.world_transfer_imported_ready, baseName)
+                                    }
+                                }
+                            }
+                        }
                     }
                     if (state.platform.importExportSupported) {
                         FileActionChip(Icons.Outlined.UploadFile, stringResource(Res.string.files_import_title)) {

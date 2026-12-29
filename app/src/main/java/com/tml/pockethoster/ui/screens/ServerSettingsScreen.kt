@@ -1234,6 +1234,9 @@ private fun WorldPage(
                     } else {
                         context.getString(R.string.world_transfer_imported_ready, primary)
                     }
+                } else if (outcome.missingMatchingWld) {
+                    transferIsError = true
+                    transferStatus = context.getString(R.string.world_transfer_twld_only_warning)
                 } else {
                     transferIsError = false
                     transferStatus = context.getString(R.string.world_transfer_imported_files, outcome.importedFiles.size)

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -116,6 +117,7 @@ private fun FilesBottomSheet(
 @Composable
 fun AddToServerSheet(
     serverName: String,
+    onImportWorld: () -> Unit,
     onImportFiles: () -> Unit,
     onImportFolder: () -> Unit,
     onNewFolder: () -> Unit,
@@ -137,6 +139,12 @@ fun AddToServerSheet(
         )
         Spacer(modifier = Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AddAction(
+                icon = Icons.Outlined.Public,
+                title = stringResource(R.string.files_add_import_world),
+                subtitle = stringResource(R.string.files_add_import_world_hint),
+                onClick = { closeThen(onImportWorld) },
+            )
             AddAction(
                 icon = Icons.Outlined.Upload,
                 title = stringResource(R.string.files_add_import_files),
