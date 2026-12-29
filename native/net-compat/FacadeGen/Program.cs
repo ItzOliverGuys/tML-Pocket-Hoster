@@ -67,9 +67,12 @@ internal static class Program
             if (!seenTypes.Add(fullName))
                 continue;
 
-            bool isErrorObsolete = t.GetCustomAttributes(typeof(ObsoleteAttribute), false)
+            // Do NOT skip ref structs (Span<T>, ReadOnlySpan<T>, etc.): Roslyn emits
+            // [Obsolete("Types with embedded references are not supported...", error: true)]
+            // on every ref struct, which previously excluded Span<T> and ReadOnlySpan<T>.
+            bool isErrorObsolete = !t.IsByRefLike && t.GetCustomAttributes(typeof(ObsoleteAttribute), false)
                 .OfType<ObsoleteAttribute>()
-                .Any(a => a.IsError);
+                .Any(a => a.IsError && (a.Message == null || !a.Message.Contains("embedded references", StringComparison.OrdinalIgnoreCase)));
             if (isErrorObsolete)
                 continue;
 

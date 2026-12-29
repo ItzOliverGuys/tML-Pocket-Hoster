@@ -573,11 +573,24 @@ internal static class WorkshopService
         if (tmods.Length == 0) return allFiles;
         if (tmods.Length == 1) return tmods;
 
-        var best = tmods
+        // Avoid unreleased tML 1.4.5 preview folders (e.g. 9999.0/, 1.4.5/) when a stable 1.4.4 .tmod exists
+        var stableTmods = tmods
+            .Where(f => !IsPreviewOrFutureTmod(f.FileName, ExtractVersionTuple(f.FileName)))
+            .ToArray();
+        var pool = stableTmods.Length > 0 ? stableTmods : tmods;
+        var best = pool
             .OrderByDescending(f => ExtractVersionTuple(f.FileName), VersionTupleComparer.Instance)
             .ThenByDescending(f => f.TotalSize)
             .First();
         return [best];
+    }
+
+    private static bool IsPreviewOrFutureTmod(string rawPath, int[] versionTuple)
+    {
+        if (versionTuple.Length > 0 && versionTuple[0] >= 9000)
+            return true;
+        var norm = "/" + rawPath.Replace('\\', '/').TrimStart('/').ToLowerInvariant();
+        return norm.Contains("/9999.") || norm.Contains("/1.4.5") || norm.Contains("/preview");
     }
 
     private static int[] ExtractVersionTuple(string rawPath)

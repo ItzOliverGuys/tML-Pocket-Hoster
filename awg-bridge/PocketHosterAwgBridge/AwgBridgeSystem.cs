@@ -77,10 +77,32 @@ namespace PocketHosterAwgBridge
         private static volatile bool _inAwgWorldGen;
         private static volatile bool _loadingBaseAwgWorld;
         private static bool _netHookInstalled;
+        private static bool _placeTileHookInstalled;
         private static bool _genWorldHookInstalled;
         private static bool _subworldHookInstalled;
+        private static bool _hasExistingTemple;
+        private static bool _hasExistingShimmer;
         private static string _pendingMapOutputPath;
         private static readonly List<string> _isolatedFailures = new();
+
+        // Exact vanilla base-terrain pass names that Terra AWG already builds.
+        // If a mod wraps or replaces one of these exact vanilla passes with a delegate inside
+        // its own assembly, running it on top of Terra AWG duplicates landmarks or hangs.
+        private static readonly HashSet<string> AlwaysDuplicateVanillaPasses = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Reset",
+            "Terrain",
+            "Tunnels",
+            "Sand",
+            "Underworld",
+            "Dungeon",
+            "Oceans",
+            "Beaches",
+            "Floating Islands",
+            "Floating Island Houses",
+            "Pyramids",
+            "Living Trees",
+        };
 
         public override void Load()
         {
@@ -90,6 +112,8 @@ namespace PocketHosterAwgBridge
 
             On_NetMessage.SendData += SuppressSendDataDuringWorldGen;
             _netHookInstalled = true;
+            On_WorldGen.PlaceTile += GuardPlaceTileBoundsDuringAwg;
+            _placeTileHookInstalled = true;
             TryInstallGenerateWorldOrderHook();
             TrySuppressSubworldPreloadDuringAwg();
         }
@@ -102,10 +126,17 @@ namespace PocketHosterAwgBridge
             _genWorldHookInstalled = false;
             _subworldHookInstalled = false;
             _isolatedFailures.Clear();
+            _hasExistingTemple = false;
+            _hasExistingShimmer = false;
             if (_netHookInstalled)
             {
                 On_NetMessage.SendData -= SuppressSendDataDuringWorldGen;
                 _netHookInstalled = false;
+            }
+            if (_placeTileHookInstalled)
+            {
+                On_WorldGen.PlaceTile -= GuardPlaceTileBoundsDuringAwg;
+                _placeTileHookInstalled = false;
             }
         }
 
@@ -171,6 +202,7 @@ namespace PocketHosterAwgBridge
                 if (!Enabled || !_inner.Enabled)
                     return;
 
+                var sw = Stopwatch.StartNew();
                 try
                 {
                     if (GenPassApplyPassMethod != null)
@@ -190,16 +222,27 @@ namespace PocketHosterAwgBridge
 
                     string msg = $"{_inner.Name}: {root.GetType().Name} - {root.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}");
+                    string warn = $"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {root.GetType().Name}: {root.Message}";
+                    _bridgeMod.Logger.Warn(warn);
+                    Console.WriteLine(warn);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
                     string msg = $"{_inner.Name}: {ex.GetType().Name} - {ex.Message}";
                     _isolatedFailures.Add(msg);
-                    _bridgeMod.Logger.Warn($"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}");
+                    string warn = $"[AWG Bridge] Isolated failure in pass '{_inner.Name}': {ex.GetType().Name}: {ex.Message}";
+                    _bridgeMod.Logger.Warn(warn);
+                    Console.WriteLine(warn);
                 }
                 finally
                 {
+                    sw.Stop();
+                    if (sw.ElapsedMilliseconds >= 4000)
+                    {
+                        string slow = $"[AWG Bridge] Pass '{_inner.Name}' completed in {sw.ElapsedMilliseconds}ms.";
+                        _bridgeMod.Logger.Info(slow);
+                        Console.WriteLine(slow);
+                    }
                     WorldGen.gen = true;
                     WorldGen.noTileActions = false;
                 }
@@ -333,6 +376,26 @@ namespace PocketHosterAwgBridge
             }
         }
 
+        private static bool GuardPlaceTileBoundsDuringAwg(
+            On_WorldGen.orig_PlaceTile orig,
+            int i,
+            int j,
+            int Type,
+            bool mute,
+            bool forced,
+            int plr,
+            int style)
+        {
+            if (_inAwgWorldGen)
+            {
+                if (i < 2 || i >= Main.maxTilesX - 2 || j < 2 || j >= Main.maxTilesY - 2)
+                    return false;
+                if (Type < 0 || Type >= TileLoader.TileCount)
+                    return false;
+            }
+            return orig(i, j, Type, mute, forced, plr, style);
+        }
+
         private static void SuppressSendDataDuringWorldGen(
             On_NetMessage.orig_SendData orig,
             int msgType,
@@ -381,8 +444,14 @@ namespace PocketHosterAwgBridge
             var bridgePass = new PassLegacy(BridgePassName, (progress, _) =>
             {
                 _inAwgWorldGen = true;
+
+                progress.Message = "Loading Terra AWG base world into memory...";
+                LoadAwgWorldAndPopulateGenVars(awgPath);
+
                 int disabledVanilla = 0;
+                int disabledDuplicate = 0;
                 int disabledSkipped = 0;
+                var duplicateNames = new List<string>();
                 var activeNames = new List<string>();
 
                 for (int i = 0; i < tasks.Count; i++)
@@ -405,6 +474,20 @@ namespace PocketHosterAwgBridge
                         pass.Disable();
                         if (pass is FaultTolerantGenPass wv) wv.Inner.Disable();
                         disabledVanilla++;
+                        continue;
+                    }
+
+                    bool isDuplicateLandmark =
+                        AlwaysDuplicateVanillaPasses.Contains(pass.Name) ||
+                        (_hasExistingTemple && pass.Name.Equals("Jungle Temple", StringComparison.OrdinalIgnoreCase)) ||
+                        (_hasExistingShimmer && pass.Name.Equals("Shimmer", StringComparison.OrdinalIgnoreCase));
+
+                    if (isDuplicateLandmark)
+                    {
+                        pass.Disable();
+                        if (pass is FaultTolerantGenPass wd) wd.Inner.Disable();
+                        disabledDuplicate++;
+                        duplicateNames.Add(pass.Name);
                     }
                     else if (pass.Enabled)
                     {
@@ -413,7 +496,11 @@ namespace PocketHosterAwgBridge
                 }
 
                 LogInfo(
-                    $"[AWG Bridge] Disabled {disabledVanilla} vanilla passes (skipped {disabledSkipped}) for '{Path.GetFileName(awgPath)}'; running {activeNames.Count} modded/cleanup passes.");
+                    $"[AWG Bridge] Disabled {disabledVanilla} vanilla passes (+{disabledDuplicate} duplicate landmark, {disabledSkipped} skipped) for '{Path.GetFileName(awgPath)}'; running {activeNames.Count} modded/cleanup passes.");
+                if (duplicateNames.Count > 0)
+                {
+                    LogInfo($"[AWG Bridge] Skipped duplicate landmark pass(es) already generated by Terra AWG: {string.Join(", ", duplicateNames)}");
+                }
                 if (activeNames.Count > 0)
                 {
                     string previewList = string.Join(", ", activeNames.Take(50));
@@ -421,9 +508,6 @@ namespace PocketHosterAwgBridge
                         previewList += $" (+{activeNames.Count - 50} more)";
                     LogInfo($"[AWG Bridge] Active passes: {previewList}");
                 }
-
-                progress.Message = "Loading Terra AWG base world into memory...";
-                LoadAwgWorldAndPopulateGenVars(awgPath);
 
                 progress.Message = "Initializing mod worldgen hooks on Terra AWG base...";
                 ReinvokeModsPreWorldGen();
@@ -1207,10 +1291,52 @@ namespace PocketHosterAwgBridge
                 dungeonWall = WallID.PinkDungeonUnsafe;
                 crackedBrick = TileID.CrackedPinkDungeonBrick;
             }
+            // Ensure Main.dungeonX / Main.dungeonY point safely inside the detected dungeon cluster
+            if (Main.dungeonX < dMinX - 80 || Main.dungeonX > dMaxX + 80 || Main.dungeonX < 40 || Main.dungeonX >= w - 40)
+            {
+                Main.dungeonX = Math.Clamp((dMinX + dMaxX) / 2, 60, w - 60);
+                SetGenVar("dungeonX", Main.dungeonX);
+                SetGenVar("dungeonLocation", Main.dungeonX);
+            }
+            if (Main.dungeonY < 40 || Main.dungeonY >= h - 100)
+            {
+                Main.dungeonY = Math.Clamp(dMinY, 60, h - 160);
+                SetGenVar("dungeonY", Main.dungeonY);
+            }
+
+            int dungeonColorIdx = dungeonBrick == TileID.GreenDungeonBrick ? 1
+                : (dungeonBrick == TileID.PinkDungeonBrick ? 2 : 0);
+
+            int dCenterX = (dMinX + dMaxX) / 2;
+            int dCenterY = Math.Clamp((dMinY + dMaxY) / 2, dMinY + 20, Math.Max(dMinY + 20, dMaxY - 20));
+            int[] dRoomX = new int[30];
+            int[] dRoomY = new int[30];
+            int[] dRoomSize = new int[30];
+            int[] dRoomL = new int[30];
+            int[] dRoomR = new int[30];
+            int[] dRoomT = new int[30];
+            int[] dRoomB = new int[30];
+            dRoomX[0] = dCenterX;
+            dRoomY[0] = dCenterY;
+            dRoomSize[0] = Math.Clamp(Math.Min(dMaxX - dMinX, dMaxY - dMinY) / 4, 15, 60);
+            dRoomL[0] = dMinX;
+            dRoomR[0] = dMaxX;
+            dRoomT[0] = dMinY;
+            dRoomB[0] = dMaxY;
+
             SetGenVar("dMinX", dMinX);
             SetGenVar("dMaxX", dMaxX);
             SetGenVar("dMinY", dMinY);
             SetGenVar("dMaxY", dMaxY);
+            SetGenVar("numDRooms", 1);
+            SetGenVar("dRoomX", dRoomX);
+            SetGenVar("dRoomY", dRoomY);
+            SetGenVar("dRoomSize", dRoomSize);
+            SetGenVar("dRoomL", dRoomL);
+            SetGenVar("dRoomR", dRoomR);
+            SetGenVar("dRoomT", dRoomT);
+            SetGenVar("dRoomB", dRoomB);
+            SetGenVar("dungeonColor", dungeonColorIdx);
             SetGenVar("brick", dungeonBrick);
             SetGenVar("wall", dungeonWall);
             SetGenVar("crackedType", crackedBrick);
@@ -1299,7 +1425,11 @@ namespace PocketHosterAwgBridge
             SetGenVar("jungleMaxX", jungleMaxX);
             SetGenVar("jungleOriginX", (jungleMinX + jungleMaxX) / 2);
 
-            if (templeMinX < templeMaxX && templeMinY < templeMaxY)
+            _hasExistingTemple = templeMinX < templeMaxX && templeMinY < templeMaxY &&
+                (templeMaxX - templeMinX) >= 30 && (templeMaxY - templeMinY) >= 20;
+            _hasExistingShimmer = shimmerMinX < shimmerMaxX && shimmerMinY < shimmerMaxY;
+
+            if (_hasExistingTemple)
             {
                 SetGenVar("tLeft", templeMinX);
                 SetGenVar("tRight", templeMaxX);

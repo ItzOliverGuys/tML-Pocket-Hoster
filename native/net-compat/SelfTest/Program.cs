@@ -31,6 +31,10 @@ internal static class Program
             throw new Exception("ParamCollectionAttribute missing from resolved System.Runtime v10 facade!");
         if (resolvedRuntime.GetType("System.Threading.Lock") == null)
             throw new Exception("System.Threading.Lock missing from resolved System.Runtime v10 facade!");
+        if (resolvedRuntime.GetType("System.Span`1") == null)
+            throw new Exception("System.Span`1 missing from resolved System.Runtime v10 facade!");
+        if (resolvedRuntime.GetType("System.ReadOnlySpan`1") == null)
+            throw new Exception("System.ReadOnlySpan`1 missing from resolved System.Runtime v10 facade!");
 
         // 2. Load DummyNet10Mod in a separate Mod-like ALC and exercise reflection + execution
         var modAlc = new ModLikeLoadContext();

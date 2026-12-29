@@ -37,12 +37,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 PRESETS: Dict[str, List[str]] = {
     "01-net10-compat": [
-        "2760520795",  # Particle Library (.NET 10 / log4net 3.3 / ExtensionMarkerAttribute)
+        "2760520795",  # Particle Library (skipping 9999.0 1.4.5 preview -> stable 1.4.4.9)
         "2909886416",  # Thorium Mod
     ],
     "02-calamity-infernum": [
         "2824688072",  # Calamity Mod
-        "2824688266",  # Calamity Mod Music
+        "2824688266",  # Calamity Mod Music (required by Calamity Mod)
         "3222493606",  # Luminance
         "2785100219",  # Subworld Library
         "3459129920",  # Calamity Mod Infernum Mode
@@ -55,6 +55,8 @@ PRESETS: Dict[str, List[str]] = {
         "2909886416",  # Thorium Mod
         "2570931073",  # Fargo's Mutant Mod
         "3478363753",  # DAYBREAK
+        "2782337219",  # Fargo's Music Mod (required by Fargo's Souls)
+        "2802867430",  # Fargo's Best of Both Worlds / FargoSeeds (required by Fargo's Souls)
         "2815540735",  # Fargo's Souls Mod
         "3044249615",  # Calamity - Fargo's Souls DLC
         "3222493606",  # Luminance
@@ -74,15 +76,18 @@ PRESETS: Dict[str, List[str]] = {
         "3703340292",  # Split
     ],
     "05-redemption-pack": [
-        "2776422822",  # Impact Library (CollisionLib)
-        "2760520795",  # Particle Library (.NET 10)
-        "2790924965",  # Structure Helper
+        "2776422822",  # Impact Library (required by Redemption)
+        "2760520795",  # Particle Library (required by Redemption)
+        "2790924965",  # Structure Helper (required by Redemption)
+        "2785100219",  # Subworld Library (required by Redemption)
+        "2988092558",  # [VSC Framework] Dialect (required by Redemption)
         "2893332653",  # Mod of Redemption
         "2909886416",  # Thorium Mod
     ],
     "06-sots-calamity-qol": [
         "2843112914",  # Secrets of the Shadows
         "2824688072",  # Calamity Mod
+        "2824688266",  # Calamity Mod Music (required by Calamity Mod)
         "2909886416",  # Thorium Mod
         "2908170107",  # SerousCommonLib
         "2563309347",  # Magic Storage
@@ -90,6 +95,7 @@ PRESETS: Dict[str, List[str]] = {
     ],
     "07-spirit-fables-spooky": [
         "2790924965",  # Structure Helper
+        "3449149200",  # Spirit Music Mod (required by Spirit Reforged)
         "3449158983",  # Spirit Reforged
         "3449156562",  # Calamity Fables
         "2833852432",  # Spooky Mod
@@ -98,7 +104,9 @@ PRESETS: Dict[str, List[str]] = {
     "08-remnants-overhaul": [
         "2790924965",  # Structure Helper
         "2785100219",  # Subworld Library
+        "2877696929",  # Wombat's General Improvements (required by Remnants)
         "3696148536",  # Remnants
+        "3449149200",  # Spirit Music Mod (required by Spirit Reforged)
         "3449158983",  # Spirit Reforged
         "2909886416",  # Thorium Mod
         "2563862309",  # The Stars Above
@@ -112,6 +120,7 @@ PRESETS: Dict[str, List[str]] = {
     ],
     "10-awg-patches-stress": [
         "2824688072",  # Calamity Mod
+        "2824688266",  # Calamity Mod Music (required by Calamity Mod)
         "2909886416",  # Thorium Mod
         "2908170107",  # SerousCommonLib
         "2563309347",  # Magic Storage
@@ -202,17 +211,46 @@ def version_tuple_from_path(path: Path) -> Tuple[int, ...]:
     return best
 
 
-def pick_best_tmod(item_dir: Path) -> Optional[Path]:
+def parse_ver_tuple(ver: str) -> Tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", ver or "")]
+    return tuple(nums)
+
+
+def is_preview_tmod_version(ver_tuple: Tuple[int, ...], rel_path: str) -> bool:
+    # tModLoader 1.4.5 preview depots use loaderVersion 9999.0 (or folder 9999.* / 1.4.5 / preview)
+    if ver_tuple and ver_tuple[0] >= 9000:
+        return True
+    low = rel_path.lower().replace("\\", "/")
+    return "/9999." in f"/{low}" or "/1.4.5" in f"/{low}" or "/preview" in f"/{low}"
+
+
+def pick_best_tmod(item_dir: Path, max_tml_ver: Tuple[int, ...] = (2026, 12, 99, 99)) -> Optional[Path]:
     tmods = sorted(p for p in item_dir.rglob("*.tmod") if p.is_file())
     if not tmods:
         return None
     if len(tmods) == 1:
         return tmods[0]
-    tmods.sort(
-        key=lambda p: (version_tuple_from_path(p), p.stat().st_size),
-        reverse=True,
-    )
-    return tmods[0]
+
+    scored = []
+    for p in tmods:
+        rel = str(p.relative_to(item_dir))
+        folder_tup = version_tuple_from_path(p)
+        try:
+            _name, _mver, loader_ver = read_tmod_header(p)
+            hdr_tup = parse_ver_tuple(loader_ver)
+        except Exception:
+            hdr_tup = folder_tup
+
+        eff_tup = hdr_tup or folder_tup
+        is_preview = is_preview_tmod_version(eff_tup, rel) or is_preview_tmod_version(folder_tup, rel)
+        padded = (eff_tup + (0, 0, 0, 0))[:4]
+        max_pad = (max_tml_ver + (99, 99, 99, 99))[:4]
+        compatible = (not is_preview) and (padded <= max_pad)
+        # Prefer: 1) compatible 1.4.4.9 stable (not 9999.0), 2) non-preview, 3) highest loader/folder version, 4) size
+        scored.append((1 if compatible else 0, 0 if is_preview else 1, padded, folder_tup, p.stat().st_size, p))
+
+    scored.sort(key=lambda x: x[:5], reverse=True)
+    return scored[0][5]
 
 
 def parse_awg_overrides(raw: str) -> Dict[str, str]:
@@ -344,6 +382,8 @@ def run_stage1_terra_awg(
     default_ini = next((p for p in [terra_awg_dir / "terra-awg.ini", exe.parent / "terra-awg.ini"] if p.is_file()), None)
     ini_text = default_ini.read_text(encoding="utf-8", errors="replace") if default_ini else ""
     has_template = bool(ini_text.strip())
+    if "[world]" not in ini_text.lower():
+        ini_text = "[world]\n" + ini_text
 
     core_settings = {
         "name": world_name,
@@ -395,8 +435,15 @@ def run_stage1_terra_awg(
         raise RuntimeError(f"Stage 1 terra-awg did not produce a .wld file in {stage_dir}")
     pngs = sorted(stage_dir.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)
     base_png = pngs[0] if pngs else None
+    if base_png and base_png.is_file():
+        with base_png.open("rb") as fp:
+            hdr = fp.read(24)
+        if len(hdr) >= 24 and hdr[:8] == b"\x89PNG\r\n\x1a\n" and hdr[12:16] == b"IHDR":
+            pw, ph = struct.unpack(">II", hdr[16:24])
+            if (pw, ph) != (width, height):
+                raise RuntimeError(f"Stage 1 Terra AWG produced {pw}x{ph} instead of requested {width}x{height} (check [world] in terra-awg.ini)")
     print(
-        f"[Harness] Stage 1 complete in {elapsed:.1f}s: {wlds[0].name} ({wlds[0].stat().st_size / 1048576:.2f} MB)"
+        f"[Harness] Stage 1 complete in {elapsed:.1f}s: {wlds[0].name} ({wlds[0].stat().st_size / 1048576:.2f} MB, {width}x{height})"
         + (f" + {base_png.name}" if base_png else ""),
         flush=True,
     )
@@ -634,7 +681,7 @@ def parse_genvars(genvars_line: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def inspect_map_png(png_path: Path, expected_w: int, expected_h: int) -> Dict[str, Any]:
+def inspect_map_png(png_path: Path, expected_w: int, expected_h: int, is_shattered: bool = False) -> Dict[str, Any]:
     """Verifies modded-preview.png dimensions, decode health, color richness, and absence of void wipes."""
     info: Dict[str, Any] = {
         "ok": False,
@@ -716,8 +763,9 @@ def inspect_map_png(png_path: Path, expected_w: int, expected_h: int) -> Dict[st
             if len(colors) < 12:
                 info["error"] = f"modded-preview.png has only {len(colors)} distinct colors (blank/corrupted render)"
                 return info
-            if ug_solid_pct < 20.0:
-                info["error"] = f"Underground solid/wall coverage collapsed to {ug_solid_pct:.1f}% (possible biome wipe/void)"
+            min_ug_solid = 8.0 if is_shattered else 20.0
+            if ug_solid_pct < min_ug_solid:
+                info["error"] = f"Underground solid/wall coverage collapsed to {ug_solid_pct:.1f}% (<{min_ug_solid:.0f}%, possible biome wipe/void)"
                 return info
 
             info["ok"] = True
@@ -794,7 +842,7 @@ def evaluate_run(
     total_modded_tiles = sum(per_mod_tiles.values())
     chest_stats = parse_chest_stats(bridge_chests[-1]) if bridge_chests else None
     genvars_parsed = parse_genvars(bridge_genvars[-1]) if bridge_genvars else None
-    map_audit = inspect_map_png(modded_png, width, height)
+    map_audit = inspect_map_png(modded_png, width, height, is_shattered=awg_overrides.get("shattered", "").lower() == "true")
 
     base_wld_bytes = base_wld.stat().st_size if base_wld.is_file() else 0
     final_wld_bytes = target_wld.stat().st_size if target_wld.is_file() else 0

@@ -614,8 +614,14 @@ class DesktopWorkshopBridge(
         }
         val tmods = searchDir.walkTopDown().filter { it.isFile && it.extension.equals("tmod", ignoreCase = true) }.toList()
         if (tmods.isEmpty()) return null
+        // Skip unreleased tML 1.4.5 preview folders (9999.0/, 1.4.5/) when a stable 1.4.4 .tmod exists
+        fun isPreviewTmodPath(file: File): Boolean {
+            val norm = "/" + file.path.replace('\\', '/').lowercase()
+            return norm.contains("/9999.") || norm.contains("/1.4.5") || norm.contains("/preview")
+        }
+        val pool = tmods.filterNot(::isPreviewTmodPath).ifEmpty { tmods }
         // Prefer the highest numeric version folder (e.g. 2026.10 > 2026.9) when a mod ships multi-version folders
-        return tmods.maxWithOrNull(
+        return pool.maxWithOrNull(
             compareBy<File> { versionFolderKey(it.parentFile?.name.orEmpty()) }.thenBy { it.length() },
         )
     }

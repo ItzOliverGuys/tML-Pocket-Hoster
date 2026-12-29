@@ -267,10 +267,10 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /tmp/steam-mods
-          key: steam-mods-v3-${{ matrix.case_name }}-${{ matrix.workshop_ids }}
+          key: steam-mods-v4-${{ matrix.case_name }}-${{ matrix.workshop_ids }}
           restore-keys: |
-            steam-mods-v3-${{ matrix.case_name }}-
-            steam-mods-v3-
+            steam-mods-v4-${{ matrix.case_name }}-
+            steam-mods-v4-
 
       - name: Run 3-stage AWG + Mod WorldGen + Boot Emulation (${{ matrix.case_name }})
         run: |
