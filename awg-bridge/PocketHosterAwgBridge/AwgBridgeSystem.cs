@@ -802,6 +802,79 @@ namespace PocketHosterAwgBridge
             }
         }
 
+        private static bool IsSkyOrNonGroundTile(ushort tt) =>
+            tt == TileID.Cloud || tt == TileID.RainCloud || tt == TileID.SnowCloud ||
+            tt == TileID.Sunplate || tt == TileID.Trees || tt == TileID.PalmTree ||
+            tt == TileID.LivingWood || tt == TileID.LeafBlock || tt == TileID.Meteorite ||
+            tt >= Main.tileSolid.Length || !Main.tileSolid[tt];
+
+        private static bool FindMainBiomeSpanX(
+            int[] colCounts,
+            int binWidth,
+            int maxWorldX,
+            int minBinHits,
+            int maxGapBins,
+            out int spanMinX,
+            out int spanMaxX)
+        {
+            int n = colCounts.Length;
+            int bestTotal = 0;
+            int bestStart = -1;
+            int bestEnd = -1;
+
+            int curStart = -1;
+            int curEnd = -1;
+            int curTotal = 0;
+            int gap = 0;
+
+            for (int b = 0; b < n; b++)
+            {
+                if (colCounts[b] >= minBinHits)
+                {
+                    if (curStart < 0)
+                        curStart = b;
+                    curEnd = b;
+                    curTotal += colCounts[b];
+                    gap = 0;
+                }
+                else if (curStart >= 0)
+                {
+                    gap++;
+                    if (gap > maxGapBins)
+                    {
+                        if (curTotal > bestTotal)
+                        {
+                            bestTotal = curTotal;
+                            bestStart = curStart;
+                            bestEnd = curEnd;
+                        }
+                        curStart = -1;
+                        curEnd = -1;
+                        curTotal = 0;
+                        gap = 0;
+                    }
+                }
+            }
+
+            if (curStart >= 0 && curTotal > bestTotal)
+            {
+                bestTotal = curTotal;
+                bestStart = curStart;
+                bestEnd = curEnd;
+            }
+
+            if (bestStart >= 0 && bestEnd >= bestStart)
+            {
+                spanMinX = bestStart * binWidth;
+                spanMaxX = Math.Min(maxWorldX - 1, (bestEnd + 1) * binWidth - 1);
+                return true;
+            }
+
+            spanMinX = 0;
+            spanMaxX = 0;
+            return false;
+        }
+
         private void PopulateGenVarsFromLoadedTiles()
         {
             int w = Main.maxTilesX;
@@ -810,58 +883,14 @@ namespace PocketHosterAwgBridge
             // Ensure vanilla statue list & metadata exist (vanilla "Reset" pass was disabled).
             try { InvokeStaticMethod(typeof(WorldGen), "SetupStatueList", Array.Empty<object>()); } catch { }
 
-            int[] snowMinRow = new int[h];
-            int[] snowMaxRow = new int[h];
-            for (int y = 0; y < h; y++)
-            {
-                snowMinRow[y] = w;
-                snowMaxRow[y] = 0;
-            }
+            int leftBeachEnd = 360;
+            int rightBeachStart = Math.Max(400, w - 360);
 
-            int snowMinX = w, snowMaxX = 0, snowMinY = h, snowMaxY = 0;
-            int jungleMinX = w, jungleMaxX = 0;
-            int desertMinX = w, desertMaxX = 0, desertMinY = h, desertMaxY = 0;
-            int templeMinX = w, templeMaxX = 0, templeMinY = h, templeMaxY = 0;
-            int shimmerMinX = w, shimmerMaxX = 0, shimmerMinY = h, shimmerMaxY = 0;
-            int dMinX = w, dMaxX = 0, dMinY = h, dMaxY = 0;
-            int pyrMinX = w, pyrMaxX = 0, pyrMinY = h, pyrMaxY = 0;
-            int blueBricks = 0, greenBricks = 0, pinkBricks = 0;
-            int underworldTopY = h - 200;
-            int lavaStartY = h;
-            int realSurfaceMinY = h;
-            int realSurfaceMaxY = 0;
-            int leftBeachEnd = 380;
-            int rightBeachStart = Math.Max(400, w - 380);
-
-            // 1. Scan real surface ground profile across non-ocean interior
-            int surfaceScanMaxY = Math.Min(h - 200, (int)Main.rockLayer + 60);
-            for (int x = 350; x < w - 350; x += 6)
+            // 1. Detect actual ocean sand borders near surface
+            int approxSurfY = Math.Clamp((int)Main.worldSurface, 80, h - 250);
+            for (int x = 40; x < Math.Min(550, w / 5); x += 4)
             {
-                for (int y = 60; y < surfaceScanMaxY; y++)
-                {
-                    Tile t = Main.tile[x, y];
-                    if (!t.HasTile)
-                        continue;
-                    ushort tt = t.TileType;
-                    if (tt == TileID.Cloud || tt == TileID.RainCloud || tt == TileID.Sunplate ||
-                        tt == TileID.Trees || tt == TileID.PalmTree || !Main.tileSolid[tt])
-                        continue;
-                    if (y < realSurfaceMinY) realSurfaceMinY = y;
-                    if (y > realSurfaceMaxY) realSurfaceMaxY = y;
-                    break;
-                }
-            }
-            if (realSurfaceMinY >= realSurfaceMaxY || realSurfaceMinY < 40)
-            {
-                realSurfaceMinY = Math.Max(40, (int)Main.worldSurface - 40);
-                realSurfaceMaxY = (int)Main.worldSurface + 40;
-            }
-
-            // 2. Detect actual ocean sand borders
-            for (int x = 40; x < Math.Min(600, w / 4); x += 4)
-            {
-                int surfY = Math.Clamp((int)Main.worldSurface, 60, h - 250);
-                for (int y = Math.Max(40, surfY - 80); y < Math.Min(h - 200, surfY + 80); y += 2)
+                for (int y = Math.Max(40, approxSurfY - 120); y < Math.Min(h - 200, approxSurfY + 80); y += 2)
                 {
                     Tile t = Main.tile[x, y];
                     if (t.HasTile && t.TileType == TileID.Sand)
@@ -871,10 +900,9 @@ namespace PocketHosterAwgBridge
                     }
                 }
             }
-            for (int x = w - 40; x > Math.Max(w - 600, (w * 3) / 4); x -= 4)
+            for (int x = w - 40; x > Math.Max(w - 550, (w * 4) / 5); x -= 4)
             {
-                int surfY = Math.Clamp((int)Main.worldSurface, 60, h - 250);
-                for (int y = Math.Max(40, surfY - 80); y < Math.Min(h - 200, surfY + 80); y += 2)
+                for (int y = Math.Max(40, approxSurfY - 120); y < Math.Min(h - 200, approxSurfY + 80); y += 2)
                 {
                     Tile t = Main.tile[x, y];
                     if (t.HasTile && t.TileType == TileID.Sand)
@@ -884,28 +912,76 @@ namespace PocketHosterAwgBridge
                     }
                 }
             }
-            leftBeachEnd = Math.Clamp(leftBeachEnd, 260, Math.Min(500, w / 5));
-            rightBeachStart = Math.Clamp(rightBeachStart, Math.Max(w - 500, (w * 4) / 5), w - 260);
+            leftBeachEnd = Math.Clamp(leftBeachEnd, 260, Math.Min(480, w / 5));
+            rightBeachStart = Math.Clamp(rightBeachStart, Math.Max(w - 480, (w * 4) / 5), w - 260);
 
-            // 3. Detect real Floating Islands & Sky Lakes above the surface
-            var islandRects = new List<Rectangle>();
-            int skyMaxY = Math.Max(50, realSurfaceMinY - 12);
-            for (int x = 80; x < w - 80; x += 6)
+            // 2. Scan real continuous ground elevation across interior columns (ignores floating islands,
+            //    Terra AWG asteroids, and giant living tree canopies by requiring deep solid ground below).
+            var groundHeights = new List<int>(512);
+            int surfSearchTop = Math.Max(60, approxSurfY - 160);
+            int surfSearchBottom = Math.Min(h - 220, (int)Main.rockLayer + 80);
+            for (int x = leftBeachEnd + 20; x < rightBeachStart - 20; x += 8)
             {
-                for (int y = 30; y < skyMaxY; y += 4)
+                for (int y = surfSearchTop; y < surfSearchBottom - 16; y++)
+                {
+                    Tile t = Main.tile[x, y];
+                    if (!t.HasTile || IsSkyOrNonGroundTile(t.TileType))
+                        continue;
+
+                    // Verify continuous terrain underneath (>= 10 of next 16 tiles solid non-sky)
+                    int solidBelow = 0;
+                    for (int dy = 1; dy <= 16; dy++)
+                    {
+                        Tile tb = Main.tile[x, y + dy];
+                        if (tb.HasTile && !IsSkyOrNonGroundTile(tb.TileType))
+                            solidBelow++;
+                    }
+                    if (solidBelow >= 10)
+                    {
+                        groundHeights.Add(y);
+                        break;
+                    }
+                }
+            }
+
+            int realSurfaceMinY;
+            int realSurfaceMaxY;
+            if (groundHeights.Count >= 10)
+            {
+                groundHeights.Sort();
+                realSurfaceMinY = groundHeights[(int)(groundHeights.Count * 0.03)];
+                realSurfaceMaxY = groundHeights[Math.Min(groundHeights.Count - 1, (int)(groundHeights.Count * 0.97))];
+            }
+            else
+            {
+                realSurfaceMinY = Math.Max(60, (int)Main.worldSurface - 40);
+                realSurfaceMaxY = (int)Main.worldSurface + 40;
+            }
+            if (realSurfaceMinY >= realSurfaceMaxY)
+            {
+                realSurfaceMinY = Math.Max(60, (int)Main.worldSurface - 35);
+                realSurfaceMaxY = (int)Main.worldSurface + 35;
+            }
+
+            // 3. Detect real Floating Islands & Sky Lakes above the true surface elevation
+            var islandRects = new List<Rectangle>();
+            int skyMaxY = Math.Max(50, realSurfaceMinY - 22);
+            for (int x = 60; x < w - 60; x += 4)
+            {
+                for (int y = 24; y < skyMaxY; y += 3)
                 {
                     Tile t = Main.tile[x, y];
                     if (!t.HasTile)
                         continue;
                     ushort tt = t.TileType;
-                    if (tt != TileID.Cloud && tt != TileID.RainCloud && tt != TileID.Sunplate)
+                    if (tt != TileID.Cloud && tt != TileID.RainCloud && tt != TileID.SnowCloud && tt != TileID.Sunplate)
                         continue;
 
                     int mergedIdx = -1;
                     for (int k = 0; k < islandRects.Count; k++)
                     {
                         Rectangle r = islandRects[k];
-                        if (x >= r.Left - 45 && x <= r.Right + 45 && y >= r.Top - 35 && y <= r.Bottom + 35)
+                        if (x >= r.Left - 50 && x <= r.Right + 50 && y >= r.Top - 35 && y <= r.Bottom + 35)
                         {
                             mergedIdx = k;
                             break;
@@ -916,20 +992,52 @@ namespace PocketHosterAwgBridge
                         Rectangle r = islandRects[mergedIdx];
                         int nx1 = Math.Min(r.Left, x);
                         int ny1 = Math.Min(r.Top, y);
-                        int nx2 = Math.Max(r.Right, x + 6);
-                        int ny2 = Math.Max(r.Bottom, y + 4);
+                        int nx2 = Math.Max(r.Right, x + 4);
+                        int ny2 = Math.Max(r.Bottom, y + 3);
                         islandRects[mergedIdx] = new Rectangle(nx1, ny1, nx2 - nx1, ny2 - ny1);
                     }
                     else if (islandRects.Count < 30)
                     {
-                        islandRects.Add(new Rectangle(x, y, 6, 4));
+                        islandRects.Add(new Rectangle(x, y, 4, 3));
                     }
                 }
             }
+            // Filter out tiny stray cloud specks (< 16 tiles wide)
+            islandRects.RemoveAll(r => r.Width < 16);
 
-            // 4. Step-2 full-world biome & structure scan down to h - 20
+            // 4. Column-binned full-world scan (binWidth=16, step=2) so stray outlier tiles
+            //    never blow up Desert, Snow, or Jungle bounds across the whole world.
+            const int binWidth = 16;
+            int numBins = (w + binWidth - 1) / binWidth;
+            int[] snowCols = new int[numBins];
+            int[] snowColMinY = new int[numBins];
+            int[] snowColMaxY = new int[numBins];
+            int[] desertCols = new int[numBins];
+            int[] desertColMinY = new int[numBins];
+            int[] desertColMaxY = new int[numBins];
+            int[] jungleCols = new int[numBins];
+            int[] dungeonCols = new int[numBins];
+            int[] dungeonColMinY = new int[numBins];
+            int[] dungeonColMaxY = new int[numBins];
+
+            for (int b = 0; b < numBins; b++)
+            {
+                snowColMinY[b] = h;
+                desertColMinY[b] = h;
+                dungeonColMinY[b] = h;
+            }
+
+            int templeMinX = w, templeMaxX = 0, templeMinY = h, templeMaxY = 0;
+            int shimmerMinX = w, shimmerMaxX = 0, shimmerMinY = h, shimmerMaxY = 0;
+            int pyrMinX = w, pyrMaxX = 0, pyrMinY = h, pyrMaxY = 0;
+            int blueBricks = 0, greenBricks = 0, pinkBricks = 0;
+            int underworldTopY = h - 200;
+            int lavaStartY = h;
+            int undergroundDesertMinY = Math.Max(realSurfaceMinY + 20, (int)Main.worldSurface - 10);
+
             for (int x = 40; x < w - 40; x += 2)
             {
+                int bin = x / binWidth;
                 for (int y = 30; y < h - 20; y += 2)
                 {
                     Tile tile = Main.tile[x, y];
@@ -952,19 +1060,15 @@ namespace PocketHosterAwgBridge
                         continue;
 
                     ushort t = tile.TileType;
-                    if (t == TileID.SnowBlock || t == TileID.IceBlock || t == TileID.Slush || t == TileID.BreakableIce)
+                    if (t == TileID.SnowBlock || t == TileID.IceBlock || t == TileID.BreakableIce)
                     {
-                        if (x < snowMinX) snowMinX = x;
-                        if (x > snowMaxX) snowMaxX = x;
-                        if (y < snowMinY) snowMinY = y;
-                        if (y > snowMaxY) snowMaxY = y;
-                        if (x < snowMinRow[y]) snowMinRow[y] = x;
-                        if (x > snowMaxRow[y]) snowMaxRow[y] = x;
+                        snowCols[bin]++;
+                        if (y < snowColMinY[bin]) snowColMinY[bin] = y;
+                        if (y > snowColMaxY[bin]) snowColMaxY[bin] = y;
                     }
                     else if (t == TileID.JungleGrass || t == TileID.LihzahrdBrick)
                     {
-                        if (x < jungleMinX) jungleMinX = x;
-                        if (x > jungleMaxX) jungleMaxX = x;
+                        jungleCols[bin]++;
                         if (t == TileID.LihzahrdBrick)
                         {
                             if (x < templeMinX) templeMinX = x;
@@ -973,22 +1077,20 @@ namespace PocketHosterAwgBridge
                             if (y > templeMaxY) templeMaxY = y;
                         }
                     }
-                    else if (y > (int)Main.worldSurface && (
+                    else if (y >= undergroundDesertMinY && (
                         t == TileID.Sandstone || t == TileID.HardenedSand ||
                         t == TileID.CorruptSandstone || t == TileID.CrimsonSandstone ||
                         t == TileID.CorruptHardenedSand || t == TileID.CrimsonHardenedSand))
                     {
-                        if (x < desertMinX) desertMinX = x;
-                        if (x > desertMaxX) desertMaxX = x;
-                        if (y < desertMinY) desertMinY = y;
-                        if (y > desertMaxY) desertMaxY = y;
+                        desertCols[bin]++;
+                        if (y < desertColMinY[bin]) desertColMinY[bin] = y;
+                        if (y > desertColMaxY[bin]) desertColMaxY[bin] = y;
                     }
                     else if (t == TileID.BlueDungeonBrick || t == TileID.GreenDungeonBrick || t == TileID.PinkDungeonBrick)
                     {
-                        if (x < dMinX) dMinX = x;
-                        if (x > dMaxX) dMaxX = x;
-                        if (y < dMinY) dMinY = y;
-                        if (y > dMaxY) dMaxY = y;
+                        dungeonCols[bin]++;
+                        if (y < dungeonColMinY[bin]) dungeonColMinY[bin] = y;
+                        if (y > dungeonColMaxY[bin]) dungeonColMaxY[bin] = y;
                         if (t == TileID.BlueDungeonBrick) blueBricks++;
                         else if (t == TileID.GreenDungeonBrick) greenBricks++;
                         else pinkBricks++;
@@ -1068,7 +1170,21 @@ namespace PocketHosterAwgBridge
             SetGenVar("PyrX", pyrX);
             SetGenVar("PyrY", pyrY);
 
-            // Dungeon bounds & brick/wall types
+            // Dungeon bounds from main dungeon cluster
+            int dMinX, dMaxX, dMinY = h, dMaxY = 0;
+            if (FindMainBiomeSpanX(dungeonCols, binWidth, w, minBinHits: 4, maxGapBins: 3, out dMinX, out dMaxX))
+            {
+                int b0 = dMinX / binWidth;
+                int b1 = Math.Min(numBins - 1, dMaxX / binWidth);
+                for (int b = b0; b <= b1; b++)
+                {
+                    if (dungeonCols[b] >= 4)
+                    {
+                        if (dungeonColMinY[b] < dMinY) dMinY = dungeonColMinY[b];
+                        if (dungeonColMaxY[b] > dMaxY) dMaxY = dungeonColMaxY[b];
+                    }
+                }
+            }
             if (dMinX >= dMaxX || dMinY >= dMaxY)
             {
                 dMinX = Math.Clamp(Main.dungeonX - 180, 40, w - 100);
@@ -1101,13 +1217,49 @@ namespace PocketHosterAwgBridge
             SetGenVar("dungeonBrick", dungeonBrick);
             SetGenVar("dungeonWall", dungeonWall);
 
-            // Snow bounds + full per-row snowMinX[] / snowMaxX[] arrays
-            if (snowMinX >= snowMaxX)
+            // Snow bounds from main snow cluster + exact per-row snowMinX[] / snowMaxX[]
+            int snowMinX, snowMaxX, snowMinY = h, snowMaxY = 0;
+            if (FindMainBiomeSpanX(snowCols, binWidth, w, minBinHits: 15, maxGapBins: 3, out snowMinX, out snowMaxX))
+            {
+                int b0 = snowMinX / binWidth;
+                int b1 = Math.Min(numBins - 1, snowMaxX / binWidth);
+                for (int b = b0; b <= b1; b++)
+                {
+                    if (snowCols[b] >= 15)
+                    {
+                        if (snowColMinY[b] < snowMinY) snowMinY = snowColMinY[b];
+                        if (snowColMaxY[b] > snowMaxY) snowMaxY = snowColMaxY[b];
+                    }
+                }
+            }
+            if (snowMinX >= snowMaxX || snowMinY >= snowMaxY)
             {
                 snowMinX = dungeonSide < 0 ? w / 5 : (int)(w * 0.65);
                 snowMaxX = snowMinX + w / 6;
-                snowMinY = (int)Main.worldSurface;
+                snowMinY = realSurfaceMinY;
                 snowMaxY = Math.Min(h - 220, (int)Main.rockLayer + 200);
+            }
+
+            int[] snowMinRow = new int[h];
+            int[] snowMaxRow = new int[h];
+            for (int y = 0; y < h; y++)
+            {
+                snowMinRow[y] = w;
+                snowMaxRow[y] = 0;
+            }
+            int scanSX0 = Math.Max(40, snowMinX);
+            int scanSX1 = Math.Min(w - 40, snowMaxX);
+            for (int y = Math.Max(30, snowMinY); y <= Math.Min(h - 40, snowMaxY); y += 2)
+            {
+                for (int x = scanSX0; x <= scanSX1; x += 2)
+                {
+                    Tile tile = Main.tile[x, y];
+                    if (tile.HasTile && (tile.TileType == TileID.SnowBlock || tile.TileType == TileID.IceBlock))
+                    {
+                        if (x < snowMinRow[y]) snowMinRow[y] = x;
+                        if (x > snowMaxRow[y]) snowMaxRow[y] = x;
+                    }
+                }
             }
             int lastSnowLeft = snowMinX;
             int lastSnowRight = snowMaxX;
@@ -1136,8 +1288,9 @@ namespace PocketHosterAwgBridge
             SetGenVar("snowMinX", snowMinRow);
             SetGenVar("snowMaxX", snowMaxRow);
 
-            // Jungle & Temple bounds
-            if (jungleMinX >= jungleMaxX)
+            // Jungle bounds from main jungle cluster
+            int jungleMinX, jungleMaxX;
+            if (!FindMainBiomeSpanX(jungleCols, binWidth, w, minBinHits: 8, maxGapBins: 4, out jungleMinX, out jungleMaxX))
             {
                 jungleMinX = dungeonSide < 0 ? (int)(w * 0.62) : (int)(w * 0.18);
                 jungleMaxX = jungleMinX + w / 5;
@@ -1167,7 +1320,21 @@ namespace PocketHosterAwgBridge
             shimmerY = Math.Clamp(shimmerY, shimmerMarginY, h - shimmerMarginY);
             SetGenVarVector2D("shimmerPosition", shimmerX, shimmerY);
 
-            // Underground Desert bounds + desertHive* vars
+            // Underground Desert bounds from main desert cluster (ignores scattered ocean/cave sandstone)
+            int desertMinX, desertMaxX, desertMinY = h, desertMaxY = 0;
+            if (FindMainBiomeSpanX(desertCols, binWidth, w, minBinHits: 20, maxGapBins: 3, out desertMinX, out desertMaxX))
+            {
+                int b0 = desertMinX / binWidth;
+                int b1 = Math.Min(numBins - 1, desertMaxX / binWidth);
+                for (int b = b0; b <= b1; b++)
+                {
+                    if (desertCols[b] >= 20)
+                    {
+                        if (desertColMinY[b] < desertMinY) desertMinY = desertColMinY[b];
+                        if (desertColMaxY[b] > desertMaxY) desertMaxY = desertColMaxY[b];
+                    }
+                }
+            }
             Rectangle desertRect = (desertMinX < desertMaxX && desertMinY < desertMaxY)
                 ? new Rectangle(desertMinX, desertMinY, desertMaxX - desertMinX, desertMaxY - desertMinY)
                 : new Rectangle(
