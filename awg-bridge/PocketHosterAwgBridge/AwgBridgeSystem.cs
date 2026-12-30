@@ -5,7 +5,9 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
@@ -108,6 +110,7 @@ namespace PocketHosterAwgBridge
         private static bool _subworldHookInstalled;
         private static bool _canPlaceHookInstalled;
         private static bool _rngWatchdogHookInstalled;
+        private static bool _stellamodShimInstalled;
         private static bool _hasExistingTemple;
 
         [ThreadStatic]
@@ -188,6 +191,7 @@ namespace PocketHosterAwgBridge
             _subworldHookInstalled = false;
             _canPlaceHookInstalled = false;
             _rngWatchdogHookInstalled = false;
+            _stellamodShimInstalled = false;
             _allValidTiles = null;
             _isolatedFailures.Clear();
             _hasExistingTemple = false;
@@ -845,6 +849,7 @@ namespace PocketHosterAwgBridge
 
             var terrariaAssembly = typeof(Main).Assembly;
             _inAwgWorldGen = true;
+            TryInstallStellamodPrefabShim();
 
             var bridgePass = new PassLegacy(BridgePassName, (progress, _) =>
             {
@@ -939,6 +944,95 @@ namespace PocketHosterAwgBridge
             tasks.Insert(0, bridgePass);
             tasks.Add(finalizePass);
             totalWeight += bridgePass.Weight + finalizePass.Weight;
+        }
+
+        // Stellamod's prefab passes dereference Texture2D assets owned by a client-only ModSystem.
+        // On a dedicated server those textures cannot exist, so supply inert empty prefabs instead
+        // of letting every Stellamod worldgen pass throw NullReferenceException.
+        private void TryInstallStellamodPrefabShim()
+        {
+            if (_stellamodShimInstalled || !Main.dedServ ||
+                !ModLoader.TryGetMod("Stellamod", out Mod stellaMod) || stellaMod?.Code == null)
+                return;
+
+            _stellamodShimInstalled = true;
+            try
+            {
+                Type managerType = stellaMod.Code.GetType("Stellamod.WorldG.GenerationTextureManager");
+                Type prefabType = stellaMod.Code.GetType("Stellamod.WorldG.GenerationPrefab");
+                if (managerType == null || prefabType == null)
+                    return;
+
+                Type dictType = typeof(Dictionary<,>).MakeGenericType(typeof(string), prefabType);
+                IDictionary prefabs = (IDictionary)Activator.CreateInstance(dictType);
+                foreach (string file in stellaMod.GetFileNames())
+                {
+                    if (!file.Contains("WorldGenTextures/"))
+                        continue;
+
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    // Uninitialized instance skips the Texture2D ctor; hooks make every accessor inert.
+                    object prefab = RuntimeHelpers.GetUninitializedObject(prefabType);
+                    prefabType.GetField("<Name>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(prefab, name);
+                    prefabType.GetField("<Pixels>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(prefab, Array.CreateInstance(typeof(Color), 0));
+                    prefabs[name] = prefab;
+                }
+
+                object manager = Activator.CreateInstance(managerType, nonPublic: true);
+                managerType.GetProperty("Prefabs", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    ?.GetSetMethod(true)?.Invoke(manager, new object[] { prefabs });
+                managerType.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                    ?.SetValue(null, manager);
+
+                Type contentInstanceType = typeof(ModContent).Assembly
+                    .GetType("Terraria.ModLoader.ContentInstance`1")?.MakeGenericType(managerType);
+                contentInstanceType?.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                    ?.SetValue(null, manager);
+
+                InstallInertPrefabHooks(prefabType);
+                LogInfo($"[AWG Bridge] Installed inert prefab shim for Stellamod ({prefabs.Count} prefabs).");
+            }
+            catch (Exception ex)
+            {
+                LogWarn($"[AWG Bridge] Stellamod prefab shim skipped: {ex.Message}");
+            }
+        }
+
+        private static void InstallInertPrefabHooks(Type prefabType)
+        {
+            var inertMethods = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "get_Width", "get_Height", "Sample", "GetBounds", "PasteErase", "Dispose"
+            };
+
+            foreach (MethodInfo method in prefabType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (!inertMethods.Contains(method.Name))
+                    continue;
+
+                Type returnType = method.ReturnType;
+                Type[] parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
+                int hasReturn = returnType == typeof(void) ? 0 : 1;
+                Type[] origSignature = new Type[parameters.Length + 1 + hasReturn];
+                origSignature[0] = prefabType;
+                Array.Copy(parameters, 0, origSignature, 1, parameters.Length);
+                if (hasReturn == 1)
+                    origSignature[parameters.Length + 1] = returnType;
+
+                Type origDelegateType = Expression.GetDelegateType(origSignature);
+                Type[] hookSignature = new Type[parameters.Length + 2 + hasReturn];
+                hookSignature[0] = origDelegateType;
+                hookSignature[1] = prefabType;
+                Array.Copy(parameters, 0, hookSignature, 2, parameters.Length);
+                if (hasReturn == 1)
+                    hookSignature[parameters.Length + 2] = returnType;
+
+                ParameterExpression[] args = hookSignature.Select((t, i) => Expression.Parameter(t, "p" + i)).ToArray();
+                Expression body = returnType == typeof(void)
+                    ? Expression.Empty()
+                    : Expression.Constant(returnType.IsValueType ? Activator.CreateInstance(returnType) : null, returnType);
+                MonoModHooks.Add(method, Expression.Lambda(hookSignature, body, args).Compile());
+            }
         }
 
         private static bool IsVanillaPass(GenPass pass, Assembly terrariaAssembly)
