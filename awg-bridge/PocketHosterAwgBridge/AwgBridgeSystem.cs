@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -1031,7 +1032,8 @@ namespace PocketHosterAwgBridge
                 Expression body = returnType == typeof(void)
                     ? Expression.Empty()
                     : Expression.Constant(returnType.IsValueType ? Activator.CreateInstance(returnType) : null, returnType);
-                MonoModHooks.Add(method, Expression.Lambda(hookSignature, body, args).Compile());
+                Type hookDelegateType = Expression.GetDelegateType(hookSignature);
+                MonoModHooks.Add(method, Expression.Lambda(hookDelegateType, body, args).Compile());
             }
         }
 
